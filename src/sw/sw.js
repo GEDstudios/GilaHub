@@ -304,7 +304,7 @@ const itemUrl = (url) => /^\/i\/[A-Za-z0-9]+$/.test(url || '');
  * folder's colour and icon, the bell on a plain folder) or a letter (from my person: their colour
  * and initial, like a contact's photo). The glyphs are data the build leaves beside the worker
  * (glyphs-app.json, kept on the phone; glyphs-lib.json for an icon picked from the library,
- * fetched once). No canvas here, or anything goes wrong: the kind's ready-made tile stands in.
+ * fetched once). No canvas here, or anything goes wrong: the app's icon stands in.
  */
 const HEX = { lemon: '#eaff00', pink: '#fbc6f2', lilac: '#b88efe', sky: '#24d1fe', mint: '#1bb36a', amber: '#efb43d', orange: '#ff9b3d', ink: '#eaff00' };
 
@@ -359,10 +359,7 @@ async function tile(face, fallback) {
   return pngUrl(cv);
 }
 
-/**
- * Each kind's ready-made tile and status-bar mark (public/icons/n-*.png, b-*.png). No sound or
- * buzz is asked for: the phone alerts as it does for any app's plain notification.
- */
+/** Each kind's small mark for the status bar (public/icons/b-*.png). */
 const KINDS = ['reminder', 'urgent', 'ask', 'did', 'back', 'note', 'onit', 'brief'];
 
 function kindOf(note) {
@@ -435,9 +432,9 @@ self.addEventListener('push', (event) => {
       let picture = null;
       let opened = null;
       try {
-        picture = await tile(note.face, mark);
+        picture = await tile(note.face || { c: 'lemon' }, mark);
       } catch {
-        /* the ready-made tile, then */
+        /* the app's icon, then */
       }
       try {
         // (One of several at once is a line of names: no card.)
@@ -452,7 +449,7 @@ self.addEventListener('push', (event) => {
         tag: note.kind === 'test' ? `test-${Date.now()}` : note.tag || `n-${Date.now()}`,
         renotify: true,
         silent: false,
-        icon: picture || `/icons/n-${kind}.png`,
+        icon: picture || '/icons/icon-192.png',
         // Opened out, the thing itself: its card (see `card`).
         ...(opened ? { image: opened } : {}),
         // The small mark by the clock: what kind it is (a bell, a hand, a tick), not our letter.
@@ -493,7 +490,7 @@ self.addEventListener('notificationclick', (event) => {
                 body: r.said || 'Done',
                 tag: `${id}-ok`,
                 silent: true,
-                icon: '/icons/n-did.png',
+                icon: '/icons/icon-192.png',
                 badge: '/icons/b-did.png',
                 data: { url: base },
               });

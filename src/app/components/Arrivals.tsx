@@ -13,6 +13,7 @@ import { useOverlays } from '../ui/overlays';
 import { Avatar, Check, lineVars } from '../ui/primitives';
 import { playSound, type SoundKind } from '../ui/sounds';
 import { G } from '../ui/glyphs';
+import { watchers } from '../ui/watchers';
 
 /**
  * Something arrived while the app is open (a reminder came due, my person asked me something,
@@ -46,8 +47,7 @@ if (typeof document !== 'undefined')
 export const sawItHappen = (at: number): boolean => typeof document !== 'undefined' && document.visibilityState === 'visible' && at >= visibleSince - 1500;
 let queue: Shown[] = [];
 let seq = 1;
-const listeners = new Set<() => void>();
-const emit = () => listeners.forEach((l) => l());
+const { tell: emit, watch } = watchers();
 
 /** The few notes each kind arrives with. */
 const VOICE: Partial<Record<NonNullable<Arrival['kind']>, SoundKind>> = { ask: 'ask', did: 'did', back: 'back', note: 'note', onit: 'onit', urgent: 'urgent' };
@@ -78,10 +78,7 @@ const FLICK = 30;
 
 export function Arrivals() {
   const list = useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
+    watch,
     () => queue,
   );
   const top = list.at(-1);

@@ -4,6 +4,7 @@ import { MAX_PINS, type TabDef } from './tabs';
 import { haptic } from './ui/haptics';
 import { EDGE_DWELL, EDGE_STEP_MS, edgeDir } from './ui/scrub';
 import type { Outside } from './ui/Sortable';
+import { watchers } from './ui/watchers';
 
 /**
  * Editing the bottom bar where it is: the live bar lives in App and the Folders
@@ -34,14 +35,10 @@ interface State {
 }
 
 let state: State = { arranging: false, aim: null };
-const listeners = new Set<() => void>();
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => listeners.delete(l);
-};
+const { tell, watch: subscribe } = watchers();
 const set = (next: Partial<State>) => {
   state = { ...state, ...next };
-  listeners.forEach((l) => l());
+  tell();
 };
 const snapshot = () => state;
 

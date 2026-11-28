@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react';
+import { swContainer } from './runtime';
+import { watchers } from './ui/watchers';
 
 /**
  * "Check for updates", honestly (SETTINGS §3.8, AUDIT P1-6): ask the service worker to look
@@ -94,17 +96,86 @@ export function pageState(
   return { state: 'wait', nudge: true };
 }
 
+/**
+ * Registers the worker and keeps asking whether this page (`mine`: its script's path) is still
+ * the newest: now, whenever the app comes back to the front, and every 15 minutes while it's
+ * open (installed apps stay open for days, and an iPhone resumes them without a reload). Says
+ * so with gila:update, and takes it back with gila:current.
+ */
+export function watchForUpdates(mine: string): void {
+  const sw = swContainer();
+  if (!sw) return;
+  const myBuild = __BUILD__.split(' ')[0];
+  // "A fresh version is ready: Refresh" is true or it isn't; say so only when it changes.
+  let stale = false;
+  const say = (now: boolean) => {
+    if (now === stale) return;
+    stale = now;
+    window.dispatchEvent(new Event(now ? 'gila:update' : 'gila:current'));
+  };
+  /** The newest build there is, from the server itself (the worker's script names its build). */
+  const newest = async (): Promise<string | null> => {
+    try {
+      const res = await fetch('/sw.js', { cache: 'no-store' });
+      const m = res.ok ? /const BUILD = '([^']+)'/.exec(await res.text()) : null;
+      return m && !m[1].startsWith('__') ? m[1] : null;
+    } catch {
+      return null;
+    }
+  };
+  /** What the worker in charge says: does it know this page's code, and which build is it? */
+  const ask = (w: ServiceWorker): Promise<{ has?: boolean; build?: string } | null> =>
+    new Promise((resolve) => {
+      const ch = new MessageChannel();
+      const t = setTimeout(() => resolve(null), 2500);
+      ch.port1.onmessage = (e) => {
+        clearTimeout(t);
+        resolve(e.data ?? null);
+      };
+      w.postMessage({ type: 'has', path: mine }, [ch.port2]);
+    });
+  /** Is this page an old build? (pageState: the server decides, not the worker.) */
+  const judge = async (reg: ServiceWorkerRegistration) => {
+    const [latest, said] = await Promise.all([newest(), reg.active ? ask(reg.active) : Promise.resolve(null)]);
+    const { state, nudge } = pageState(myBuild, latest, said, !!reg.active);
+    if (state === 'stale') say(true);
+    else if (state === 'current') say(false);
+    if (nudge) void reg.update().catch(() => {});
+  };
+  // A new worker took over (it skips waiting): look again, it may be the one a refresh needs.
+  sw.addEventListener('controllerchange', () => {
+    void sw.getRegistration().then((reg) => reg && judge(reg));
+  });
+  const check = (reg: ServiceWorkerRegistration) =>
+    reg
+      .update()
+      .catch(() => {})
+      // Give a found update a moment to install and take over, then look.
+      .then(() => setTimeout(() => void judge(reg), 4000));
+  sw.register('/sw.js')
+    .then((reg) => {
+      void judge(reg);
+      const again = () => document.visibilityState === 'visible' && void check(reg);
+      document.addEventListener('visibilitychange', again);
+      window.addEventListener('focus', again);
+      window.addEventListener('pageshow', again);
+      setInterval(again, 15 * 60_000);
+      void check(reg);
+    })
+    .catch((err) => console.warn('[gila] service worker', err));
+}
+
 // ---------------------------------------------------------------- "a new version took over"
 
 let ready = false;
-const listeners = new Set<() => void>();
+const { tell, watch } = watchers();
 
 if (typeof window !== 'undefined') {
   // main.tsx says when this page is an older build than the newest (gila:update), and takes it
   // back if it turns out not to be (gila:current).
   const set = (now: boolean) => () => {
     ready = now;
-    for (const fn of listeners) fn();
+    tell();
   };
   window.addEventListener('gila:update', set(true));
   window.addEventListener('gila:current', set(false));
@@ -117,10 +188,7 @@ export function updateReady(): boolean {
 /** True once a new version has taken over this page (main.tsx fires gila:update). */
 export function useUpdateReady(): boolean {
   return useSyncExternalStore(
-    (fn) => {
-      listeners.add(fn);
-      return () => listeners.delete(fn);
-    },
+    watch,
     () => ready,
   );
 }

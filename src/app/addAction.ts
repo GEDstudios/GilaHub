@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { primeKeyboard } from './ui/keyboard';
+import { watchers } from './ui/watchers';
 
 /**
  * "New" means one thing everywhere: open a sheet already pointed at where you are
@@ -14,8 +15,7 @@ interface AddAction {
 }
 
 let current: AddAction | null = null;
-const listeners = new Set<() => void>();
-const changed = () => listeners.forEach((l) => l());
+const { tell: changed, watch } = watchers();
 
 /** Make `action` the current one; returns the way to take it back. */
 export function registerAdd(action: AddAction): () => void {
@@ -46,10 +46,7 @@ export function addLabel(): string {
 /** addLabel(), kept current for the sidebar. */
 export function useAddLabel(): string {
   return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
+    watch,
     addLabel,
     addLabel,
   );

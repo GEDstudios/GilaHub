@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { watchers } from './ui/watchers';
 
 /**
  * Search is a layer over the page you're on, not a page (components/SearchLayer.tsx). Anything
@@ -8,8 +9,7 @@ import { useSyncExternalStore } from 'react';
 let open = false;
 /** Search within one folder (its page's search button); null = everything. */
 let scope: string | null = null;
-const listeners = new Set<() => void>();
-const emit = () => listeners.forEach((l) => l());
+const { tell: emit, watch } = watchers();
 
 export function openSearch(inList?: string | null): void {
   const next = typeof inList === 'string' ? inList : null;
@@ -42,10 +42,7 @@ function isSearchOpen(): boolean {
 
 export function useSearchScope(): string | null {
   return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
+    watch,
     searchScope,
     searchScope,
   );
@@ -53,10 +50,7 @@ export function useSearchScope(): string | null {
 
 export function useSearchOpen(): boolean {
   return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
+    watch,
     isSearchOpen,
     isSearchOpen,
   );

@@ -1,4 +1,4 @@
-import { addDays, addMonths, fromDateStr, today, weekday, type DateStr } from '../core/dates';
+import { addDays, addMonths, daysInMonth, fromDateStr, today, weekday, type DateStr } from '../core/dates';
 import type { RepeatRule } from '../core/model';
 
 /**
@@ -13,13 +13,12 @@ import type { RepeatRule } from '../core/model';
  *      next is the first future occurrence. Never a pile-up.
  */
 
-const daysInMonth = (d: Date) => new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
 
 /** Does this date match one of the month days? Days past a short month's end fold into its last day. */
 function isMonthday(date: DateStr, days: number[]): boolean {
   const d = fromDateStr(date);
   const dom = d.getDate();
-  const last = daysInMonth(d);
+  const last = daysInMonth(d.getFullYear(), d.getMonth());
   return days.some((x) => (x === -1 ? dom === last : Math.min(x, last) === dom));
 }
 

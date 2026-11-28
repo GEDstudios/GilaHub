@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { calm, DUR } from './tokens';
+import { watchers } from './watchers';
 
 /**
  * "Just added": the row you made fades in and glows for a moment wherever it shows
@@ -9,8 +10,7 @@ import { calm, DUR } from './tokens';
 const FLASH_MS = DUR.flash;
 let freshId: string | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
-const listeners = new Set<() => void>();
-const changed = () => listeners.forEach((l) => l());
+const { tell: changed, watch } = watchers();
 
 export function markFresh(id: string, opts: { scroll?: boolean } = {}): void {
   freshId = id;
@@ -46,10 +46,7 @@ export function ifNotInView(id: string, fn: () => void): void {
 /** Is this row the one just added? */
 export function useFresh(id: string): boolean {
   return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
+    watch,
     () => freshId === id,
     () => false,
   );

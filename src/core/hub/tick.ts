@@ -1,4 +1,4 @@
-import { addDays, atLocal, toDateStr, today as todayStr, type DateStr } from '../dates';
+import { addDays, atLocal, pad, toDateStr, today as todayStr, type DateStr } from '../dates';
 import { newId } from '../ids';
 import type { Item, LogEntry } from '../model';
 import { itemKey } from '../../smart/normalize';
@@ -169,8 +169,7 @@ Hub.prototype.later = function (this: Hub, id: string, now = Date.now()): Undo {
   if (kind === 'day') return this.snooze(id, addDays(todayStr(new Date(now)), 1));
   const step = 5 * 60_000;
   const d = new Date(Math.ceil((now + 60 * 60_000) / step) * step);
-  const two = (n: number) => String(n).padStart(2, '0');
-  return this.updateItem(id, { due: toDateStr(d), dueTime: `${two(d.getHours())}:${two(d.getMinutes())}` });
+  return this.updateItem(id, { due: toDateStr(d), dueTime: `${pad(d.getHours())}:${pad(d.getMinutes())}` });
 };
 
 Hub.prototype.skip = function (this: Hub, id: string): Undo {

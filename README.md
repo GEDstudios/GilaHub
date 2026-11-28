@@ -95,7 +95,7 @@ npm run glyphs        # regenerate src/app/ui/icons.gen.ts after adding a row to
 ```
 
 ```bash
-npm run icons         # regenerate public/icons (the app icon, and each notification kind's tile and status-bar mark)
+npm run icons         # regenerate public/icons (the app icon, and each notification kind's status-bar mark)
 ```
 
 Stack: Vite, React 19 and TypeScript, with a hand-built design system and no UI framework. Icons are Gila Duo, generated from Phosphor Duotone at build time. The sync engine is a field-level last-writer-wins replica with hybrid logical clocks. The relay is a Cloudflare Worker plus SQLite Durable Objects, and Web Push is implemented with WebCrypto only.

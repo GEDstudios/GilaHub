@@ -20,6 +20,6 @@
   "shortcuts": [
     { "name": "Shopping", "short_name": "Shop", "url": "/shop", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Chores", "url": "/chores", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Lists", "url": "/lists", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Folders", "url": "/lists", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

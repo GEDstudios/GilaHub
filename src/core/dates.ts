@@ -2,7 +2,8 @@
 
 export type DateStr = string;
 
-const pad = (n: number) => String(n).padStart(2, '0');
+/** 7 → "07". */
+export const pad = (n: number) => String(n).padStart(2, '0');
 
 export function toDateStr(d: Date): DateStr {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { openSearch } from './search';
+import { watchers } from './ui/watchers';
 
 export type Route =
   | { name: 'today' }
@@ -37,12 +38,8 @@ export function href(r: Route): string {
   }
 }
 
-const listeners = new Set<() => void>();
+const { tell: emit, watch } = watchers();
 let depth = 0; // in-app history depth, so Back knows whether it can pop
-
-function emit() {
-  for (const fn of listeners) fn();
-}
 
 /**
  * Open sheets take a step in the history, so the phone's Back (or a swipe back) closes the
@@ -205,10 +202,7 @@ export function back(fallback: Route): void {
 
 export function useRoute(): Route {
   const path = useSyncExternalStore(
-    (fn) => {
-      listeners.add(fn);
-      return () => listeners.delete(fn);
-    },
+    watch,
     currentPath,
   );
   return parseRoute(path);

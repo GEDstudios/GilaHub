@@ -12,7 +12,7 @@ npm run dev:worker   # relay on :8787
 npm test             # unit tests (also the rules below)
 npm run typecheck
 npm run e2e          # builds, starts the relay, two paired browsers; ~4 min
-npm run icons        # public/icons (app icon, notification tiles and marks)
+npm run icons        # public/icons (app icon, each notification kind's status-bar mark)
 npm run glyphs       # src/app/ui/icons.gen.ts from scripts/build-glyphs.mjs
 ```
 

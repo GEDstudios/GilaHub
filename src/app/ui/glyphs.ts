@@ -34,7 +34,6 @@ export const G = {
   copy: 'copy',
   edit: 'edit',
   draw: 'scribble',
-  erase: 'eraser',
   undo: 'undo',
   reload: 'refresh',
   search: 'search',

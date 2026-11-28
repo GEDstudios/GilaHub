@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { watchers } from './watchers';
 
 /**
  * The icon library: ~1,300 more Phosphor glyphs (iconLibrary.gen.ts), in a chunk of its own
@@ -8,13 +9,13 @@ import { useEffect, useSyncExternalStore } from 'react';
 type Lib = typeof import('./iconLibrary.gen');
 let lib: Lib | null = null;
 let loading: Promise<Lib> | null = null;
-const listeners = new Set<() => void>();
+const { tell, watch } = watchers();
 
 function loadLibrary(): Promise<Lib> {
   if (lib) return Promise.resolve(lib);
   loading ??= import('./iconLibrary.gen').then((m) => {
     lib = m;
-    listeners.forEach((l) => l());
+    tell();
     return m;
   });
   return loading;
@@ -22,10 +23,7 @@ function loadLibrary(): Promise<Lib> {
 
 export function useLibrary(): Lib | null {
   const v = useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
+    watch,
     () => lib,
     () => lib,
   );

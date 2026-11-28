@@ -1,4 +1,5 @@
 import { prefersDayFirst, weekStartsOn } from '../core/dates';
+import { watchers } from './ui/watchers';
 
 /**
  * My conveniences: how I like things (views, filters, what's open, sounds…). They're mine, not
@@ -86,7 +87,7 @@ function read(): Prefs {
 }
 
 let current: Prefs = read();
-const listeners = new Set<() => void>();
+const { tell, watch } = watchers();
 
 export function getPrefs(): Prefs {
   return current;
@@ -112,14 +113,11 @@ export function applyPrefs(patch: Partial<Prefs>): void {
   } catch {
     /* private mode — keep in memory */
   }
-  for (const fn of listeners) fn();
+  tell();
 }
 
 /** Hear about every change (the hook in usePrefs.ts; kept apart so this module needs no React). */
-export function subscribePrefs(fn: () => void): () => void {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-}
+export const subscribePrefs = watch;
 
 const locale = () => (typeof navigator !== 'undefined' ? navigator.language : 'en-IL');
 const inIsrael = () => {

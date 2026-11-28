@@ -1,4 +1,4 @@
-import { addDays, addMonths, diffDays, fromDateStr, humanDate, humanTime, today as todayOf, toDateStr, weekday, weekdayName, type DateStr } from '../core/dates';
+import { addDays, addMonths, diffDays, fromDateStr, humanDate, humanTime, pad, today as todayOf, toDateStr, weekday, weekdayName, type DateStr } from '../core/dates';
 import type { RepeatRule } from '../core/model';
 import { fold } from './normalize';
 import { describeRule, firstDue } from './recurrence';
@@ -67,7 +67,6 @@ const MONTH_RX = String.raw`jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may
 const NUM_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, ten: 10 };
 
 const wdEn = (s: string) => WD_EN_INDEX[s.slice(0, 3).toLowerCase()];
-const pad = (n: number) => String(n).padStart(2, '0');
 
 type Unit = 'day' | 'week' | 'month' | 'year';
 const unitOf = (s: string): Unit => {

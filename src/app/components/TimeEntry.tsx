@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { use24h } from '../prefs';
 import { usePrefs } from '../usePrefs';
 import { useMouse } from '../ui/pointer';
+import { pad } from '../../core/dates';
 
-const pad2 = (n: number) => String(n).padStart(2, '0');
 
 /**
  * The time on a computer, typed: an hour box and a minute box (type, or ↑ ↓), AM / PM on a
@@ -29,8 +29,8 @@ export function TimePicker({
   const start = value ?? nextHour();
   const [H, M] = start.split(':').map(Number);
   const [pm, setPm] = useState(H >= 12);
-  const [hh, setHh] = useState(h24 ? pad2(H) : String(H % 12 === 0 ? 12 : H % 12));
-  const [mm, setMm] = useState(pad2(M));
+  const [hh, setHh] = useState(h24 ? pad(H) : String(H % 12 === 0 ? 12 : H % 12));
+  const [mm, setMm] = useState(pad(M));
   const hourBox = useRef<HTMLInputElement>(null);
   const minBox = useRef<HTMLInputElement>(null);
   // The first digit typed into a box starts it afresh; the next ones add to it.
@@ -58,9 +58,9 @@ export function TimePicker({
     const hn = Number(h);
     const mn = Number(m === '' ? '0' : m);
     if (h === '' || Number.isNaN(hn) || Number.isNaN(mn) || mn > 59) return null;
-    if (h24) return hn > 23 ? null : `${pad2(hn)}:${pad2(mn)}`;
+    if (h24) return hn > 23 ? null : `${pad(hn)}:${pad(mn)}`;
     if (hn < 1 || hn > 12) return null;
-    return `${pad2((hn % 12) + (p ? 12 : 0))}:${pad2(mn)}`;
+    return `${pad((hn % 12) + (p ? 12 : 0))}:${pad(mn)}`;
   };
   const keep = (h = hh, m = mm, p = pm) => {
     const t = read(h, m, p);
@@ -73,12 +73,12 @@ export function TimePicker({
       let n = (Number(hh) || lo) + by;
       if (n > (h24 ? 23 : 12)) n = lo;
       if (n < lo) n = max - (h24 ? 1 : 0);
-      const v = h24 ? pad2(n) : String(n);
+      const v = h24 ? pad(n) : String(n);
       setHh(v);
       keep(v);
     } else {
       const n = (((Number(mm) || 0) + by * 5) % 60 + 60) % 60;
-      const v = pad2(n - (n % 5));
+      const v = pad(n - (n % 5));
       setMm(v);
       keep(hh, v);
     }
@@ -134,7 +134,7 @@ export function TimePicker({
               keep(v);
             }}
             onKeyDown={keys('h')}
-            onBlur={() => h24 && setHh((h) => (h.length === 1 ? pad2(Number(h)) : h))}
+            onBlur={() => h24 && setHh((h) => (h.length === 1 ? pad(Number(h)) : h))}
           />
         </label>
         <span className="tentry__colon">:</span>
@@ -156,7 +156,7 @@ export function TimePicker({
               keep(hh, v);
             }}
             onKeyDown={keys('m')}
-            onBlur={() => setMm((m) => (m.length === 1 ? pad2(Number(m)) : m))}
+            onBlur={() => setMm((m) => (m.length === 1 ? pad(Number(m)) : m))}
           />
         </label>
         {h24 ? null : (
@@ -184,7 +184,7 @@ export function TimePicker({
 }
 
 /** Where the boxes start with no time yet: the next whole hour. */
-const nextHour = () => `${pad2((new Date().getHours() + 1) % 24)}:00`;
+const nextHour = () => `${pad((new Date().getHours() + 1) % 24)}:00`;
 
 /** A time on its own (Settings, a template): the phone's own picker, or typed on a computer. */
 export function TimeField({ value, onChange, label = 'Time' }: { value: string | null; onChange: (t: string | null) => void; label?: string }) {
