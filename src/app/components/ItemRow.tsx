@@ -1,6 +1,6 @@
 import { useDragOut, type ChipKind } from '../ui/dragOut';
 import { dropMarks, openGap } from '../ui/dropMark';
-import { dweller, placer, unfoldTo, type Placement } from '../outline';
+import { dweller, folderAt, placer, unfoldTo, type Placement } from '../outline';
 import { movedTo } from './TemplateAsk';
 import { memo, useCallback, useMemo, useRef, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { humanTime, sinceDate, weekdayName } from '../../core/dates';
@@ -137,7 +137,8 @@ export const ItemRow = memo(function ItemRow({
   const ongoing = !!item.ongoingAt && !item.done && (!inTray || !!onBy);
   // A subtask unfolded here can be dragged anywhere in the list, outliner style (outline.ts says
   // where it lands; the rows part and a gap opens there, and the copy in the hand settles into it).
-  // Onto a group or a step of the path, it's its own task there. Escape puts it back.
+  // Onto a group, a folder's card, a step of the path or a folder's tab, it's its own task there.
+  // Escape puts it back.
   const overlays = useOverlays();
   const mark = useMemo(dropMarks, []);
   const dwell = useMemo(() => dweller(), []);
@@ -146,10 +147,11 @@ export const ItemRow = memo(function ItemRow({
   // Where it lands now (the drop goes there: under the hand there may be only the gap).
   const aimed = useRef<Target | null>(null);
   const outTarget = (p: { x: number; y: number }, from: { x: number; y: number }): Target | 'keep' | null => {
+    // Onto a folder (its card, a step of the path, its tab in the bar): a task of its own there.
+    const folder = folderAt(p);
+    if (folder) return { into: folder.el, chip: 'move', listId: folder.listId, parentId: null };
     for (const e of document.elementsFromPoint(p.x, p.y)) {
       if (e.closest('.dragout')) continue;
-      const crumb = e.closest<HTMLElement>('.crumbs [data-drop-list]');
-      if (crumb) return { into: crumb, chip: 'move', listId: crumb.dataset.dropList!, parentId: null };
       if (e.closest('li.row[data-id], .dropgap')) break;
       const group = e.closest<HTMLElement>('.aisle[data-list]');
       if (group) return { into: group, chip: 'move', listId: group.dataset.list!, parentId: null };

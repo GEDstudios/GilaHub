@@ -1,4 +1,5 @@
 import type { Hub } from '../core/hub';
+import { listIdOf } from '../core/keys';
 import type { Item } from '../core/model';
 import { getPrefs, setPrefs } from './prefs';
 import { headOf, nextRow, type GapAt } from './ui/dropMark';
@@ -309,6 +310,20 @@ function rowPlace(hub: Hub, item: Item, row: HTMLElement, p: Point, dx: number, 
   // own rows), or, going down into a task that shows its subtasks, first among them.
   if (!lower) return among ? before(at, row) : null;
   return subs ? first() : among ? behind(at, row) : null;
+}
+
+/**
+ * The folder under the hand, if any: a folder's card, a step of the path, a folder's tab in the
+ * bar. A task let go there moves into that folder; a subtask becomes a task of its own in it.
+ */
+export function folderAt(p: Point): { el: HTMLElement; listId: string } | null {
+  for (const e of document.elementsFromPoint(p.x, p.y)) {
+    const t = e.closest<HTMLElement>('[data-drop-list], .tabbar [data-key^="l:"]');
+    if (!t) continue;
+    const listId = t.dataset.dropList ?? (t.dataset.key ? listIdOf(t.dataset.key) : null) ?? undefined;
+    if (listId) return { el: t, listId };
+  }
+  return null;
 }
 
 /**

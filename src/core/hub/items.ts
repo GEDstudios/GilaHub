@@ -28,7 +28,8 @@ addItem(listId: string, input: NewItem): string;
 
     delete(id: string): Undo;
 
-    duplicate(id: string): string | null;
+    /** A copy of it, subtasks and all: next to it, or (`to`) in another folder or under another task. */
+    duplicate(id: string, to?: { listId: string; parentId: string | null }): string | null;
 
     /**
      * Open up tasks that sit under each other in a loop. `move` never makes one, but two devices
@@ -178,7 +179,7 @@ Hub.prototype.delete = function (this: Hub, id: string): Undo {
     });
 };
 
-Hub.prototype.duplicate = function (this: Hub, id: string): string | null {
+Hub.prototype.duplicate = function (this: Hub, id: string, to?: { listId: string; parentId: string | null }): string | null {
   const item = this.item(id);
   if (!item) return null;
   const copy = (src: Item, parentId: string | null): string => {
@@ -197,7 +198,12 @@ Hub.prototype.duplicate = function (this: Hub, id: string): string | null {
     for (const c of this.childrenOf(src.id)) copy(c, nid);
     return nid;
   };
-  return this.store.batch(() => copy(item, item.parentId ?? null));
+  return this.store.batch(() => {
+    const nid = copy(item, item.parentId ?? null);
+    // Somewhere else: made as it is, then moved (the move takes its subtasks and who sees it along).
+    if (to && (to.listId !== item.listId || to.parentId !== (item.parentId ?? null))) this.move(nid, to);
+    return nid;
+  });
 };
 
 Hub.prototype.mendTree = function (this: Hub): number {

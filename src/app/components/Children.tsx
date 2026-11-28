@@ -10,7 +10,7 @@ import { Sortable, type Outside, type Point } from '../ui/Sortable';
 import { DIST } from '../ui/tokens';
 import type { ChipKind } from '../ui/dragOut';
 import { dropMarks, type Landing } from '../ui/dropMark';
-import { dweller, placer, unfoldTo } from '../outline';
+import { dweller, folderAt, placer, unfoldTo } from '../outline';
 import { SettleContext, useSettle } from '../ui/useSettle';
 import { ItemRow, SortableItemRow } from './ItemRow';
 import { Disclosure, DropChip, PullHint } from '../ui/primitives';
@@ -52,6 +52,7 @@ type Lift = Landing & { kind: ChipKind; listId?: string; parentId: string | null
  *                                                                 path darkens: that's where)
  *   onto a step of the path                                       a task of its own in that folder,
  *                                                                 or under that task further up
+ *   onto a folder's tab in the bar                                a task of its own in that folder
  * The chip in the hand says which (`kind`).
  */
 function useLiftOut(parentId: string | null, onKind: (k: ChipKind) => void): Outside | undefined {
@@ -70,6 +71,9 @@ function useLiftOut(parentId: string | null, onKind: (k: ChipKind) => void): Out
     const targetAt = (p: Point): Lift | null => {
       const step = stepAt(p);
       if (step) return { into: step.el, kind: step.item ? 'subtask' : 'move', listId: step.list, parentId: step.item ?? null };
+      // A folder's tab in the bar: a task of its own in that folder.
+      const folder = folderAt(p);
+      if (folder) return { into: folder.el, kind: 'move', listId: folder.listId, parentId: null };
       const task = hub.item(parentId);
       if (task && liftX !== null && liftX - p.x > DIST.nest) {
         const sis = hub.siblings(task.listId, task.parentId ?? null);

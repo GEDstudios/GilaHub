@@ -1268,6 +1268,27 @@ try {
     };
     await unfold('Plan the party');
     if (!(await row('Invite people').count()) || (await row('Write the list').count())) throw new Error('unfolding the task should show its first layer, and only that');
+    // A subtask let go on a folder (here its tab in the bar) is a task of its own there; Undo puts it back.
+    // (Into view first, and measured once the page has stopped moving.)
+    await row('Invite people').first().evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await guy.waitForTimeout(400);
+    const name = await row('Invite people').first().locator(':scope > .row__body .row__title').boundingBox();
+    const start = name && { x: name.x + Math.min(40, name.width / 2), y: name.y + name.height / 2 };
+    // (A folder's tab that's in sight: a crowded bar scrolls.)
+    const tab = await guy.evaluate(() => {
+      for (const t of document.querySelectorAll('nav.tabbar [data-key^="l:"]')) {
+        const r = t.getBoundingClientRect();
+        if (r.left >= 0 && r.right <= innerWidth && r.width > 0) return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }
+      return null;
+    });
+    if (!start || !tab) throw new Error('no subtask row, or no folder in the bar, to try the drop with');
+    // (The row is in place already, so the helper's own scroll moves nothing and its finger lands true.)
+    await dragRow(guy, guyCtx, 'Invite people', [[tab.x - (name.x + 60), tab.y - start.y, 300]]);
+    await guy.getByText(/Invite people: its own task/).waitFor({ timeout: 3000 });
+    await guy.locator('.toast__action--undo').first().click();
+    await guy.waitForTimeout(700);
+    if (!(await guy.locator('li.row--nested', { hasText: 'Invite people' }).count())) throw new Error('Undo did not put the subtask back under its task');
     await unfold('Invite people');
     await unfold('Write the list');
     const deep = await row('Ask for addresses').first().evaluate((e) => {

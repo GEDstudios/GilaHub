@@ -25,8 +25,9 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   the sheet it's in, one sheet of two, the + menu, search, Edit Today), never the page under it. A
   sheet with something written asks before Back or Esc closes it: save, or discard.
 - **Settings** from anywhere: my avatar is in every page's header (on a computer, in the top bar).
-- **On a computer**: a top bar, wider pages, keyboard shortcuts (`?` lists them, and so does
-  Settings), undo/redo.
+- **On a computer**: a top bar, wider pages, undo/redo, and the keyboard for most things (`?`
+  lists them, and so does Settings): new task or folder, search, the arrows through a page's
+  tasks with Enter to open, X to tick and U for urgent, Ctrl/⌘ Enter to add from any field.
 
 ## Folders and tasks
 
@@ -36,7 +37,9 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   move.
 - A task page: its path, its card (title, tick, star, photo), chips that open in place (date
   with time, repeat, notify; urgent; who; who sees it; Ongoing; stock; tags), a note, photos,
-  subtasks. Its "…" menu: move, also in a second folder, duplicate, delete.
+  subtasks. Its "…" menu: move, also in a second folder (one thing in two places: ticked in
+  one, it's ticked in both, from the moment it's put there), duplicate (it asks where the copy goes:
+  right here, another folder, or under another task), delete.
 - **Subtasks** nest without limit; a task shows n/m and unfolds its open ones in a list, and each
   of those unfolds its own the same way, as deep as they go (a level stays folded until opened).
 - **Adding** understands plain words in English and basic Hebrew (dates, times, repeats,
@@ -60,7 +63,8 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   left takes it out.
 - **Dragging** in a list: up and down places it; pulled right it goes under the task above;
   a subtask pulled left comes out. As cards: drag to reorder, rest one on another to nest it.
-  Onto a folder, a step of the path or a tab moves it there.
+  Onto a folder, a step of the path or a tab moves it there; a subtask let go on one becomes a
+  task of its own in that folder.
 - **Repeats**: "every N after it's done" or "on set days" (weekdays, days of the month). Done
   can be counted for today, yesterday or a date; late ones collapse into one. Skip, not today,
   pause. Take turns moves the turn when it's done.

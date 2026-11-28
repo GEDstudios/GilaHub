@@ -531,6 +531,49 @@ describe('undo a tick of one thing in two places', () => {
   });
 });
 
+describe('also in another folder, when it is already done', () => {
+  it('is done there too, and they untick together', async () => {
+    const guy = await person('guy');
+    guy.upsertMember('guy', { name: 'Guy', color: 'sky', createdAt: 1 });
+    seedHousehold(guy, ['todo', 'chores']);
+    const todo = guy.lists().find((l) => l.name === 'To do')!.id;
+    const chores = guy.lists().find((l) => l.name === 'Chores')!.id;
+    const a = guy.addItem(todo, { title: 'Fix the tap' });
+    guy.toggle(a);
+    const b = guy.alsoIn(a, chores)!;
+    expect(guy.item(b)).toMatchObject({ done: true, doneBy: 'guy', listId: chores });
+    expect(guy.item(b)!.doneAt).toBe(guy.item(a)!.doneAt);
+    guy.toggle(b);
+    expect([guy.item(a)!.done, guy.item(b)!.done]).toEqual([false, false]);
+    // And the other way: an open one never lands ticked on a copy that was done there before.
+    const c = guy.addItem(chores, { title: 'Water the plants' });
+    guy.toggle(c);
+    const d = guy.addItem(todo, { title: 'Water the plants' });
+    const twin = guy.alsoIn(d, chores)!;
+    expect([guy.item(d)!.done, guy.item(twin)!.done]).toEqual([false, false]);
+  });
+});
+
+describe('a duplicate, somewhere else', () => {
+  it('goes where it is sent with its subtasks, and next to the original when nowhere is said', async () => {
+    const guy = await person('guy');
+    guy.upsertMember('guy', { name: 'Guy', color: 'sky', createdAt: 1 });
+    seedHousehold(guy, ['todo', 'chores']);
+    const todo = guy.lists().find((l) => l.name === 'To do')!.id;
+    const chores = guy.lists().find((l) => l.name === 'Chores')!.id;
+    const a = guy.addItem(todo, { title: 'Pack the bags', notes: 'The blue one' });
+    guy.addItem(todo, { title: 'Chargers', parentId: a });
+    const here = guy.duplicate(a)!;
+    expect(guy.item(here)).toMatchObject({ listId: todo, title: 'Pack the bags', notes: 'The blue one' });
+    const there = guy.duplicate(a, { listId: chores, parentId: null })!;
+    expect(guy.item(there)!.listId).toBe(chores);
+    expect(guy.childrenOf(there).map((c) => [c.title, c.listId])).toEqual([['Chargers', chores]]);
+    const under = guy.duplicate(a, { listId: chores, parentId: there })!;
+    expect(guy.item(under)).toMatchObject({ listId: chores, parentId: there });
+    expect(guy.childrenOf(a).map((c) => c.title)).toEqual(['Chargers']);
+  });
+});
+
 describe('also inside a task', () => {
   it('a twin can live as a subtask of another task, never inside itself', async () => {
     const guy = await person('guy');

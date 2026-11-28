@@ -38,6 +38,21 @@
   cursor: var(--cur-point, pointer);
 }
 
+/*
+ * A finger on a row's words presses the row. A browser snaps a touch to the nearest thing that
+ * responds to a press, and under a small title that was the n/m chip: a tap folded instead of
+ * opening, and a hold wouldn't lift a subtask. A rule for :active is how the browser knows the
+ * words respond too (it changes nothing to look at).
+ */
+.row__title:active {
+  color: inherit;
+}
+
+/* With the keyboard: the row the arrows are on (Enter opens it, X ticks it). */
+li.row.is-lit {
+  background: var(--tile-2);
+}
+
 .row--tap:active:not(:has(.row--nested:active)) {
   background: var(--tile-2);
 }

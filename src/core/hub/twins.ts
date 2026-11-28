@@ -40,6 +40,11 @@ Hub.prototype.alsoIn = function (this: Hub, id: string, listId: string, parentId
       parentId ? this.addItem(listId, { title: item.title, parentId }) : this.add(listId, { title: buyWords(item.title) ? toBuy(item.title) : item.title }).id;
     this.store.mutate('item', other, { linkId: id });
     this.store.mutate('item', id, { linkId: other });
+    // One thing, one state: already done here, it's done there too (and one still open here
+    // isn't left ticked there).
+    const twin = this.item(other);
+    if (twin && !twin.repeat && !!twin.done !== !!item.done)
+      this.store.mutate('item', other, { done: !!item.done, doneAt: item.done ? (item.doneAt ?? Date.now()) : null, doneBy: item.done ? (item.doneBy ?? this.meId) : null });
     return other;
   });
 };

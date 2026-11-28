@@ -16,21 +16,9 @@ import { getPrefs, setPrefs } from '../prefs';
 import { usePrefs } from '../usePrefs';
 import { useGroupDrag } from '../ui/groupDrag';
 import { TagMark } from './Tags';
-import { listIdOf } from '../../core/keys';
 import { G } from '../ui/glyphs';
 import { dropMarks } from '../ui/dropMark';
-import { dweller, placer, unfoldTo, type Placement } from '../outline';
-
-/** The folder under the hand, if any: one marked [data-drop-list], or a folder's tab in the bar. */
-function dropListAt(p: Point): { el: HTMLElement; listId: string } | null {
-  for (const e of document.elementsFromPoint(p.x, p.y)) {
-    const t = e.closest<HTMLElement>('[data-drop-list], .tabbar [data-key^="l:"]');
-    if (!t) continue;
-    const listId = t.dataset.dropList ?? (t.dataset.key ? listIdOf(t.dataset.key) : null) ?? undefined;
-    if (listId) return { el: t, listId };
-  }
-  return null;
-}
+import { dweller, folderAt, placer, unfoldTo, type Placement } from '../outline';
 
 /**
  * A folder's open things, the same for every folder: the Urgent card on top, then one group
@@ -135,13 +123,13 @@ export function FolderItems({
   const into = {
     hit: (p: Point) => {
       if (placeHere(p)) return true;
-      const t = dropListAt(p);
+      const t = folderAt(p);
       return !!t && t.listId !== hub.item(lifted.current)?.listId;
     },
     // Under a task: it darkens and a gap opens where it goes; into a folder: it darkens.
     aim: (p: Point | null) => {
       const pl = p ? placed.current : null;
-      mark(pl ? { into: pl.into, gap: pl.gap } : { into: (p && dropListAt(p)?.el) || null });
+      mark(pl ? { into: pl.into, gap: pl.gap } : { into: (p && folderAt(p)?.el) || null });
       dwell.at(pl?.unfold);
       if (p && !!pl !== nesting) setNesting(!!pl);
     },
@@ -158,7 +146,7 @@ export function FolderItems({
         movedTo(hub, overlays, id, was.listId, was.listId, `${item.title}: under “${hub.item(pl.parentId)?.title ?? 'it'}”`, () => hub.move(id, was));
         return;
       }
-      const t = dropListAt(p);
+      const t = folderAt(p);
       const to = hub.list(t?.listId);
       if (!t || !item || !to) return;
       const was = { listId: item.listId, parentId: item.parentId ?? null };

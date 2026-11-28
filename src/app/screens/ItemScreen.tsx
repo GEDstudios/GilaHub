@@ -34,7 +34,7 @@ import { G } from '../ui/glyphs';
 import { haptic } from '../ui/haptics';
 
 /** A task's "…": where it lives (move it, or have it somewhere else too), then duplicate and delete. */
-function ItemMenu({ id, onClose, onGone, onMove, also }: { id: string; onClose: () => void; onGone: () => void; onMove: () => void; also: { label: string; open: () => void } }) {
+function ItemMenu({ id, onClose, onGone, onMove, onCopy, also }: { id: string; onClose: () => void; onGone: () => void; onMove: () => void; onCopy: () => void; also: { label: string; open: () => void } }) {
   const hub = useHub();
   const { toast } = useOverlays();
   const item = hub.item(id);
@@ -59,12 +59,8 @@ function ItemMenu({ id, onClose, onGone, onMove, also }: { id: string; onClose: 
         },
         {
           icon: G.copy,
-          title: 'Duplicate',
-          run: () => {
-            const nid = hub.duplicate(id);
-            if (nid) navigate({ name: 'item', id: nid }, { replace: true });
-            toast('Duplicated');
-          },
+          title: 'Duplicate…',
+          run: onCopy,
         },
         {
           icon: G.delete,
@@ -84,12 +80,14 @@ function ItemMenu({ id, onClose, onGone, onMove, also }: { id: string; onClose: 
 /**
  * Where it lives, open from its path: the folders (and their tasks and subtasks, opened down
  * to where it is now). Tap a new place, then say yes to "Move to …?". Undo is on the toast.
+ * `copy`: the same question for a duplicate. It starts on where the task is, so "Duplicate" is
+ * one tap for a copy right next to it; another place can be picked first.
  */
-function MoveSheet({ id, from, onClose }: { id: string; from: string | null; onClose: () => void }) {
+function MoveSheet({ id, from, copy, onClose }: { id: string; from: string | null; copy?: boolean; onClose: () => void }) {
   const hub = useHub();
   const overlays = useOverlays();
   const item = hub.item(id);
-  const [to, setTo] = useState<{ listId: string; parentId: string | null } | null>(null);
+  const [to, setTo] = useState<{ listId: string; parentId: string | null } | null>(() => (copy && item ? { listId: item.listId, parentId: item.parentId ?? null } : null));
   if (!item) return null;
   // Opened from the start: the folders down to where it is, then its tasks.
   const fromName = from ? (hub.list(from)?.name ?? hub.item(from)?.title) : null;
@@ -101,13 +99,27 @@ function MoveSheet({ id, from, onClose }: { id: string; from: string | null; onC
   const go = () => {
     if (!to) return;
     const was = { listId: item.listId, parentId: item.parentId ?? null };
+    if (copy) {
+      const nid = hub.duplicate(id, to);
+      onClose();
+      if (!nid) return;
+      const here = to.listId === was.listId && to.parentId === was.parentId;
+      navigate({ name: 'item', id: nid }, { replace: true });
+      overlays.toast(here ? 'Duplicated' : `Duplicated to ${name(to)}`, {
+        undo: () => {
+          hub.delete(nid);
+          navigate({ name: 'item', id }, { replace: true });
+        },
+      });
+      return;
+    }
     hub.move(id, to);
     onClose();
     movedTo(hub, overlays, id, was.listId, to.parentId ? was.listId : to.listId, `Moved to ${name(to)}`, () => hub.move(id, was));
   };
   return (
-    <Sheet onClose={onClose} title="Where it lives">
-      {from && fromName ? (
+    <Sheet onClose={onClose} title={copy ? 'Where the copy goes' : 'Where it lives'}>
+      {!copy && from && fromName ? (
         <p className="editlink move__open">
           <TextButton
             iconAfter={G.continue}
@@ -123,20 +135,21 @@ function MoveSheet({ id, from, onClose }: { id: string; from: string | null; onC
       <PlaceTree
         tasks
         excludeItem={id}
-        current={{ listId: item.listId, parentId: item.parentId ?? null }}
+        // A copy can go right where the task is (picked from the start); a move can't.
+        {...(copy ? { value: to } : { current: { listId: item.listId, parentId: item.parentId ?? null } })}
         offer={(l) => !l.owner || l.owner === hub.meId || l.visibility === 'visible'}
         onPick={(p) => p && setTo(p)}
       />
       {to ? (
-        <div className="moveask" role="alertdialog" aria-label={`Move to ${name(to)}?`}>
+        <div className="moveask" role="alertdialog" aria-label={`${copy ? 'Duplicate in' : 'Move to'} ${name(to)}?`}>
           <p dir="auto">
-            Move to <strong>{name(to)}</strong>?
+            {copy ? 'A copy in' : 'Move to'} <strong>{name(to)}</strong>?
           </p>
           <Choices
             row
             choices={[
-              { label: 'Cancel', quiet: true, run: () => setTo(null) },
-              { label: 'Move', run: go },
+              { label: 'Cancel', quiet: true, run: copy ? onClose : () => setTo(null) },
+              { label: copy ? 'Duplicate' : 'Move', run: go },
             ]}
           />
         </div>
@@ -491,7 +504,7 @@ export function ItemScreen({ id }: { id: string }) {
               <IconButton
                 icon={G.more}
                 label="More"
-                onClick={() => openSheet((close) => <ItemMenu id={id} onClose={close} onGone={() => back(upTo)} onMove={() => movePath(null)} also={{ label: alsoLabel, open: openAlso }} />)}
+                onClick={() => openSheet((close) => <ItemMenu id={id} onClose={close} onGone={() => back(upTo)} onMove={() => movePath(null)} onCopy={() => openSheet((close) => <MoveSheet id={id} from={null} copy onClose={close} />)} also={{ label: alsoLabel, open: openAlso }} />)}
               />
               <SyncBadge page />
             </>
