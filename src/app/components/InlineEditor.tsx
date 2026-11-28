@@ -219,7 +219,7 @@ export function InlineEditor({
   /** For "turns": whose turn it is. */
   turn?: string | null;
   /** Extra chips that come first, each with its own panel (e.g. "Done…" on chores, List in the composer). */
-  extras?: Array<{ key: string; label: ReactNode; icon?: IconName; lead?: ReactNode; set?: boolean; panel?: (close: () => void) => ReactNode; /** A plain on/off chip: no panel. */ toggle?: () => void }>;
+  extras?: Array<{ key: string; label: ReactNode; icon?: IconName; lead?: ReactNode; set?: boolean; panel?: (close: () => void) => ReactNode; /** A plain on/off chip: no panel. */ toggle?: () => void; /** It waits behind the expand arrow while it's unset (the rarer things in New). */ late?: boolean }>;
   /** 'compose' while the thing is being written ("Ask Hila" rather than "Asked Hila"). */
   whoMode?: 'item' | 'compose';
   /** After the chips, in the same row (an add row's parsed tokens). */
@@ -247,7 +247,7 @@ export function InlineEditor({
   const extraChips: ReactNode[] = [];
   const hiddenChips: ReactNode[] = [];
   for (const x of extras) {
-    const into = more && !(x.set ?? true) && open !== x.key ? hiddenChips : extraChips;
+    const into = (more || x.late) && !(x.set ?? true) && open !== x.key ? hiddenChips : extraChips;
     into.push(chip(x.key, x.label, x.icon, x.set ?? true, x.lead, x.toggle));
     if (open === x.key && x.panel) into.push(<Panel key={`${x.key}:panel`}>{x.panel(() => setOpen(null))}</Panel>);
   }
@@ -346,16 +346,14 @@ export function InlineEditor({
     if (waits) hiddenChips.unshift(...chips.splice(from));
   }
 
-  if (more) {
-    chips.push(...extraChips);
-    if (hiddenChips.length) {
-      chips.push(
-        <button key="more" type="button" className="echip--expand" aria-expanded={moreOpen} aria-label={moreOpen ? 'Fewer' : 'More'} title={moreOpen ? 'Fewer' : 'More'} onClick={() => setMoreOpen(!moreOpen)}>
-          <Icon name={G.fold} className="chev" />
-        </button>,
-      );
-      if (moreOpen) chips.push(...hiddenChips);
-    }
+  if (more) chips.push(...extraChips);
+  if (hiddenChips.length) {
+    chips.push(
+      <button key="more" type="button" className="echip--expand" aria-expanded={moreOpen} aria-label={moreOpen ? 'Fewer' : 'More'} title={moreOpen ? 'Fewer' : 'More'} onClick={() => setMoreOpen(!moreOpen)}>
+        <Icon name={G.fold} className="chev" />
+      </button>,
+    );
+    if (moreOpen) chips.push(...hiddenChips);
   }
 
   return (

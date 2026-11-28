@@ -1148,8 +1148,16 @@ try {
     if (!(await guy.locator('.composer__input').evaluate((e) => e === document.activeElement))) throw new Error('the cursor is not on the card');
     await guy.locator('.composer__input').fill('Now it has a name');
     if (await guy.locator('.composer__card.is-nudged').count()) throw new Error('the hint stayed after writing');
+    // Everything a task can have is here from the start: a note, and behind the arrow a star.
+    await guy.getByPlaceholder('Add a note').fill('And a note from the start');
+    await guy.locator('.composer .echip--expand').click();
+    await guy.locator('.composer .echip', { hasText: /^Highlight/ }).click();
     await guy.locator('.composer__add').click();
     await guy.locator('.composer').waitFor({ state: 'detached', timeout: 5000 });
+    await guy.locator('.row__title', { hasText: 'Now it has a name' }).first().click();
+    await guy.locator('textarea.notes').waitFor({ timeout: 5000 });
+    if ((await guy.locator('textarea.notes').inputValue()) !== 'And a note from the start') throw new Error('the note written in New is not on the task');
+    if (!(await guy.getByRole('button', { name: 'In your Highlights' }).count())) throw new Error('the star set in New is not on the task');
   });
 
   await check('Dragging: up and down only places a task, a pause on a row included; pulled right it goes under the one above; pulled left it comes out; a card moves sideways, and rested on another goes under it', async () => {
@@ -1211,6 +1219,9 @@ try {
       const add = guy.getByPlaceholder('Add a subtask').first();
       await add.fill(kid);
       await add.press('Enter');
+      // Enter adds it and the cursor stays on the line, for the next one (the first time too).
+      await guy.locator('.row__title', { hasText: kid }).first().waitFor({ timeout: 3000 });
+      if (!(await add.evaluate((e) => e === document.activeElement))) throw new Error(`after Enter on “${kid}” the cursor left the add line`);
       const was = guy.url();
       await guy.locator('.row__title', { hasText: kid }).first().click();
       await guy.waitForURL((u) => u.href !== was, { timeout: 5000 });

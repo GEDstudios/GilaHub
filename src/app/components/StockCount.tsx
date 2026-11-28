@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { isStocked, stockLow, type Item } from '../../core/model';
 import type { StockPatch } from '../../core/hub/stock';
 import { useHub } from '../context';
@@ -7,6 +7,7 @@ import { haptic } from '../ui/haptics';
 import { Icon } from '../ui/Icon';
 import { useOverlays } from '../ui/overlays';
 import { useLayer } from '../ui/layers';
+import { Stepper } from '../ui/primitives';
 
 /**
  * Change what we count of something (the row's count, the task's panel). When that moves it
@@ -115,5 +116,33 @@ export function StockCount({ item, readonly }: { item: Item; readonly?: boolean 
         <span className="stockcount__n num">{n}</span>
       </span>
     </button>
+  );
+}
+
+/** What "kept stocked" is counted by: how many we have, when to buy, when it's urgent (null: never). */
+export interface StockLevels {
+  stock: number;
+  stockAddAt: number;
+  stockUrgentAt: number | null;
+}
+
+/** What counting starts at. */
+export const STOCK_START: StockLevels = { stock: 2, stockAddAt: 1, stockUrgentAt: 0 };
+
+/** Have · Buy at · Urgent, each − n +: the same on a task's page and while it's being written. */
+export function StockSteppers({ value, tone = '', onChange }: { value: StockLevels; tone?: 'out' | 'low' | ''; onChange: (patch: Partial<StockLevels>) => void }) {
+  const { stock, stockAddAt: at, stockUrgentAt: urgentAt } = value;
+  const col = (label: string, stepper: ReactNode) => (
+    <div className="stockcol">
+      <span className="stockcol__label">{label}</span>
+      {stepper}
+    </div>
+  );
+  return (
+    <div className="stockcols">
+      {col('Have', <Stepper label="Have" value={stock} tone={tone} onChange={(n) => onChange({ stock: n ?? 0 })} />)}
+      {col('Buy at', <Stepper label="Buy at" value={at} onChange={(n) => onChange({ stockAddAt: n ?? 0, ...(urgentAt != null && urgentAt > (n ?? 0) ? { stockUrgentAt: n ?? 0 } : {}) })} />)}
+      {col('Urgent', <Stepper label="Urgent at" value={urgentAt} nullable max={at} onChange={(n) => onChange({ stockUrgentAt: n })} />)}
+    </div>
   );
 }

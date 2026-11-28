@@ -110,8 +110,40 @@
   color: var(--text);
 }
 
-.composer__stepadd input:focus-visible {
+.composer__stepadd input:focus-visible,
+.composer__stepadd textarea:focus-visible {
   outline: none;
+}
+
+/* A note on a task being written: the same quiet line, growing with what's written. */
+.composer__note {
+  margin-top: 14px;
+  align-items: flex-start;
+}
+
+.composer__note .icon {
+  margin-top: 14px;
+}
+
+.composer__note textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 0;
+  border: 0;
+  background: transparent;
+  font-size: var(--type-body);
+  line-height: 1.4;
+  color: var(--text);
+  resize: none;
+  overflow: hidden;
+}
+
+.composer__note + .composer__steps {
+  margin-top: 0;
+}
+
+.composer__photos {
+  margin-top: 14px;
 }
 
 .subtaskadd {

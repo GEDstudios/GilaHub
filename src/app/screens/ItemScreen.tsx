@@ -2,11 +2,11 @@ import { PathCrumbs } from '../components/PathCrumbs';
 import { addPhotoTo, Photos } from '../components/Photos';
 import { useBackGuard } from '../ui/backGuard';
 import { PlaceTree } from '../components/PlaceTree';
-import { StockCount, stockTone, useStockSet } from '../components/StockCount';
+import { STOCK_START, StockCount, StockSteppers, stockTone, useStockSet } from '../components/StockCount';
 import { isStocked } from '../../core/model';
 import { useAlsoShop } from '../alsoShop';
 import { tourOpened } from '../tour';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { addDays, humanDate, relativeAgo, today as todayStr } from '../../core/dates';
 import { isFlexible } from '../../smart/recurrence';
 import { Children } from '../components/Children';
@@ -26,7 +26,7 @@ import { allowedVis, itemVisChoice, setItemVis } from '../privacy';
 import { Icon } from '../ui/Icon';
 import { Sheet, useOverlays } from '../ui/overlays';
 import { SyncBadge } from '../components/SyncBadge';
-import { Avatar, Band, Check, Choices, Empty, IconButton, lineVars, ListBullet, Section, StarButton, Stepper, ThanksButton, TextButton, Button, GlyphButton } from '../ui/primitives';
+import { Avatar, Band, Check, Choices, Empty, IconButton, lineVars, ListBullet, Section, StarButton, ThanksButton, TextButton, Button, GlyphButton } from '../ui/primitives';
 import { RequestActions } from '../components/RowTags';
 import { AutoTitle } from '../ui/AutoTitle';
 import type { Draft } from '../draft';
@@ -145,16 +145,6 @@ function MoveSheet({ id, from, onClose }: { id: string; from: string | null; onC
   );
 }
 
-/** One column of the stock panel: a word over − n +. */
-function StockCol({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="stockcol">
-      <span className="stockcol__label">{label}</span>
-      {children}
-    </div>
-  );
-}
-
 /**
  * Stock on a task: Have · Buy at · Urgent, each − n +. At or under "Buy at" it's one of its
  * folder's tasks (to buy); above it, it waits in the folder's "In stock". At or under "Urgent" it's
@@ -168,28 +158,14 @@ function StockPanel({ id }: { id: string }) {
   const set = useStockSet(id);
   // Opening it is starting it.
   useEffect(() => {
-    if (item && item.stock == null) hub.setStock(id, { stock: 2, stockAddAt: 1, stockUrgentAt: 0 });
+    if (item && item.stock == null) hub.setStock(id, STOCK_START);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   if (!item || !on) return null;
-  const have = item.stock ?? 0;
-  const at = item.stockAddAt ?? 1;
-  const urgentAt = item.stockUrgentAt ?? null;
-  const tone = stockTone(item);
   const folder = hub.list(item.listId)?.name ?? 'its folder';
   return (
     <>
-      <div className="stockcols">
-        <StockCol label="Have">
-          <Stepper label="Have" value={have} tone={tone} onChange={(n) => set({ stock: n ?? 0 })} />
-        </StockCol>
-        <StockCol label="Buy at">
-          <Stepper label="Buy at" value={at} onChange={(n) => set({ stockAddAt: n ?? 0, ...(urgentAt != null && urgentAt > (n ?? 0) ? { stockUrgentAt: n ?? 0 } : {}) })} />
-        </StockCol>
-        <StockCol label="Urgent">
-          <Stepper label="Urgent at" value={urgentAt} nullable max={at} onChange={(n) => set({ stockUrgentAt: n })} />
-        </StockCol>
-      </div>
+      <StockSteppers value={{ stock: item.stock ?? 0, stockAddAt: item.stockAddAt ?? 1, stockUrgentAt: item.stockUrgentAt ?? null }} tone={stockTone(item)} onChange={set} />
       <div className="stockfoot">
         <span className="stockfoot__where">
           <Icon name={G.stock} className="icon--xs" />
@@ -648,12 +624,11 @@ export function ItemScreen({ id }: { id: string }) {
         {steps.length ? (
           <Section title="Subtasks" count={steps.length}>
             <Children listId={item.listId} parentId={id} readonly={!editable} />
-            {editable ? <SubtaskAdd listId={item.listId} parentId={id} /> : null}
           </Section>
-        ) : editable ? (
-          // None yet: the add row says it all, so no heading over nothing.
-          <SubtaskAdd listId={item.listId} parentId={id} />
         ) : null}
+        {/* None yet: the add row says it all, so no heading over nothing. It keeps its place (and
+            the cursor) as the first subtask appears above it: Enter, and the next can be written. */}
+        {editable ? <SubtaskAdd listId={item.listId} parentId={id} /> : null}
 
         {logs.length ? (
           <Section title="History">

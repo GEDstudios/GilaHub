@@ -13,6 +13,9 @@ import { Icon } from '../ui/Icon';
 import { Sheet, useOverlays } from '../ui/overlays';
 import { useBackGuard } from '../ui/backGuard';
 import { lineVars, Button, GlyphButton, useNudge } from '../ui/primitives';
+import { setHighlight } from '../highlights';
+import { pickPhoto } from './Photos';
+import { STOCK_START, StockSteppers, type StockLevels } from './StockCount';
 import { UrgentTag } from './RowTags';
 import { EChip } from './chips';
 import { InlineEditor, useSummary } from './InlineEditor';
@@ -29,7 +32,18 @@ import type { Hub } from '../../core/hub';
 const DRAFT_KEY = 'gila-hub:composer';
 const DRAFT_TTL = 24 * 3600_000;
 
+/** What a task can have beyond its chips, set while it's being written and put on it once it's made. */
+interface More {
+  note: string;
+  stock: StockLevels | null;
+  ongoing: boolean;
+  star: boolean;
+}
+const NO_MORE: More = { note: '', stock: null, ongoing: false, star: false };
+
 interface ComposerDraft {
+  /** (Its photos aren't kept: too big to hold on to.) */
+  more?: More;
   text: string;
   listId: string;
   parentId: string | null;
@@ -167,6 +181,11 @@ function Composer({
   const [asStep, setAsStep] = useState(restore ? restore.asStep : !!parentId);
   const [own, setOwn] = useState<string[]>(restore?.own ?? []);
   const [stepText, setStepText] = useState('');
+  // Everything else a task can have, here from the start: a note, photos, a count, Ongoing, a star.
+  const [more, setMore] = useState<More>(restore?.more ?? NO_MORE);
+  const [photos, setPhotos] = useState<string[]>([]);
+  const noteField = useRef<HTMLTextAreaElement>(null);
+  useAutosize(more.note, noteField);
   const field = useRef<HTMLTextAreaElement>(null);
   // "Task: a, b and c" puts its steps in the words (not for shopping, nor for a step itself).
   const words = asStep ? { head: text, steps: [] } : splitSteps(text);
@@ -188,7 +207,7 @@ function Composer({
 
   // Back with something written: save it, or discard it (closing the question keeps writing).
   useBackGuard({
-    dirty: !!text.trim() || own.length > 0,
+    dirty: !!text.trim() || own.length > 0 || !!more.note.trim() || photos.length > 0,
     title: 'Save this task?',
     saveLabel: 'Save it',
     discardLabel: 'Discard',
@@ -204,10 +223,10 @@ function Composer({
   });
 
   // Kept while it's being written (a reload brings it back); gone once added or closed.
-  const keep = text.trim() || own.length ? JSON.stringify({ text, own, asStep, seed: c.seed }) : '';
+  const keep = text.trim() || own.length ? JSON.stringify({ text, own, asStep, seed: c.seed, more }) : '';
   useEffect(() => {
     if (!keep) return saveDraft(null);
-    saveDraft({ text, listId, parentId, defaultDue, route, own, asStep, seed: c.seed, at: Date.now() });
+    saveDraft({ text, listId, parentId, defaultDue, route, own, asStep, seed: c.seed, more, at: Date.now() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keep]);
   useEffect(() => () => saveDraft(null), []);
@@ -239,7 +258,20 @@ function Composer({
 
   /** Save the task and its subtasks; returns the new ids (the task, then each subtask). */
   const save = (raw?: string, listed = true): { id: string; kids: string[] } | null => {
-    const id = c.commit(raw === undefined ? undefined : raw, { listed });
+    const id = c.commit(raw === undefined ? undefined : raw, {
+      listed,
+      // (Words tapped from the suggestions are another thing: only what was written gets these.)
+      then:
+        raw === undefined
+          ? (id) => {
+              if (more.note.trim()) hub.updateItem(id, { notes: more.note.trim() });
+              for (const p of photos) hub.addPhoto(`item:${id}`, p);
+              if (more.stock && !c.parent) hub.setStock(id, more.stock);
+              else if (more.ongoing && !c.parent) hub.setOngoing(id, true);
+              if (more.star) setHighlight(id, true);
+            }
+          : undefined,
+    });
     if (!id) return null;
     const made = hub.item(id);
     const kids = made
@@ -309,6 +341,30 @@ function Composer({
     ...(c.fixedParent ? [] : [listChip(c, hub.lists())]),
     // Its tags: what the words suggest, or picked here.
     tagChip(c, hub),
+    // The rarer things, behind the arrow until one is set: a count to keep stocked, doing it now,
+    // a place in my Highlights, a photo.
+    ...(c.parent
+      ? []
+      : [
+          {
+            key: 'stock',
+            label: more.stock ? `${more.stock.stock} in stock` : 'Stock',
+            icon: G.stock,
+            set: !!more.stock,
+            late: true,
+            panel: () => <StockDraft value={more.stock} onChange={(stock) => setMore((m) => ({ ...m, stock, ongoing: stock ? false : m.ongoing }))} />,
+          },
+          ...(more.stock ? [] : [{ key: 'ongoing', label: 'Ongoing', icon: G.ongoing, set: more.ongoing, late: true, toggle: () => setMore((m) => ({ ...m, ongoing: !m.ongoing })) }]),
+        ]),
+    { key: 'star', label: more.star ? 'In Highlights' : 'Highlight', icon: G.highlight, set: more.star, late: true, toggle: () => setMore((m) => ({ ...m, star: !m.star })) },
+    {
+      key: 'photo',
+      label: photos.length > 1 ? `${photos.length} photos` : 'Photo',
+      icon: G.photo,
+      set: photos.length > 0,
+      late: true,
+      toggle: () => void pickPhoto().then((url) => url && setPhotos((p) => [...p, url])),
+    },
     // The folder's template, on by itself: a tap adds this one without it.
     ...(c.hasTpl
       ? [
@@ -405,6 +461,21 @@ function Composer({
         }
       />
 
+      {photos.length ? (
+        <div className="photos composer__photos" role="group" aria-label="Photos">
+          {photos.map((src, i) => (
+            <button key={i} type="button" className="photos__print" aria-label={`Photo ${i + 1}: take it off`} title="Take it off" onClick={() => setPhotos((p) => p.filter((_, j) => j !== i))}>
+              <img src={src} alt="" />
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      <label className="composer__stepadd composer__note">
+        <Icon name={G.note} className="icon--sm" />
+        <textarea ref={noteField} rows={1} value={more.note} dir="auto" onChange={(e) => setMore((m) => ({ ...m, note: e.target.value }))} placeholder="Add a note" aria-label="A note" />
+      </label>
+
       {!c.parent ? (
         <div className="composer__steps">
           {steps.length ? (
@@ -458,5 +529,26 @@ function Composer({
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Kept stocked, on a task not made yet: opening it starts the count; the × stops it. */
+function StockDraft({ value, onChange }: { value: StockLevels | null; onChange: (v: StockLevels | null) => void }) {
+  useEffect(() => {
+    if (!value) onChange(STOCK_START);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (!value) return null;
+  return (
+    <>
+      <StockSteppers value={value} onChange={(patch) => onChange({ ...value, ...patch })} />
+      <div className="stockfoot">
+        <span className="stockfoot__where">
+          <Icon name={G.stock} className="icon--xs" />
+          Counted, not ticked: it comes up to buy when it runs low
+        </span>
+        <GlyphButton icon={G.close} className="stockfoot__stop" label="Stop counting" onClick={() => onChange(null)} />
+      </div>
+    </>
   );
 }

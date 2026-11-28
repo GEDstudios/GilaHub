@@ -39,7 +39,10 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
 - **Subtasks** nest without limit; a task shows n/m and unfolds its open ones in a list, and each
   of those unfolds its own the same way, as deep as they go (a level stays folded until opened).
 - **Adding** understands plain words in English and basic Hebrew (dates, times, repeats,
-  `@name`, `#tag`, urgent) and shows what it understood as lit chips. No duplicates: a thing
+  `@name`, `#tag`, urgent) and shows what it understood as lit chips. Everything a task can have
+  can be set while it's written: its folder, tags, date, who, who sees it, urgent, a note and
+  subtasks, and behind an arrow a count to keep stocked, Ongoing, a place in Highlights, photos.
+  Enter on a subtask leaves the cursor there for the next. No duplicates: a thing
   already there says so; one ticked off comes back.
 - **Tags** with icons, mine to manage in Settings; a folder viewed by tag groups by them (a
   shopping folder gets its aisles this way, sorted automatically from a bilingual catalog).

@@ -16,7 +16,7 @@ import { Button } from '../ui/primitives';
  */
 
 /** Ask for a photo (the camera or the library) and make it small enough to keep. Call it from a tap. */
-function pickPhoto(): Promise<string | null> {
+export function pickPhoto(): Promise<string | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';

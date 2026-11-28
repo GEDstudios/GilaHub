@@ -156,7 +156,7 @@ export function useCompose({
   };
 
   /** Add it. `raw` adds other words with the same chips (a pasted line). Returns the new id. */
-  const commit = (raw?: string, opts: { quiet?: boolean; listed?: boolean } = {}): string | undefined => {
+  const commit = (raw?: string, opts: { quiet?: boolean; listed?: boolean; /** The rest of what was set, put on it once it's made (not on one that was already there). */ then?: (id: string) => void } = {}): string | undefined => {
     const p = raw === undefined ? parsed : parse(raw);
     const to = destOf(p);
     const d = raw === undefined ? draft : draftOf(p);
@@ -198,6 +198,7 @@ export function useCompose({
       if (!opts.quiet) toast(`${hub.item(id)?.title} is already in ${to.name}`);
       return id;
     }
+    opts.then?.(id);
     // A dated task notifies by default: ask for permission the first time (in this tap).
     if (d.remind != null && typeof Notification !== 'undefined' && Notification.permission === 'default') setUpReminders(rt, toast);
     const made = hub.item(id);
