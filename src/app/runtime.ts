@@ -242,7 +242,16 @@ type TestPush =
 /** Send a test to this device only, and say truthfully what happened. */
 export async function testPush(rt: Runtime): Promise<TestPush> {
   const once = async (): Promise<TestPush> => {
-    const payload = await sealNote(rt, { title: 'This is how it looks', body: 'And how it sounds, on this phone', url: '/settings', tag: 'test', kind: 'test', face: { c: rt.hub.me()?.color ?? 'lemon', i: 'i:bell' } });
+    // As a real reminder from one of my folders would look: its colour, its icon.
+    const folder = rt.hub.lists().find((l) => (l.icon ?? '').trim() && l.icon !== 'i:folder') ?? rt.hub.lists()[0];
+    const payload = await sealNote(rt, {
+      title: 'This is how it looks',
+      body: folder ? `Now · ${folder.name}` : 'Now',
+      url: '/settings',
+      tag: 'test',
+      kind: 'test',
+      face: folder ? { c: folder.color, ...((folder.icon ?? '').trim() && folder.icon !== 'i:folder' ? { i: folder.icon } : {}) } : { c: rt.hub.me()?.color ?? 'lemon' },
+    });
     const res = await api<{ sent: number; tried: number; statuses?: number[] }>(rt.session, 'notify', {
       method: 'POST',
       body: JSON.stringify({ members: [rt.session.memberId], dev: rt.session.deviceId, payload, topic: 'test' }),

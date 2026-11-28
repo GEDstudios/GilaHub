@@ -131,15 +131,17 @@ async function openNote(msg) {
  *   ask       my person asks me: I'm on it, Done
  *   did       they did it: OK, when it waits for mine
  */
+// (Buzzes are a phone's, felt in a pocket: a couple of hundred ms, not the tap-sized ticks the
+// app makes under a finger. Many phones use their own pattern whatever is asked.)
 const LOOK = {
-  reminder: { icon: 'reminder', buzz: [14, 70, 14] },
-  urgent: { icon: 'urgent', buzz: [14, 50, 14, 50, 28] },
-  ask: { icon: 'ask', buzz: [10, 90, 34] },
-  did: { icon: 'did', buzz: [30] },
-  back: { icon: 'back', buzz: [22, 60, 22] },
-  note: { icon: 'note', buzz: [8, 40, 8] },
-  onit: { icon: 'onit', buzz: [12] },
-  brief: { icon: 'brief', buzz: [14, 70, 14] },
+  reminder: { icon: 'reminder', buzz: [180, 90, 180] },
+  urgent: { icon: 'urgent', buzz: [180, 80, 180, 80, 280] },
+  ask: { icon: 'ask', buzz: [120, 120, 260] },
+  did: { icon: 'did', buzz: [260] },
+  back: { icon: 'back', buzz: [200, 100, 200] },
+  note: { icon: 'note', buzz: [100, 80, 100] },
+  onit: { icon: 'onit', buzz: [140] },
+  brief: { icon: 'brief', buzz: [180, 90, 180] },
 };
 
 const itemUrl = (url) => /^\/i\/[A-Za-z0-9]+$/.test(url || '');
