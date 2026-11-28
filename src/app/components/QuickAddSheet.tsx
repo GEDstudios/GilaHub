@@ -386,6 +386,13 @@ function Composer({
         e.preventDefault();
         submit();
       }}
+      // From any field (the note, a subtask): Ctrl or ⌘ with Enter adds it.
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+          e.preventDefault();
+          submit();
+        }
+      }}
     >
       <div className={`ccard ccard--lg composer__card ${nudged && !title ? 'is-nudged' : ''}`} style={lineVars(dest?.color)}>
         <span className="ccard__top">

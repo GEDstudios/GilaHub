@@ -10,7 +10,8 @@ import { quietly } from '../../core/history';
 import { useHub, useRt } from '../context';
 import { usePrefs } from '../usePrefs';
 import { LocalReminders, ReminderSync } from '../reminders';
-import { navigate } from '../router';
+import { navigate, useRoute } from '../router';
+import { NewFolderSheet } from './NewFolderSheet';
 import { swContainer, updateBadge } from '../runtime';
 import { useOverlays } from '../ui/overlays';
 import { lightVar } from '../ui/primitives';
@@ -27,6 +28,7 @@ export function Duties() {
   const prefs = usePrefs();
   const { toast, openSheet } = useOverlays();
   const add = useAdd();
+  const route = useRoute();
   const me = hub.me();
   useArrivalWatch(hub);
 
@@ -171,8 +173,37 @@ export function Duties() {
 
   useEffect(() => {
     let g = 0;
+    // Walking the tasks on the page with the keyboard: which row is lit (by its place and its id:
+    // a row that redraws loses the mark, and the next key finds it again).
+    let lit: { n: number; id?: string } | null = null;
+    const rows = () => [...document.querySelectorAll<HTMLElement>('li.row[data-id]')].filter((el) => !el.closest('.sheet, .searchlayer, .lift, .dragwrap, .dragout') && el.offsetParent !== null);
+    const unlight = () => {
+      document.querySelector('li.row.is-lit')?.classList.remove('is-lit');
+      lit = null;
+    };
+    const litRow = (all = rows()): HTMLElement | undefined => {
+      if (!lit) return undefined;
+      return all.find((el) => el.classList.contains('is-lit')) ?? all.find((el) => el.dataset.id === lit!.id);
+    };
+    const step = (by: number) => {
+      const all = rows();
+      if (!all.length) return;
+      const now = litRow(all);
+      const at = now ? all.indexOf(now) : lit ? Math.min(lit.n, all.length) - (by > 0 ? 1 : 0) : by > 0 ? -1 : all.length;
+      const next = all[Math.max(0, Math.min(all.length - 1, at + by))];
+      document.querySelector('li.row.is-lit')?.classList.remove('is-lit');
+      next.classList.add('is-lit');
+      next.scrollIntoView({ block: 'nearest' });
+      lit = { n: all.indexOf(next), id: next.dataset.id };
+    };
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
+      // Search, from anywhere (a field too), as most apps have it.
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k' && !document.querySelector('.sheet')) {
+        e.preventDefault();
+        openSearch();
+        return;
+      }
       if (t.closest('input, textarea, select, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === '?') {
         e.preventDefault();
@@ -195,9 +226,37 @@ export function Duties() {
         g = performance.now();
         return;
       }
+      // The tasks on the page: ↓ ↑ (or J K) walk them; Enter opens the one lit, X or Space ticks
+      // it, U flips urgent.
+      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if (key === 'ArrowDown' || key === 'j' || key === 'ArrowUp' || key === 'k') {
+        if (!rows().length) return;
+        e.preventDefault();
+        step(key === 'ArrowDown' || key === 'j' ? 1 : -1);
+        return;
+      }
+      const row = litRow();
+      if (row && (key === 'Enter' || key === ' ' || key === 'x' || key === 'u')) {
+        // (A button holding the focus takes Enter and Space itself.)
+        if ((key === 'Enter' || key === ' ') && t.closest('button, a, [role="button"]')) return;
+        e.preventDefault();
+        if (key === 'Enter') {
+          unlight();
+          row.click();
+        } else if (key === 'u') {
+          const item = hub.item(row.dataset.id);
+          if (item && hub.canEdit(item)) toast(item.urgent ? 'Not urgent' : 'Urgent', { undo: hub.updateItem(item.id, { urgent: !item.urgent }) });
+        } else row.querySelector<HTMLElement>(':scope > .check')?.click();
+        return;
+      }
       if (e.key === '/') {
         e.preventDefault();
         openSearch();
+      } else if (e.key === 'N' && e.shiftKey) {
+        // A folder, where the + would make it: inside the folder I'm in.
+        e.preventDefault();
+        const inside = route.name === 'list' ? route.id : route.name === 'shop' ? hub.shopRoot()?.id : undefined;
+        openSheet((close) => <NewFolderSheet onClose={close} parentId={inside} />);
       } else if (e.key === 'n' || e.key === 'N') {
         e.preventDefault();
         add();
@@ -206,9 +265,15 @@ export function Duties() {
         if (t) navigate(t.path);
       }
     };
+    // A hand on the page takes over from the keys.
+    window.addEventListener('pointerdown', unlight, true);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [add, hub, openSheet]);
+    return () => {
+      unlight();
+      window.removeEventListener('pointerdown', unlight, true);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [add, hub, openSheet, toast, route.name, route.name === 'list' || route.name === 'item' ? route.id : '']);
 
   return null;
 }
