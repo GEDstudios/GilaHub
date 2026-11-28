@@ -16,7 +16,7 @@ import { lineVars, TextButton, Button } from '../ui/primitives';
 import { HOLD } from '../ui/tokens';
 import { G } from '../ui/glyphs';
 import type { Hub } from '../../core/hub';
-import { myName } from '../labels';
+import { faceOf, myName } from '../labels';
 
 /**
  * Sticky notes: one of us leaves a note on a screen for the other ("Don't forget the milk 💛"
@@ -139,7 +139,7 @@ function NewNoteSheet({ place, onClose }: { place: string; onClose: () => void }
     haptic('tick');
     onClose();
     toast(`Stuck on ${where} for ${partner?.name ?? 'them'}`, { undo: () => hub.deleteNote(id) });
-    if (partner) void notifyMembers(rt, [partner.id], { title: `A note from ${myName(hub)}`, body: look.text.trim() || (look.photo ? 'A photo' : 'A drawing'), url: href(routeOf(place)), tag: `note-${id}`, kind: 'note', from: hub.meId });
+    if (partner) void notifyMembers(rt, [partner.id], { title: `A note from ${myName(hub)}`, body: look.text.trim() || (look.photo ? 'A photo' : 'A drawing'), url: href(routeOf(place)), tag: `note-${id}`, kind: 'note', from: hub.meId, face: faceOf(hub.me()) });
   };
   // The phone's Back with something on it: stick it, or throw it away.
   useBackGuard({ dirty: ready, title: 'Stick this note?', saveLabel: 'Stick it', discardLabel: 'Throw it away', onSave: stick, onDiscard: onClose });

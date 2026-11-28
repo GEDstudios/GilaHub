@@ -142,6 +142,61 @@ const LOOK = {
 
 const itemUrl = (url) => /^\/i\/[A-Za-z0-9]+$/.test(url || '');
 
+/**
+ * A note's own picture, drawn here: a square of its colour with its glyph in ink (a task: its
+ * folder's colour and icon, the bell on a plain folder) or a letter (from my person: their colour
+ * and initial, like a contact's photo). The glyphs are data the build leaves beside the worker
+ * (glyphs-app.json, kept on the phone; glyphs-lib.json for an icon picked from the library,
+ * fetched once). No canvas here, or anything goes wrong: the kind's ready-made tile stands in.
+ */
+const HEX = { lemon: '#eaff00', pink: '#fbc6f2', lilac: '#b88efe', sky: '#24d1fe', mint: '#1bb36a', amber: '#efb43d', orange: '#ff9b3d', ink: '#eaff00' };
+
+async function glyphOf(ref) {
+  const url = ref.startsWith('x:') ? '/glyphs-lib.json' : '/glyphs-app.json';
+  let res = await caches.match(url);
+  if (!res) {
+    res = await fetch(url);
+    if (res.ok) (await caches.open(RUNTIME)).put(url, res.clone());
+  }
+  const table = await res.json();
+  return table[ref.slice(2)] || null;
+}
+
+async function tile(face, fallback) {
+  if (!face || typeof OffscreenCanvas === 'undefined') return null;
+  const S = 192;
+  const cv = new OffscreenCanvas(S, S);
+  const g = cv.getContext('2d');
+  g.fillStyle = HEX[face.c] || HEX.lemon;
+  g.fillRect(0, 0, S, S);
+  const ref = face.i || (face.t ? '' : fallback);
+  if (/^[ix]:/.test(ref)) {
+    const glyph = (await glyphOf(ref)) || (await glyphOf(fallback));
+    if (!glyph) return null;
+    // The glyph (a 256 box) at a little over half the tile, centred.
+    g.translate(44, 44);
+    g.scale(104 / 256, 104 / 256);
+    if (glyph[0]) {
+      g.fillStyle = 'rgba(255,255,255,0.6)';
+      g.fill(new Path2D(glyph[0]));
+    }
+    g.fillStyle = '#0a0a04';
+    g.fill(new Path2D(glyph[1]));
+  } else {
+    const text = face.t || ref;
+    if (!text) return null;
+    g.fillStyle = '#0a0a04';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = face.t ? '600 96px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' : '96px system-ui, "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+    g.fillText(text, S / 2, S / 2 + 8);
+  }
+  const bytes = new Uint8Array(await (await cv.convertToBlob({ type: 'image/png' })).arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return `data:image/png;base64,${btoa(bin)}`;
+}
+
 function lookOf(note) {
   const urgent = (note.title || '').startsWith('⚡');
   const kind = note.kind === 'reminder' && urgent ? 'urgent' : note.kind === 'urgent' ? 'urgent' : note.kind;
@@ -193,7 +248,8 @@ self.addEventListener('push', (event) => {
       // Looking at the app right now: it shows there (with its doorbell), not over it. Not on
       // Safari, which wants every push to show a notification.
       const safari = /Safari/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
-      if (!safari) {
+      // (A test is to see and hear what the phone itself does: always its own notification.)
+      if (!safari && note.kind !== 'test') {
         const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
         const seen = open.find((c) => c.visibilityState === 'visible' && c.focused);
         if (seen) {
@@ -201,15 +257,25 @@ self.addEventListener('push', (event) => {
           return;
         }
       }
-      const look = lookOf(note);
+      const look = lookOf(note) || LOOK.reminder;
+      let picture = null;
+      try {
+        picture = await tile(note.face, look === LOOK.urgent ? 'i:urgent' : 'i:bell');
+      } catch {
+        /* the ready-made tile, then */
+      }
       await self.registration.showNotification(note.title, {
         body: note.body || '',
-        tag: note.tag || undefined,
-        renotify: !!note.tag,
-        icon: look ? `/icons/n-${look.icon}.png` : '/icons/icon-192.png',
-        badge: '/icons/badge-96.png',
+        // Each one sounds as it comes (a new one of the same thing takes the old one's place and
+        // says so again); never quiet.
+        tag: note.tag || `n-${Date.now()}`,
+        renotify: true,
+        silent: false,
+        icon: picture || `/icons/n-${look.icon}.png`,
+        // The small mark by the clock: what kind it is (a bell, a hand, a tick), not our letter.
+        badge: `/icons/b-${look.icon}.png`,
         timestamp: Date.now(),
-        vibrate: look ? look.buzz : [12, 60, 12],
+        vibrate: look.buzz,
         // An urgent one stays until it's seen to (where the phone or computer allows).
         requireInteraction: look === LOOK.urgent,
         actions: notes.length > 1 ? [] : actionsOf(note),
@@ -246,7 +312,7 @@ self.addEventListener('notificationclick', (event) => {
                 tag: `${id}-ok`,
                 silent: true,
                 icon: '/icons/n-did.png',
-                badge: '/icons/badge-96.png',
+                badge: '/icons/b-did.png',
                 data: { url: base },
               });
               // It only says so: gone again in a moment.

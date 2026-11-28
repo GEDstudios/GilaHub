@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
+import { GLYPHS } from './src/app/ui/icons.gen';
+import { LIBRARY } from './src/app/ui/iconLibrary.gen';
 
 /**
  * Emits /sw.js from src/sw/sw.js with the precache list of this build injected.
@@ -31,12 +33,16 @@ function serviceWorker(): Plugin {
       });
       const actJs = act.outputFiles[0].text;
       this.emitFile({ type: 'asset', fileName: 'sw-act.js', source: actJs });
+      // The glyphs, as data the worker can draw a notification's picture from (sw.js, `tile`): the
+      // app's own (small, kept on the phone) and the library (large, fetched when one is needed).
+      this.emitFile({ type: 'asset', fileName: 'glyphs-app.json', source: JSON.stringify(GLYPHS) });
+      this.emitFile({ type: 'asset', fileName: 'glyphs-lib.json', source: JSON.stringify(LIBRARY) });
       const files = Object.keys(bundle).filter((f) => {
         if (f.endsWith('.map')) return false;
         if (f.endsWith('.woff2')) return /(latin-wght|hebrew-wght)/.test(f) && !/latin-ext/.test(f);
         return !f.endsWith('.woff');
       });
-      const precache = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon.svg', '/sw-act.js', ...files.map((f) => `/${f}`)];
+      const precache = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon.svg', '/sw-act.js', '/glyphs-app.json', ...files.map((f) => `/${f}`)];
       const version = createHash('sha256').update(precache.join('|')).update(actJs).digest('hex').slice(0, 12);
       const source = readFileSync('src/sw/sw.js', 'utf8').replace('__VERSION__', version).replace('__PRECACHE__', JSON.stringify(precache));
       this.emitFile({ type: 'asset', fileName: 'sw.js', source });

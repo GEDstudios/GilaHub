@@ -1,7 +1,7 @@
 import type { Item } from '../../core/model';
 import { useHub, usePartnerHere, useRt } from '../context';
 import { notifyMembers } from '../runtime';
-import { myName } from '../labels';
+import { faceOf, myName } from '../labels';
 
 /**
  * Tell my partner, while they're on that folder right now (they pressed Start there), that
@@ -22,6 +22,7 @@ export function usePingUrgent() {
       tag: 'urgent',
       kind: 'urgent',
       from: hub.meId,
+      face: faceOf(hub.me()),
     });
   };
 }

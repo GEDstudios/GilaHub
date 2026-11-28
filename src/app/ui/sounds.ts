@@ -47,6 +47,20 @@ function audio(): AudioContext | null {
   }
 }
 
+// A phone only lets sound start from a touch: the first one wakes the audio, so what arrives
+// later (a reminder, with no finger near) can be heard.
+if (typeof window !== 'undefined') {
+  const wake = () => {
+    try {
+      if (getPrefs().sounds) audio();
+    } catch {
+      /* no sound here */
+    }
+  };
+  window.addEventListener('pointerdown', wake, { capture: true, passive: true });
+  window.addEventListener('keydown', wake, { capture: true, passive: true });
+}
+
 /** Everything goes through one warm low-pass and a soft limiter, so nothing is ever sharp or loud. */
 function master(a: AudioContext): AudioNode {
   if (out) return out;

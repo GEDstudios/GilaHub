@@ -101,6 +101,11 @@
   text-overflow: ellipsis;
 }
 
+.arrival__meta .glyph-emoji {
+  flex: none;
+  font-size: var(--type-meta);
+}
+
 .arrival__meta .icon {
   --s: 14;
   flex: none;

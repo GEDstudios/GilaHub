@@ -88,6 +88,14 @@ for (const [kind, [color, name]] of Object.entries(TILES)) {
   await page.setContent(`<!doctype html><html><head><style>html,body{margin:0}svg{display:block}</style></head><body>${tileSvg(color, name)}</body></html>`);
   await page.screenshot({ path: resolve(out, `n-${kind}.png`), clip: { x: 0, y: 0, width: 192, height: 192 } });
   console.log('wrote', `n-${kind}.png`);
+  // And its small mark for the status bar: the glyph alone, as a white shape (Android tints it).
+  const g = glyph(name);
+  await page.setViewportSize({ width: 96, height: 96 });
+  await page.setContent(
+    `<!doctype html><html><head><style>html,body{margin:0;background:transparent}svg{display:block}</style></head><body><svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 256 256"><g transform="translate(20 20) scale(${216 / 256})"><path d="${g.line}" fill="#fff"/></g></svg></body></html>`,
+  );
+  await page.screenshot({ path: resolve(out, `b-${kind}.png`), omitBackground: true, clip: { x: 0, y: 0, width: 96, height: 96 } });
+  console.log('wrote', `b-${kind}.png`);
 }
 await browser.close();
 

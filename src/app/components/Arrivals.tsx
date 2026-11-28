@@ -8,6 +8,7 @@ import { usePutOff, useTick } from '../tick';
 import { placeUrl } from './Notes';
 import { haptic } from '../ui/haptics';
 import { Icon, type IconName } from '../ui/Icon';
+import { Glyph, showsGlyph } from '../ui/FolderMark';
 import { useOverlays } from '../ui/overlays';
 import { Avatar, Check, lineVars } from '../ui/primitives';
 import { playSound, type SoundKind } from '../ui/sounds';
@@ -179,7 +180,8 @@ function Card({ a, more }: { a: Shown; more: number }) {
           </strong>
           {mine && a.body ? (
             <span className="arrival__meta" dir="auto">
-              <Icon name={item.urgent ? G.urgent : G.remind} />
+              {/* Its folder's own mark when it has one; the bell otherwise (the bolt, when urgent). */}
+              {item.urgent ? <Icon name={G.urgent} /> : showsGlyph(list?.icon) ? <Glyph icon={list?.icon} className="arrival__glyph" /> : <Icon name={G.remind} />}
               {a.body}
             </span>
           ) : null}

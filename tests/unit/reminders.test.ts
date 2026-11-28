@@ -77,6 +77,12 @@ describe('what a reminder says of itself', () => {
     const day = hub.addItem(l, { title: 'Bins out', due: '2026-11-27', remind: 0, urgent: true });
     const weekly = hub.addItem(l, { title: 'Water plants', due: '2026-11-27', dueTime: '09:00', remind: 0, repeat: { type: 'weekdays', days: [5] } });
     const note = (id: string) => desiredReminders(hub, now).find((r) => r.id.startsWith(`${id}.0`))!.note;
+    // Its picture: its folder's colour; the folder's own icon once it has one (a plain folder leaves it to the bell).
+    expect(note(timed).face).toEqual({ c: hub.list(l)!.color, i: hub.list(l)!.icon });
+    hub.updateList(l, { icon: 'i:cart' });
+    expect(note(timed).face).toEqual({ c: hub.list(l)!.color, i: 'i:cart' });
+    hub.updateList(l, { icon: 'i:folder' });
+    expect(note(timed).face).toEqual({ c: hub.list(l)!.color });
     // With a time of its own: an hour on.
     expect(note(timed)).toMatchObject({ title: 'Call the bank', kind: 'reminder', later: 'hour', url: `/i/${timed}` });
     // Only a day: tomorrow. Urgent is the one mark that stays in the words.

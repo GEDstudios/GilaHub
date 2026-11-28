@@ -45,7 +45,7 @@ import { humanTime } from '../../core/dates';
 import { DUR } from '../ui/tokens';
 import { listKey } from '../../core/keys';
 import type { Draft } from '../draft';
-import { ruleShort, howMany, myName } from '../labels';
+import { ruleShort, howMany, myName, faceOf } from '../labels';
 import { G } from '../ui/glyphs';
 import type { Hub } from '../../core/hub';
 
@@ -495,6 +495,7 @@ function useOnIt(on: boolean, listId: string, name: string) {
         tag: 'onit',
         kind: 'onit',
         from: hub.meId,
+        face: faceOf(hub.me()),
       });
     }
     return () => rt.sync?.setPresence(null);

@@ -58,6 +58,12 @@ export function whenText(due: string, time: string | null | undefined, ref: stri
   return `${day}${style === 'sentence' ? ' at ' : ' · '}${humanTime(time, h24)}`;
 }
 
+/** A person as a small picture: their colour and their initial (a notification's face, from them). */
+export const faceOf = (m: { name: string; color: string } | undefined): { c: string; t: string } | undefined => {
+  const t = [...(m?.name ?? '').trim()][0];
+  return m && t ? { c: m.color, t: t.toUpperCase() } : undefined;
+};
+
 /** "1 thing", "3 things": a count with its word. */
 export const howMany = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 

@@ -1,7 +1,7 @@
 import type { Hub } from '../core/hub';
 import type { Item } from '../core/model';
 import { enablePush, notifyMembers, type NotePayload, type Runtime } from './runtime';
-import { myName } from './labels';
+import { faceOf, myName } from './labels';
 
 /**
  * Should `to` hear about this request? Not me, never for "Only me" things, and not when they
@@ -15,7 +15,7 @@ export function wantsRequestAlert(hub: Hub, item: Item, to: string | null | unde
 /** Tell my partner about a request: asked, done, sent back (`more` says which, for how it's shown). */
 export function notifyAbout(rt: Runtime, hub: Hub, item: Item, to: string | null | undefined, title: string, body: string, more: Partial<NotePayload> = {}): void {
   if (!wantsRequestAlert(hub, item, to)) return;
-  void notifyMembers(rt, [to], { title, body, url: `/i/${item.id}`, tag: `req-${item.id}`, from: hub.meId, ...more });
+  void notifyMembers(rt, [to], { title, body, url: `/i/${item.id}`, tag: `req-${item.id}`, from: hub.meId, face: faceOf(hub.me()), ...more });
 }
 
 /** "Hila asks" + the task: my person asked me for something. */

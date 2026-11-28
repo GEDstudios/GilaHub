@@ -47,6 +47,10 @@ export function desiredReminders(hub: Hub, now = Date.now()): ReminderSpec[] {
     const list = lists.get(item.listId);
     if (!list) continue;
     const scope = hub.store.scopeOf('item', item.id);
+    // Its picture on the phone: its folder's colour, with the folder's own icon if it has one
+    // (a plain folder leaves it to the bell).
+    const icon = (list.icon ?? '').trim();
+    const face = { c: list.color, ...(icon && icon !== 'i:folder' ? { i: icon } : {}) };
     const everyone = whoToRemind(hub, item, scope);
     // With a time, one reminder for all; with only a day, each of us at our own time of day.
     const byTime = new Map<string, string[]>();
@@ -79,6 +83,7 @@ export function desiredReminders(hub: Hub, now = Date.now()): ReminderSpec[] {
             tag: item.id,
             kind: 'reminder',
             later: hub.laterKind(item) === 'hour' ? 'hour' : 'day',
+            face,
           },
         });
       });
@@ -107,6 +112,7 @@ export function desiredReminders(hub: Hub, now = Date.now()): ReminderSpec[] {
               tag: item.id,
               kind: 'reminder',
               later: hub.laterKind(item) === 'hour' ? 'hour' : 'day',
+              face,
             },
           });
         }
@@ -149,7 +155,7 @@ export class ReminderSync {
       }> = [];
       const fps = new Map<string, string>();
       for (const r of want) {
-        const fp = `${r.at}|${r.members.join(',')}|${r.note.title}|${r.note.body}`;
+        const fp = `${r.at}|${r.members.join(',')}|${r.note.title}|${r.note.body}|${r.note.kind ?? ''}|${r.note.later ?? ''}|${r.note.face?.c ?? ''}|${r.note.face?.i ?? ''}`;
         keep.add(r.id);
         fps.set(r.id, fp);
         if (this.sent.get(r.id) !== fp)
