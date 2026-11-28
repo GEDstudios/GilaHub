@@ -69,7 +69,7 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   a subtask pulled left comes out. As cards: drag to reorder, rest one on another to nest it.
   Onto a folder, a step of the path or a tab moves it there; a subtask let go on one becomes a
   task of its own in that folder. Near the top of the screen or just above the bar, the page
-  scrolls under what's in the hand.
+  scrolls under what's in the hand, whatever it passes over.
 - **Repeats**: "every N after it's done" or "on set days" (weekdays, days of the month). Done
   can be counted for today, yesterday or a date; late ones collapse into one. Skip, not today,
   pause. Take turns moves the turn when it's done.

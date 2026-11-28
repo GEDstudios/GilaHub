@@ -99,14 +99,14 @@ export function useDragOut<T extends HTMLElement>(opts: {
       move(p);
       frame = requestAnimationFrame(edge);
     };
-    // Near the top of the screen or just above the bar, the page scrolls under the hand (not
-    // while it's over something it goes into: a folder's tab, a step of the path).
+    // Near the top of the screen or just above the bar, the page scrolls under the hand, whatever
+    // is under it there (a folder passing by on the way up must not stop it).
     let at: Point | null = null;
     let frame = 0;
     const edge = () => {
       if (!dragging) return;
       frame = requestAnimationFrame(edge);
-      if (at && !kind && edgeScroll(at.y)) move(at);
+      if (at && edgeScroll(at.y)) move(at);
     };
     const move = (p: Point) => {
       at = p;

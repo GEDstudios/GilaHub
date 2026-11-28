@@ -639,9 +639,10 @@ export function Sortable({
       collisionDetection={collisions}
       modifiers={modifiers}
       measuring={MEASURING}
-      // The bar's dock steps by itself (stepDock); elsewhere the page scrolls, but never while
-      // the hand is at the outside target.
-      autoScroll={bar ? false : { threshold: { x: 0, y: scrollEdge() }, acceleration: 8, canScroll: () => !drag.current?.out }}
+      // The bar's dock steps by itself (stepDock); elsewhere the page scrolls at the top and the
+      // bottom of the screen, whatever is under the hand there (a folder passing by on the way up
+      // must not stop it).
+      autoScroll={bar ? false : { threshold: { x: 0, y: scrollEdge() }, acceleration: 8 }}
       accessibility={{
         announcements,
         screenReaderInstructions: {
