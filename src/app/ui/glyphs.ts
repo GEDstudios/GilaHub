@@ -21,6 +21,8 @@ export const G = {
   ongoing: 'play-circle',
   idea: 'lightbulb',
   device: 'device',
+  /** The keyboard's shortcuts. */
+  keys: 'keyboard',
   /** The count on the app's icon. */
   badge: 'badge',
 

@@ -228,7 +228,8 @@
   .tabbar,
   .ideatag,
   .miniband,
-  .band__corner {
+  .band__corner,
+  .me--page {
     display: none !important;
   }
 

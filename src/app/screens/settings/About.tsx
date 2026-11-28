@@ -9,6 +9,8 @@ import { navigate } from '../../router';
 import { swContainer } from '../../runtime';
 import { checkForUpdate, updateReady, useUpdateReady, type UpdateCheck } from '../../update';
 import { haptic } from '../../ui/haptics';
+import { useOverlays } from '../../ui/overlays';
+import { ShortcutsSheet } from '../../undo';
 import { Icon } from '../../ui/Icon';
 import { Logo, Section } from '../../ui/primitives';
 import { G } from '../../ui/glyphs';
@@ -88,6 +90,7 @@ export function About({ me, partner }: { me: Member; partner: Member | undefined
   const worker = useWorkerBuild();
   const mine = __BUILD__.split(' ')[0];
   const openIdeas = useOpenIdeas();
+  const { openSheet } = useOverlays();
   const n = ideasView(hub).open.length;
   return (
     <>
@@ -101,6 +104,7 @@ export function About({ me, partner }: { me: Member; partner: Member | undefined
             chev
             onClick={() => navigate({ name: 'list', id: startTour(hub) })}
           />
+          <OptRow icon={G.keys} title="Keyboard shortcuts" value="?" chev onClick={() => openSheet((close) => <ShortcutsSheet onClose={close} />)} />
         </div>
       </Section>
       <div className="about">

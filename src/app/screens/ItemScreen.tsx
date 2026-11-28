@@ -25,6 +25,7 @@ import { usePrefs } from '../usePrefs';
 import { allowedVis, itemVisChoice, setItemVis } from '../privacy';
 import { Icon } from '../ui/Icon';
 import { Sheet, useOverlays } from '../ui/overlays';
+import { SyncBadge } from '../components/SyncBadge';
 import { Avatar, Band, Check, Choices, Empty, IconButton, lineVars, ListBullet, Section, StarButton, Stepper, ThanksButton, TextButton, Button, GlyphButton } from '../ui/primitives';
 import { RequestActions } from '../components/RowTags';
 import { AutoTitle } from '../ui/AutoTitle';
@@ -516,8 +517,11 @@ export function ItemScreen({ id }: { id: string }) {
                 label="More"
                 onClick={() => openSheet((close) => <ItemMenu id={id} onClose={close} onGone={() => back(upTo)} onMove={() => movePath(null)} also={{ label: alsoLabel, open: openAlso }} />)}
               />
+              <SyncBadge page />
             </>
-          ) : undefined
+          ) : (
+            <SyncBadge page />
+          )
         }
         crumbs={
           // Where it lives, from the top: every step goes there. In two places, it says the other one.

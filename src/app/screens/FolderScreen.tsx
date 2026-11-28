@@ -23,6 +23,7 @@ import { notifyMembers } from '../runtime';
 import { back, navigate } from '../router';
 import { AutoTitle } from '../ui/AutoTitle';
 import { Sheet, useOverlays } from '../ui/overlays';
+import { SyncBadge } from '../components/SyncBadge';
 import { usePanel } from '../ui/layers';
 import { Avatar, Band, Disclosure, Empty, IconButton, lineVars, StarButton, Switch, DropChip, TextButton, GlyphButton } from '../ui/primitives';
 import { Icon } from '../ui/Icon';
@@ -461,6 +462,7 @@ function FolderActions({ listId }: { listId: string }) {
       <TodayStar listId={listId} />
       <IconButton icon={G.search} label="Search this folder" onClick={() => openSearch(listId)} />
       <FolderMenuButton listId={listId} />
+      <SyncBadge page />
     </>
   );
 }
