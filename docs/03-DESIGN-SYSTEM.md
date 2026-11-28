@@ -54,7 +54,7 @@ Every recurring piece of UI is one component, and every screen uses it rather th
 
 | Need | Component (file) | Notes |
 |---|---|---|
-| Commit something | `Button` ([`ui/primitives.tsx`](../src/app/ui/primitives.tsx)) | `quiet`, `small`, `block`, `danger`, `icon`. `Choices` stacks a sheet's answers; `DoneButton` leaves an edit mode. |
+| Commit something | `Button` ([`ui/primitives.tsx`](../src/app/ui/primitives.tsx)) | `quiet`, `small`, `block`, `danger`, `icon`. `unready` looks off but still takes the tap, so the card missing its words can shake and say so (`useNudge`). `Choices` stacks a sheet's answers; `DoneButton` leaves an edit mode. |
 | A low-emphasis link | `TextButton` | `icon` before the words, `iconAfter` when it leads somewhere, `danger`. |
 | A round glyph button | `IconButton` | `pressed`, `disabled`, `small`. `StarButton` (keep it on Today) and `ThanksButton` (♡) are the two with a meaning of their own. |
 | A small glyph beside a thing in a row | `GlyphButton` | × clears a field, takes a row out, stops a count; › opens it. 32px, quiet until touched; `filled` is the gray disc on a card. |

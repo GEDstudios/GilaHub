@@ -12,7 +12,7 @@ import { folderView } from '../views';
 import { Icon } from '../ui/Icon';
 import { Sheet, useOverlays } from '../ui/overlays';
 import { useBackGuard } from '../ui/backGuard';
-import { lineVars, Button, GlyphButton } from '../ui/primitives';
+import { lineVars, Button, GlyphButton, useNudge } from '../ui/primitives';
 import { UrgentTag } from './RowTags';
 import { EChip } from './chips';
 import { InlineEditor, useSummary } from './InlineEditor';
@@ -227,8 +227,10 @@ function Composer({
   }, []);
 
   /** Add it and close. "Already there" and "brought back" still say so. */
+  const [nudged, nudge] = useNudge();
   const submit = (raw?: string) => {
-    if (raw === undefined && !title) return;
+    // Nothing written: say so on the card, and put the cursor there.
+    if (raw === undefined && !title) return nudge(field.current);
     // The card closes; the toast says where it went when that isn't in sight.
     if (!save(raw, false)) return;
     saveDraft(null);
@@ -329,7 +331,7 @@ function Composer({
         submit();
       }}
     >
-      <div className="ccard ccard--lg composer__card" style={lineVars(dest?.color)}>
+      <div className={`ccard ccard--lg composer__card ${nudged && !title ? 'is-nudged' : ''}`} style={lineVars(dest?.color)}>
         <span className="ccard__top">
           <textarea
             ref={field}
@@ -364,7 +366,9 @@ function Composer({
             </span>
           ) : null}
         </span>
-        <span className="ccard__sub">{sub}</span>
+        <span className="ccard__sub" aria-live="polite">
+          {nudged && !title ? 'Write what it is first' : sub}
+        </span>
       </div>
 
       {suggestions.length ? (
@@ -449,7 +453,7 @@ function Composer({
       ) : null}
 
       <div className="sheet__foot composer__foot">
-        <Button block type="submit" disabled={!title} className="composer__add">
+        <Button block type="submit" unready={!title} className="composer__add">
           Add
         </Button>
       </div>

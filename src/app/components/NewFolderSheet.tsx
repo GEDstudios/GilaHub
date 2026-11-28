@@ -7,7 +7,7 @@ import { useHub } from '../context';
 import { navigate } from '../router';
 import { Sheet } from '../ui/overlays';
 import { usePanel } from '../ui/layers';
-import { lineVars, Button } from '../ui/primitives';
+import { lineVars, Button, useNudge } from '../ui/primitives';
 import { useBackGuard } from '../ui/backGuard';
 import { listVisLabel } from '../privacy';
 import { togglePin } from '../tabs';
@@ -37,6 +37,7 @@ export function NewFolderSheet({
     pinned: false,
   }));
   const [picking, setPicking] = useState(false);
+  const [nudged, nudge] = useNudge();
   usePanel(picking, () => setPicking(false));
   const icon = look.icon ?? suggestIcon(name, 'tasks', undefined, hub.lists().at(-1)?.icon, hub.iconsInUse());
 
@@ -57,17 +58,21 @@ export function NewFolderSheet({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          create();
+          // No name yet: say so on the card, and put the cursor there.
+          if (!name.trim()) nudge(e.currentTarget.querySelector<HTMLElement>('.ccard__input'));
+          else create();
         }}
       >
         {/* A folder from the start: the same tab on top as on Folders. */}
-        <div className="ccard ccard--lg ccard--edit ccard--folder" style={lineVars(look.color)}>
+        <div className={`ccard ccard--lg ccard--edit ccard--folder ${nudged && !name.trim() ? 'is-nudged' : ''}`} style={lineVars(look.color)}>
           <span className="ccard__top">
             <GrowField className="ccard__input" placeholder={parent ? `Name a folder in ${parent.name}` : 'Name your new folder'} value={name} onChange={setName} label="Folder name" />
           </span>
           <span className="ccard__sub foldercard__foot">
-            <span>
-              {parent ? `In ${parent.name}` : 'Folder'} · {listVisLabel(hub, { visibility: look.visibility, owner: look.owner ?? (look.visibility === 'shared' ? null : hub.meId) })}
+            <span aria-live="polite">
+              {nudged && !name.trim()
+                ? 'Name it first'
+                : `${parent ? `In ${parent.name}` : 'Folder'} · ${listVisLabel(hub, { visibility: look.visibility, owner: look.owner ?? (look.visibility === 'shared' ? null : hub.meId) })}`}
             </span>
             {/* Its icon, right on the card (low, as on the folders): tap it to pick another. */}
             <CardIcon icon={icon} open={picking} onToggle={() => setPicking(!picking)} />
@@ -91,7 +96,7 @@ export function NewFolderSheet({
         <FolderFields value={{ ...look, icon }} onChange={(p) => setLook((l) => ({ ...l, ...p }))} />
 
         <div className="sheet__foot">
-          <Button block type="submit" disabled={!name.trim()}>
+          <Button block type="submit" unready={!name.trim()}>
             Create folder
           </Button>
         </div>

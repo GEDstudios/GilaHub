@@ -6,9 +6,9 @@ import { Choices } from './primitives';
 
 /**
  * Unsaved changes, and the phone's Back: once something's been written or changed and not kept
- * yet, Back doesn't just leave. It asks: Save, or Discard. Back again on the question leaves,
- * keeping the work (Save); closing it with × or a pull keeps you where you were. (The app's own
- * back arrow saves and leaves without asking.)
+ * yet, Back (or Esc on a sheet) doesn't just leave. It asks: Save, or Discard. Back again on the
+ * question leaves, keeping the work (Save); closing it with ×, Esc or a pull keeps you where you
+ * were. (The app's own back arrow saves and leaves without asking.)
  */
 export function useBackGuard({
   dirty,
@@ -49,10 +49,14 @@ export function useBackGuard({
   useEffect(() => {
     if (!dirty) return;
     let popped = false;
-    const step = sheetOpened(() => {
-      popped = true;
-      question();
-    });
+    const step = sheetOpened(
+      () => {
+        popped = true;
+        question();
+      },
+      // Esc on the sheet asks too (router.dismissTop); the step stays until the answer.
+      { ask: question },
+    );
     return () => {
       if (!popped) step.closed();
     };

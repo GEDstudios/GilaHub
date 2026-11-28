@@ -52,6 +52,8 @@ type SheetStep = {
   close: () => void;
   /** Put it away another way (Esc, a new page). A question that waits to be asked (unsaved work) has none. */
   dismiss?: () => void;
+  /** That question: ask it now (Esc on a sheet with unsaved work asks, as Back does). */
+  ask?: () => void;
   /** Something small over the page (a panel, a menu, search, an edit mode): a new page puts it away. */
   soft?: boolean;
   popped: boolean;
@@ -82,7 +84,7 @@ function unwindClosed(): void {
   }
 }
 
-export function sheetOpened(close: () => void, more: { dismiss?: () => void; soft?: boolean } = {}): { closed: () => void; top: () => boolean } {
+export function sheetOpened(close: () => void, more: { dismiss?: () => void; ask?: () => void; soft?: boolean } = {}): { closed: () => void; top: () => boolean } {
   const step: SheetStep = { id: sheetSeq++, close, ...more, popped: false, pushed: false, done: false };
   const push = () => {
     if (step.done || memory || typeof history === 'undefined') return;
@@ -111,15 +113,25 @@ export function sheetOpened(close: () => void, more: { dismiss?: () => void; sof
   };
 }
 
-/** Put away the last thing opened, and only that (Esc). False: nothing is open. */
+/**
+ * Esc: put away the last thing opened, and only that. A sheet with unsaved work asks first
+ * (save, or discard), as Back does. False: nothing to put away.
+ */
 export function dismissTop(): boolean {
-  for (let i = sheetSteps.length - 1; i >= 0; i--) {
-    const s = sheetSteps[i];
-    if (s.done || !s.dismiss) continue;
-    s.dismiss();
+  const live = sheetSteps.filter((s) => !s.done);
+  const top = live[live.length - 1];
+  if (!top) return false;
+  if (top.dismiss) {
+    top.dismiss();
     return true;
   }
-  return false;
+  // On top is a question waiting. Unsaved work on a page (nothing open): Esc isn't leaving.
+  const under = live[live.length - 2];
+  if (!under?.dismiss) return false;
+  // A panel opened before the words were written goes first; else the sheet asks.
+  if (under.soft) under.dismiss();
+  else top.ask?.();
+  return true;
 }
 
 /**

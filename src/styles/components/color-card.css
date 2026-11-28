@@ -236,3 +236,20 @@ textarea.ccard__input {
   text-decoration-thickness: 1.5px;
   opacity: 0.6;
 }
+
+/* "Not yet": the card still missing its words shakes once (useNudge). */
+.ccard.is-nudged {
+  animation: ccard-nudge 420ms var(--spring);
+}
+
+@keyframes ccard-nudge {
+  20% {
+    translate: -6px 0;
+  }
+  50% {
+    translate: 4px 0;
+  }
+  80% {
+    translate: -2px 0;
+  }
+}

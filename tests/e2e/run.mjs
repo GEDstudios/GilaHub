@@ -529,6 +529,9 @@ try {
     const slots = await guy.locator('.homecards .homecard:not(.is-lifted) .homecard__title').allInnerTexts();
     if (slots.join() !== 'Today,Highlights,Us,The week') throw new Error(`after reset: ${slots.join(', ')}`);
     await guy.getByRole('button', { name: 'Done', exact: true }).click();
+    // (The mode takes its step back out of the history: let it, before the next check loads a page.)
+    await guy.locator('.home--editing').waitFor({ state: 'detached', timeout: 3000 });
+    await guy.waitForTimeout(300);
   });
 
   // ---------- Settings
@@ -1058,7 +1061,7 @@ try {
     await guy.locator('.addmenu').waitFor({ state: 'detached', timeout: 2000 });
   });
 
-  await check('Dismissing takes away only what is on top: in New with the calendar open, a tap outside, Esc and Back each close the calendar and leave New; Esc closes one sheet of two; Back closes the + menu, search and an edit mode, not the page', async () => {
+  await check('Dismissing takes away only what is on top: in New with the calendar open, a tap outside, Esc and Back each close the calendar and leave New; Esc closes one sheet of two, and asks before closing New with words in it; Back closes the + menu, search and an edit mode, not the page', async () => {
     // Somewhere for a stray Back to go, so "Back left the page" would show.
     await guy.goto(`${url}/lists`);
     await guy.locator('nav.tabbar [data-key="today"]').click();
@@ -1095,9 +1098,21 @@ try {
     await guy.keyboard.press('Escape');
     await guy.waitForTimeout(500);
     if ((await guy.locator('.sheet:not(.is-closing)').count()) !== 1 || !(await guy.locator('.composer').count())) throw new Error('Esc closed more than the sheet on top');
-    await guy.locator('.sheet__close').click();
-    await guy.locator('.sheet').waitFor({ state: 'detached', timeout: 3000 });
-    await here('closing New');
+    await guy.keyboard.press('Escape');
+    await guy.locator('.sheet .panel').waitFor({ state: 'detached', timeout: 3000 });
+    // Nothing open in it, words written: Esc asks first. Esc on the question goes back to writing.
+    const ask = guy.getByRole('heading', { name: 'Save this task?' });
+    await guy.keyboard.press('Escape');
+    await ask.waitFor({ timeout: 3000 });
+    await guy.keyboard.press('Escape');
+    await ask.waitFor({ state: 'detached', timeout: 3000 });
+    await guy.waitForTimeout(400);
+    if ((await guy.locator('.sheet:not(.is-closing) .composer').count()) !== 1 || (await guy.locator('.composer__input').inputValue()) !== 'Layer check') throw new Error('Esc on the question did not go back to writing');
+    await guy.keyboard.press('Escape');
+    await ask.waitFor({ timeout: 3000 });
+    await guy.getByRole('button', { name: 'Discard' }).click();
+    await guy.waitForFunction(() => !document.querySelector('.sheet'), null, { timeout: 3000 });
+    await here('discarding New');
     // The + menu, search and Edit Today: Back closes each, and the page stays.
     await guy.locator('.fab').first().click();
     await guy.locator('.addmenu').waitFor({ timeout: 3000 });
@@ -1114,7 +1129,27 @@ try {
     await guy.goBack();
     await guy.locator('.home--editing').waitFor({ state: 'detached', timeout: 3000 });
     await here('Back on Edit Today');
-    if (await guy.getByText('Layer check').count()) throw new Error('closing New with its × added the task');
+    if (await guy.getByText('Layer check').count()) throw new Error('discarding New added the task');
+  });
+
+  await check('Add with nothing written: the card says so and takes the cursor; written, it adds', async () => {
+    await guy.goto(`${url}/`);
+    await guy.getByRole('heading', { level: 1 }).first().waitFor();
+    await plus(guy);
+    await guy.locator('.composer__input').waitFor({ timeout: 5000 });
+    // (It looks off, and the test tool won't click what says it's off; a finger does.)
+    await guy.waitForTimeout(500);
+    const off = await guy.locator('.composer__add').boundingBox();
+    await guy.touchscreen.tap(off.x + off.width / 2, off.y + off.height / 2);
+    await guy.locator('.composer__card.is-nudged').waitFor({ timeout: 2000 });
+    await shot(guy, '37-not-yet');
+    const says = await guy.locator('.composer .ccard__sub').innerText();
+    if (!/Write what it is first/.test(says)) throw new Error(`the card said: ${says}`);
+    if (!(await guy.locator('.composer__input').evaluate((e) => e === document.activeElement))) throw new Error('the cursor is not on the card');
+    await guy.locator('.composer__input').fill('Now it has a name');
+    if (await guy.locator('.composer__card.is-nudged').count()) throw new Error('the hint stayed after writing');
+    await guy.locator('.composer__add').click();
+    await guy.locator('.composer').waitFor({ state: 'detached', timeout: 5000 });
   });
 
   await check('Dragging: up and down only places a task, a pause on a row included; pulled right it goes under the one above; pulled left it comes out; a card moves sideways, and rested on another goes under it', async () => {

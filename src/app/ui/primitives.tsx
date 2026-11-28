@@ -226,6 +226,24 @@ export function Stepper({
 type ButtonAttrs = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className' | 'type' | 'children' | 'aria-label'> & { ref?: Ref<HTMLButtonElement> };
 
 /**
+ * "Not yet": something was asked for that still needs filling in. For a moment `nudged` is true
+ * (the card that's missing its words shakes once and says so), and the cursor goes to `field`.
+ */
+export function useNudge(): [boolean, (field?: HTMLElement | null) => void] {
+  const [nudged, setNudged] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+  const nudge = (field?: HTMLElement | null) => {
+    haptic('select');
+    field?.focus();
+    setNudged(true);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setNudged(false), 2400);
+  };
+  return [nudged, nudge];
+}
+
+/**
  * The button that commits something (`.btn`): Add, Create folder, Stick it. `quiet` is the lighter
  * second choice, `small` the 40px one in a row or a header, `block` fills its line, `danger` deletes.
  */
@@ -239,8 +257,11 @@ export function Button({
   className,
   type = 'button',
   label,
+  unready,
   ...rest
 }: ButtonAttrs & {
+  /** It can't happen yet. It looks off, but a tap still arrives, so what's missing can say so (useNudge). */
+  unready?: boolean;
   children: ReactNode;
   /** A glyph before the words. */
   icon?: IconName;
@@ -256,7 +277,7 @@ export function Button({
 }) {
   const cls = `btn${small ? ' btn--sm' : ''}${quiet ? ' btn--quiet' : ''}${block ? ' btn--block' : ''}${danger ? ' btn--danger' : ''}${className ? ` ${className}` : ''}`;
   return (
-    <button type={type} className={cls} aria-label={label} {...rest}>
+    <button type={type} className={cls} aria-label={label} aria-disabled={unready || undefined} {...rest}>
       {icon ? <Icon name={icon} className="icon--sm" /> : null}
       {children}
     </button>
