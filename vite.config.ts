@@ -44,7 +44,18 @@ function serviceWorker(): Plugin {
       });
       const precache = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon.svg', '/sw-act.js', '/glyphs-app.json', ...files.map((f) => `/${f}`)];
       const version = createHash('sha256').update(precache.join('|')).update(actJs).digest('hex').slice(0, 12);
-      const source = readFileSync('src/sw/sw.js', 'utf8').replace('__VERSION__', version).replace('__BUILD_ID__', buildId().split(' ')[0]).replace('__PRECACHE__', JSON.stringify(precache));
+      // The fonts the worker draws a notification's card with (sw.js, `card`): the app's own.
+      const font = (re: RegExp) => {
+        const f = Object.keys(bundle).find((k) => re.test(k));
+        return f ? `/${f}` : null;
+      };
+      const fonts = {
+        'Gila Serif': font(/newsreader-latin-opsz-normal.*\.woff2$/),
+        'Gila Serif He': font(/frank-ruhl-libre-hebrew-wght-normal.*\.woff2$/),
+        'Gila Sans': font(/figtree-latin-wght-normal.*\.woff2$/),
+        'Gila Sans He': font(/heebo-hebrew-wght-normal.*\.woff2$/),
+      };
+      const source = readFileSync('src/sw/sw.js', 'utf8').replace('__FONTS__', JSON.stringify(fonts)).replace('__VERSION__', version).replace('__BUILD_ID__', buildId().split(' ')[0]).replace('__PRECACHE__', JSON.stringify(precache));
       this.emitFile({ type: 'asset', fileName: 'sw.js', source });
     },
   };

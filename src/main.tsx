@@ -13,6 +13,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
 import { swContainer } from './app/runtime';
+import { pageState } from './app/update';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -23,39 +24,58 @@ createRoot(document.getElementById('root')!).render(
 if (import.meta.env.PROD) {
   const sw = swContainer();
   if (sw) {
-    // This page's own code, as the build named it (e.g. /assets/index-3fa1.js).
+    // This page's own code, as the build named it (e.g. /assets/index-3fa1.js), and its build.
     const mine = new URL(import.meta.url).pathname;
-    let told = false;
-    const ready = () => {
-      if (told) return;
-      told = true;
-      window.dispatchEvent(new Event('gila:update'));
+    const myBuild = __BUILD__.split(' ')[0];
+    // "A fresh version is ready: Refresh" is true or it isn't; say so only when it changes.
+    let stale = false;
+    const say = (now: boolean) => {
+      if (now === stale) return;
+      stale = now;
+      window.dispatchEvent(new Event(now ? 'gila:update' : 'gila:current'));
     };
-    // A new deploy installs a new worker, which takes over right away. If an older one was in
-    // charge, the page on screen is the old build: say a fresh version is ready.
-    const hadController = !!sw.controller;
+    /** The newest build there is, from the server itself (the worker's script names its build). */
+    const newest = async (): Promise<string | null> => {
+      try {
+        const res = await fetch('/sw.js', { cache: 'no-store' });
+        const m = res.ok ? /const BUILD = '([^']+)'/.exec(await res.text()) : null;
+        return m && !m[1].startsWith('__') ? m[1] : null;
+      } catch {
+        return null;
+      }
+    };
+    /** What the worker in charge says: does it know this page's code, and which build is it? */
+    const ask = (w: ServiceWorker): Promise<{ has?: boolean; build?: string } | null> =>
+      new Promise((resolve) => {
+        const ch = new MessageChannel();
+        const t = setTimeout(() => resolve(null), 2500);
+        ch.port1.onmessage = (e) => {
+          clearTimeout(t);
+          resolve(e.data ?? null);
+        };
+        w.postMessage({ type: 'has', path: mine }, [ch.port2]);
+      });
+    /** Is this page an old build? (update.ts, pageState: the server decides, not the worker.) */
+    const judge = async (reg: ServiceWorkerRegistration) => {
+      const [latest, said] = await Promise.all([newest(), reg.active ? ask(reg.active) : Promise.resolve(null)]);
+      const { state, nudge } = pageState(myBuild, latest, said, !!reg.active);
+      if (state === 'stale') say(true);
+      else if (state === 'current') say(false);
+      if (nudge) void reg.update().catch(() => {});
+    };
+    // A new worker took over (it skips waiting): look again, it may be the one a refresh needs.
     sw.addEventListener('controllerchange', () => {
-      if (hadController) ready();
+      void sw.getRegistration().then((reg) => reg && judge(reg));
     });
-    /** Ask the worker in charge whether it knows this page's code; if not, this page is stale. */
-    const compare = (reg: ServiceWorkerRegistration) => {
-      const w = reg.active;
-      if (!w || told) return;
-      const ch = new MessageChannel();
-      ch.port1.onmessage = (e) => {
-        if (e.data && e.data.has === false) ready();
-      };
-      w.postMessage({ type: 'has', path: mine }, [ch.port2]);
-    };
     const check = (reg: ServiceWorkerRegistration) =>
       reg
         .update()
         .catch(() => {})
-        // Give a found update a moment to install and take over, then compare.
-        .then(() => setTimeout(() => compare(reg), 4000));
+        // Give a found update a moment to install and take over, then look.
+        .then(() => setTimeout(() => void judge(reg), 4000));
     sw.register('/sw.js')
       .then((reg) => {
-        compare(reg);
+        void judge(reg);
         // Installed apps stay open for days (and iPhone resumes them without a reload):
         // look again whenever they come back, and every 15 minutes while open.
         const again = () => document.visibilityState === 'visible' && void check(reg);

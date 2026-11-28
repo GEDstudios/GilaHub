@@ -61,3 +61,31 @@ describe('Check for updates says what it found, and never reloads', () => {
     expect(await checkForUpdate(env(reg({ installing: worker(['redundant']) })))).toBe('failed');
   });
 });
+
+describe('is this page an old build? the server decides, not the worker', () => {
+  it('the newest page is never told to refresh, even while the worker is a build behind', async () => {
+    const { pageState } = await import('../../src/app/update');
+    // The page updated first (several deploys close together): the worker doesn't know its code yet.
+    expect(pageState('new', 'new', { has: false, build: 'old' }, true)).toEqual({ state: 'current', nudge: true });
+    // Both in step.
+    expect(pageState('new', 'new', { has: true, build: 'new' }, true)).toEqual({ state: 'current', nudge: false });
+    // A worker from before it could say its build.
+    expect(pageState('new', 'new', { has: false }, true)).toEqual({ state: 'current', nudge: false });
+  });
+
+  it('an old page is told to refresh once the worker that serves it is the new build', async () => {
+    const { pageState } = await import('../../src/app/update');
+    expect(pageState('old', 'new', { has: false, build: 'new' }, true).state).toBe('stale');
+    // Not yet: a refresh would only bring the old page back, so the worker is updated first.
+    expect(pageState('old', 'new', { has: true, build: 'old' }, true)).toEqual({ state: 'wait', nudge: true });
+    // No worker in charge: the page comes from the network, a refresh gets the new one.
+    expect(pageState('old', 'new', null, false).state).toBe('stale');
+  });
+
+  it('offline, a worker that does not know this page means it is old; otherwise nothing is claimed', async () => {
+    const { pageState } = await import('../../src/app/update');
+    expect(pageState('old', null, { has: false, build: 'new' }, true).state).toBe('stale');
+    expect(pageState('new', null, { has: true, build: 'new' }, true).state).toBe('unknown');
+    expect(pageState('new', null, null, true).state).toBe('unknown');
+  });
+});

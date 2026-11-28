@@ -14,6 +14,8 @@ const VERSION = '__VERSION__';
 // Which build this worker is (the app's Settings shows its own: they should be the same).
 const BUILD = '__BUILD_ID__';
 const PRECACHE = __PRECACHE__;
+// The app's own fonts, by family, for the card the worker draws (`card`).
+const FONTS = __FONTS__;
 const CACHE = `gila-${VERSION}`;
 const RUNTIME = 'gila-runtime';
 
@@ -121,6 +123,181 @@ async function openNote(msg) {
     raw.subarray(12),
   );
   return JSON.parse(new TextDecoder().decode(pt));
+}
+
+let fontsLoading = null;
+/** The app's fonts, in this worker, for drawing (once per waking; without them the card isn't drawn). */
+function loadFonts() {
+  fontsLoading ??= (async () => {
+    if (typeof FontFace === 'undefined' || !self.fonts) return false;
+    let serif = false;
+    for (const [family, url] of Object.entries(FONTS)) {
+      if (!url) continue;
+      try {
+        let res = await caches.match(url);
+        if (!res) {
+          res = await fetch(url);
+          if (res.ok) (await caches.open(RUNTIME)).put(url, res.clone());
+        }
+        const face = new FontFace(family, await res.arrayBuffer(), { weight: '200 800' });
+        await face.load();
+        self.fonts.add(face);
+        if (family === 'Gila Serif') serif = true;
+      } catch {
+        /* that family falls back */
+      }
+    }
+    return serif;
+  })();
+  return fontsLoading;
+}
+
+const SERIF = '"Gila Serif", "Gila Serif He", Georgia, serif';
+const SANS = '"Gila Sans", "Gila Sans He", system-ui, sans-serif';
+
+/** Words broken into at most `max` lines of `width`, the last one cut with an ellipsis. */
+function linesOf(g, text, width, max) {
+  const words = String(text).split(/\s+/).filter(Boolean);
+  const out = [];
+  let line = '';
+  for (let i = 0; i < words.length; i++) {
+    const next = line ? `${line} ${words[i]}` : words[i];
+    if (!line || g.measureText(next).width <= width) {
+      line = next;
+      continue;
+    }
+    out.push(line);
+    line = words[i];
+    if (out.length === max - 1) {
+      line = words.slice(i).join(' ');
+      break;
+    }
+  }
+  if (line) out.push(line);
+  let last = out[out.length - 1] ?? '';
+  if (g.measureText(last).width > width) {
+    while (last.length > 1 && g.measureText(`${last}…`).width > width) last = last.slice(0, -1);
+    out[out.length - 1] = `${last.trimEnd()}…`;
+  }
+  return out;
+}
+
+/**
+ * The picture a phone shows when the notification is opened out: the thing itself, as it is in
+ * the app. A task is its card in its folder's colour (my person's, when it's from them): its
+ * tick ring, its name in the serif, and under it its folder's mark with when and where; a line
+ * over the name says what my person did ("Hila asks"). A note is a sticky with its words.
+ * Hebrew reads from the right. Nothing drawable (no canvas, no fonts): no picture, and the
+ * notification is as it was.
+ */
+async function card(note, fallbackGlyph) {
+  const kind = note.kind;
+  const task = itemUrl(note.url) && (kind === 'reminder' || kind === 'ask' || kind === 'did' || kind === 'back' || !kind);
+  if ((!task && kind !== 'note' && kind !== 'test') || typeof OffscreenCanvas === 'undefined') return null;
+  if (!(await loadFonts())) return null;
+  const W = 1080;
+  const H = 540;
+  const PAD = 72;
+  const INK = '#0a0a04';
+  const cv = new OffscreenCanvas(W, H);
+  const g = cv.getContext('2d');
+  const sticky = kind === 'note';
+  g.fillStyle = sticky ? HEX.lemon : HEX[(note.face && note.face.c) || 'lemon'] || HEX.lemon;
+  g.fillRect(0, 0, W, H);
+
+  // From my person, the bold line is who and what, and the task is the text; a reminder (or a
+  // test) is named by its own title, with when and where under it.
+  const fromThem = kind === 'ask' || kind === 'did' || kind === 'back' || sticky;
+  const over = fromThem ? `${note.title || ''}${note.ok ? ' · OK?' : ''}` : '';
+  const name = (fromThem ? note.body : note.title || '').replace(/^⚡\s*/, '').replace(/ · OK\?$/, '');
+  const under = fromThem ? '' : note.body || '';
+  const rtl = /[\u0590-\u05FF]/.test(name);
+  g.direction = rtl ? 'rtl' : 'ltr';
+  g.textAlign = rtl ? 'right' : 'left';
+  g.textBaseline = 'alphabetic';
+  const RING = sticky ? 0 : 96;
+  const GAP = sticky ? 0 : 40;
+  const width = W - PAD * 2 - RING - GAP;
+  const x = rtl ? W - PAD - RING - GAP : PAD + RING + GAP;
+
+  const size = sticky ? 76 : 96;
+  g.font = `500 ${size}px ${SERIF}`;
+  const lines = linesOf(g, name, width, sticky ? 3 : 2);
+  const lineH = Math.round(size * 1.08);
+  const overH = over ? 40 + 18 : 0;
+  const underH = under ? 22 + 48 : 0;
+  const block = overH + lines.length * lineH + underH;
+  let y = Math.round((H - block) / 2);
+
+  if (over) {
+    g.font = `700 40px ${SANS}`;
+    g.fillStyle = 'rgba(10,10,4,0.62)';
+    g.fillText(over, x, y + 36);
+    y += overH;
+  }
+  const top = y;
+  g.font = `500 ${size}px ${SERIF}`;
+  g.fillStyle = INK;
+  for (const l of lines) {
+    g.fillText(l, x, y + Math.round(size * 0.82));
+    y += lineH;
+  }
+  if (!sticky) {
+    // Its tick: a ring beside the first line (ticked, when it's told as done).
+    const cx = rtl ? W - PAD - RING / 2 : PAD + RING / 2;
+    const cy = top + lineH / 2;
+    g.lineWidth = 6;
+    g.strokeStyle = INK;
+    g.beginPath();
+    g.arc(cx, cy, RING / 2 - 3, 0, Math.PI * 2);
+    g.stroke();
+    if (kind === 'did' && !note.ok) {
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
+      g.beginPath();
+      g.moveTo(cx - 20, cy + 2);
+      g.lineTo(cx - 5, cy + 17);
+      g.lineTo(cx + 22, cy - 15);
+      g.stroke();
+    }
+  }
+  if (under) {
+    y += 22;
+    // Its folder's mark, then when and where.
+    const ref = (note.face && note.face.i) || fallbackGlyph;
+    const M = 52;
+    let tx = x;
+    try {
+      const glyph = /^[ix]:/.test(ref) ? (await glyphOf(ref)) || (await glyphOf(fallbackGlyph)) : null;
+      if (glyph) {
+        g.save();
+        g.translate(rtl ? x - M : x, y - 2);
+        g.scale(M / 256, M / 256);
+        if (glyph[0]) {
+          g.fillStyle = 'rgba(255,255,255,0.6)';
+          g.fill(new Path2D(glyph[0]));
+        }
+        g.fillStyle = INK;
+        g.fill(new Path2D(glyph[1]));
+        g.restore();
+        tx = rtl ? x - M - 14 : x + M + 14;
+      } else if (ref && !/^[ix]:/.test(ref)) {
+        g.font = `44px ${SANS}`;
+        g.fillStyle = INK;
+        g.fillText(ref, x, y + 40);
+        tx = rtl ? x - 62 : x + 62;
+      }
+    } catch {
+      /* no mark: the words alone */
+    }
+    g.font = `500 40px ${SANS}`;
+    g.fillStyle = 'rgba(10,10,4,0.72)';
+    g.fillText(linesOf(g, under, width - 70, 1)[0] || '', tx, y + 40);
+  }
+  const bytes = new Uint8Array(await (await cv.convertToBlob({ type: 'image/png' })).arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return `data:image/png;base64,${btoa(bin)}`;
 }
 
 /**
@@ -261,11 +438,19 @@ self.addEventListener('push', (event) => {
         }
       }
       const look = lookOf(note) || LOOK.reminder;
+      const mark = look === LOOK.urgent ? 'i:urgent' : 'i:bell';
       let picture = null;
+      let opened = null;
       try {
-        picture = await tile(note.face, look === LOOK.urgent ? 'i:urgent' : 'i:bell');
+        picture = await tile(note.face, mark);
       } catch {
         /* the ready-made tile, then */
+      }
+      try {
+        // (One of several at once is a line of names: no card.)
+        if (notes.length <= 1) opened = await card(note, mark);
+      } catch {
+        /* no picture when it's opened out */
       }
       await self.registration.showNotification(note.title, {
         body: note.body || '',
@@ -275,6 +460,8 @@ self.addEventListener('push', (event) => {
         renotify: true,
         silent: false,
         icon: picture || `/icons/n-${look.icon}.png`,
+        // Opened out, the thing itself: its card (see `card`).
+        ...(opened ? { image: opened } : {}),
         // The small mark by the clock: what kind it is (a bell, a hand, a tick), not our letter.
         badge: `/icons/b-${look.icon}.png`,
         timestamp: Date.now(),
