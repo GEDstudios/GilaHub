@@ -29,6 +29,8 @@ function whoToRemind(hub: Hub, item: Item, scope: Scope): string[] {
 
 /** Again until done: how many nags ahead are set at a time, and how far ahead at most. */
 const NAGS_AHEAD = 6;
+/** On a rhythm of minutes or hours: this many ahead (opening the app, or acting on one, sets the next). */
+const NAGS_AHEAD_SHORT = 24;
 const NAG_HORIZON = 120 * 86_400_000;
 
 /** The time of day a reminder comes when a task has a day and no time: each person's own (Settings). */
@@ -87,9 +89,31 @@ export function desiredReminders(hub: Hub, now = Date.now()): ReminderSpec[] {
           },
         });
       });
+      const again = (id: string, at: number): ReminderSpec => ({
+        id,
+        at,
+        members,
+        scope,
+        note: {
+          title: `${item.urgent ? `${G_TEXT.urgent} ` : ''}${item.title}`,
+          body: `Still to do · was due ${humanDate(item.due!)} · ${list.name}`,
+          url: `/i/${item.id}`,
+          tag: item.id,
+          kind: 'reminder',
+          later: hub.laterKind(item) === 'hour' ? 'hour' : 'day',
+          face,
+        },
+      });
       // Again until done: the next few times on its rhythm after the first, while it's still open.
       // On a repeating task, for the time that's due now (a day its next time is due has that reminder already).
-      if (item.nag) {
+      const mins = item.nag?.type === 'interval' ? item.nag.mins : undefined;
+      if (item.nag && mins) {
+        // Shorter than a day: every so many minutes from the first one, for the next while.
+        const first = reminderTime(item, item.due, dayTime || DEFAULT_REMIND_AT);
+        const gap = Math.max(5, mins) * 60_000;
+        const from = Math.max(1, Math.ceil((now - 60_000 - first) / gap));
+        for (let k = from; k < from + NAGS_AHEAD_SHORT; k++) out.push(again(`${item.id}.m${first + k * gap}${sfx}`, first + k * gap));
+      } else if (item.nag) {
         const own = new Set(dues);
         const rule = item.nag.type === 'interval' ? { ...item.nag, from: 'schedule' as const } : item.nag;
         let d = item.due;
@@ -100,21 +124,7 @@ export function desiredReminders(hub: Hub, now = Date.now()): ReminderSpec[] {
           if (at > now + NAG_HORIZON) break;
           if (at < now - 60_000 || own.has(d)) continue;
           n++;
-          out.push({
-            id: `${item.id}.n${d}${sfx}`,
-            at,
-            members,
-            scope,
-            note: {
-              title: `${item.urgent ? `${G_TEXT.urgent} ` : ''}${item.title}`,
-              body: `Still to do · was due ${humanDate(item.due)} · ${list.name}`,
-              url: `/i/${item.id}`,
-              tag: item.id,
-              kind: 'reminder',
-              later: hub.laterKind(item) === 'hour' ? 'hour' : 'day',
-              face,
-            },
-          });
+          out.push(again(`${item.id}.n${d}${sfx}`, at));
         }
       }
     }

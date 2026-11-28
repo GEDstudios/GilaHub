@@ -112,6 +112,12 @@ export type RepeatRule =
        * 'schedule' — fixed: stays on the calendar no matter when it was done.
        */
       from: 'done' | 'schedule';
+      /**
+       * "Again until done" only: the rhythm in minutes, when it's shorter than a day (every 30
+       * minutes, every 2 hours). `every`/`unit` then say "every day": what an app from before
+       * this understands, so an older phone still nags, just more slowly.
+       */
+      mins?: number;
     }
   | {
       /** On specific weekdays (0 = Sunday). Always calendar-anchored. */

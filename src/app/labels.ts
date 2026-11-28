@@ -20,6 +20,13 @@ export const myName = (hub: Hub): string => hub.me()?.name ?? 'Your person';
 /** "Every week", "Sun & Wed", "Every month on the 1st" (without "after it's done"). */
 export const ruleShort = (r: RepeatRule): string => describeRule(r, (n) => weekdayName(n)).replace(" after it's done", '');
 
+/** How often "again until done" comes: "Every 30 min", "Every 2 hours", "Every day". */
+export function againText(r: RepeatRule): string {
+  if (r.type !== 'interval' || !r.mins) return ruleShort(r);
+  if (r.mins % 60) return `Every ${r.mins} min`;
+  return r.mins === 60 ? 'Every hour' : `Every ${r.mins / 60} hours`;
+}
+
 /** When a notification can come, before the due time. */
 export const REMIND_OPTIONS: Array<{ value: number; label: string }> = [
   { value: 0, label: 'When due' },

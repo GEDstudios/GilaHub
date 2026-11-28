@@ -42,6 +42,33 @@ describe('notify again until done', () => {
   });
 });
 
+describe('again until done, on a rhythm of minutes or hours', () => {
+  it('comes every so many minutes after the first, only ahead of now, and says how often', async () => {
+    const { desiredReminders } = await import('../../src/app/reminders');
+    const { againText } = await import('../../src/app/labels');
+    const { atLocal } = await import('../../src/core/dates');
+    const hub = await person('guy');
+    const l = hub.createList({ name: 'Home', kind: 'tasks' });
+    const half = { type: 'interval', every: 1, unit: 'day', from: 'schedule', mins: 30 } as const;
+    // Due today at 18:00, every 30 minutes after; now is 19:10.
+    const id = hub.addItem(l, { title: 'Take the pill', due: '2026-11-26', dueTime: '18:00', remind: 0, nag: half });
+    const first = atLocal('2026-11-26', '18:00');
+    const now = atLocal('2026-11-26', '19:10');
+    const again = desiredReminders(hub, now).filter((r) => r.id.startsWith(`${id}.m`));
+    expect(again).toHaveLength(24);
+    expect(again.slice(0, 3).map((r) => (r.at - first) / 60_000)).toEqual([90, 120, 150]);
+    expect(again[0].note.body).toMatch(/^Still to do/);
+    // The same ones the next time it's worked out: nothing to send again.
+    expect(desiredReminders(hub, now + 60_000).filter((r) => r.id.startsWith(`${id}.m`))[0].id).toBe(again[0].id);
+    expect(againText(half)).toBe('Every 30 min');
+    expect(againText({ ...half, mins: 60 })).toBe('Every hour');
+    expect(againText({ ...half, mins: 180 })).toBe('Every 3 hours');
+    expect(againText({ type: 'interval', every: 2, unit: 'day', from: 'schedule' })).toBe('Every 2 days');
+    hub.toggle(id);
+    expect(desiredReminders(hub, now).filter((r) => r.id.startsWith(id))).toEqual([]);
+  });
+});
+
 describe('the time a day-only task notifies', () => {
   it('is each person’s own: one reminder each when our times differ, one for both when they match', async () => {
     const { desiredReminders } = await import('../../src/app/reminders');

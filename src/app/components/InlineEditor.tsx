@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { today as todayStr } from '../../core/dates';
 import type { Assignee } from '../../core/model';
 import type { Draft, Field } from '../draft';
-import { REMIND_OPTIONS, remindText, ruleShort, whenText, whoInSentence, whoText } from '../labels';
+import { REMIND_OPTIONS, againText, remindText, ruleShort, whenText, whoInSentence, whoText } from '../labels';
 import { firstDue } from '../../smart/recurrence';
 import { useHub } from '../context';
 import { isTouch } from '../ui/pointer';
@@ -33,7 +33,7 @@ export function useSummary() {
     if (d.repeat) parts.push(ruleShort(d.repeat).toLowerCase().replace(/^every/, d.due ? 'then every' : 'every'));
     if (d.assignee) parts.push(whoInSentence(hub, d.assignee));
     const r = remindText(d.remind);
-    if (r) parts.push(`notify ${r.toLowerCase()}${d.nag ? `, then ${ruleShort(d.nag).toLowerCase()} until done` : ''}`);
+    if (r) parts.push(`notify ${r.toLowerCase()}${d.nag ? `, then ${againText(d.nag).toLowerCase()} until done` : ''}`);
     if (!parts.length) return opts.listName ? `In ${opts.listName}` : 'No date';
     const s = parts.join(', ');
     return `${s[0].toUpperCase()}${s.slice(1)}.`;

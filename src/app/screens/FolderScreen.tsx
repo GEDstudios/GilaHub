@@ -10,7 +10,7 @@ import { ActionSheet, Swatches } from '../components/pickers';
 import { allowedVis, listDefaultVis, visLabel, VIS_ICON } from '../privacy';
 import { InlineEditor } from '../components/InlineEditor';
 import { Options } from '../components/chips';
-import { RepeatPanel } from '../components/RepeatPanel';
+import { AgainPanel } from '../components/RepeatPanel';
 import { TimeField } from '../components/TimeEntry';
 import { TagMark, TagPicker, tagsLabel } from '../components/Tags';
 import { CardIcon, IconPicker } from '../components/IconPicker';
@@ -46,7 +46,7 @@ import { humanTime } from '../../core/dates';
 import { DUR } from '../ui/tokens';
 import { listKey } from '../../core/keys';
 import type { Draft } from '../draft';
-import { ruleShort, howMany, myName, faceOf } from '../labels';
+import { againText, howMany, myName, faceOf } from '../labels';
 import { G } from '../ui/glyphs';
 import type { Hub } from '../../core/hub';
 
@@ -250,10 +250,10 @@ function TemplateSheet({ listId, onClose }: { listId: string; onClose: () => voi
             ? [
                 {
                   key: 'again',
-                  label: t.nag ? `Again ${ruleShort(t.nag).toLowerCase()}` : 'Again until done',
+                  label: t.nag ? `Again ${againText(t.nag).toLowerCase()}` : 'Again until done',
                   icon: G.nag,
                   set: !!t.nag,
-                  panel: () => <RepeatPanel nag rule={t.nag ?? null} defaultFrom="schedule" onChange={(nag) => hub.setListTemplate(listId, { nag })} />,
+                  panel: () => <AgainPanel rule={t.nag ?? null} onChange={(nag) => hub.setListTemplate(listId, { nag })} />,
                 },
               ]
             : []),

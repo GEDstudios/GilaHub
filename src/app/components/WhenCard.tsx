@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { addMonths, daysInMonth, fromDateStr, humanDate, humanTime, today as todayStr, weekday, weekdayName } from '../../core/dates';
 import type { RepeatRule } from '../../core/model';
 import type { Draft } from '../draft';
-import { REMIND_OPTIONS, remindText, ruleShort } from '../labels';
+import { againText, REMIND_OPTIONS, remindText, ruleShort } from '../labels';
 import { firstDue } from '../../smart/recurrence';
 import { use24h, weekStart } from '../prefs';
 import { usePrefs } from '../usePrefs';
@@ -13,7 +13,7 @@ import { G } from '../ui/glyphs';
 import { useMouse } from '../ui/pointer';
 import { Options } from './chips';
 import { TimePicker } from './TimeEntry';
-import { RepeatPanel } from './RepeatPanel';
+import { AgainPanel, RepeatPanel } from './RepeatPanel';
 
 /**
  * When: one card for the day, the time, the repeat and the notification. Like a calendar app:
@@ -136,8 +136,8 @@ export function WhenCard({
           </WhenRow>
         ) : null}
         {again ? (
-          <WhenRow icon={G.nag} title="Again until done" value={value.nag ? ruleShort(value.nag) : 'Just once'} on={!!value.nag} open={part === 'again'} onOpen={() => flip('again')} sub>
-            <RepeatPanel bare nag rule={value.nag ?? null} defaultFrom="schedule" onChange={(nag) => onChange({ nag })} />
+          <WhenRow icon={G.nag} title="Again until done" value={value.nag ? againText(value.nag) : 'Just once'} on={!!value.nag} open={part === 'again'} onOpen={() => flip('again')} sub>
+            <AgainPanel bare rule={value.nag ?? null} onChange={(nag) => onChange({ nag })} />
           </WhenRow>
         ) : null}
       </div>

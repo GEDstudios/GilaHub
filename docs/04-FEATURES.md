@@ -77,7 +77,8 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
 ## Notifications
 
 - **Reminders** at the time or before it (with only a day: at my own time of day), "again until
-  done", through my own relay, sealed end to end. Asked for only when the first one is set.
+  done" (every hour, every day, or every so many minutes, hours or days), through my own relay,
+  sealed end to end. Asked for only when the first one is set.
 - **In the app**, what arrives is the thing itself: a task's card with its tick and a clock for
   later; my person's ask in their colour with "I'm on it"; a note as a sticky. Each kind has its
   own short sound.

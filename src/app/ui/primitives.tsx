@@ -194,10 +194,13 @@ export function Stepper({
   label,
   min = 0,
   max,
+  step = 1,
   nullable,
   tone,
   format,
 }: {
+  /** How much one tap changes it. */
+  step?: number;
   value: number | null;
   onChange: (v: number | null) => void;
   /** What it counts, for the buttons' names ("Have: one less"). */
@@ -212,11 +215,11 @@ export function Stepper({
   const n = value ?? min;
   return (
     <span className={`stepper${tone ? ` is-${tone}` : ''}${off ? ' is-off' : ''}`} onClick={(e) => e.stopPropagation()}>
-      <button type="button" aria-label={`${label}: one less`} disabled={off || (!nullable && n <= min)} onClick={() => onChange(nullable && n <= min ? null : n - 1)}>
+      <button type="button" aria-label={`${label}: one less`} disabled={off || (!nullable && n <= min)} onClick={() => onChange(nullable && n <= min ? null : Math.max(min, n - step))}>
         <Icon name={G.less} />
       </button>
       <span className="stepper__n num">{format ? format(value) : off ? 'off' : n}</span>
-      <button type="button" aria-label={`${label}: one more`} disabled={!off && max != null && n >= max} onClick={() => onChange(off ? min : n + 1)}>
+      <button type="button" aria-label={`${label}: one more`} disabled={!off && max != null && n >= max} onClick={() => onChange(off ? min : max != null ? Math.min(max, n + step) : n + step)}>
         <Icon name={G.add} />
       </button>
     </span>
