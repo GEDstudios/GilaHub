@@ -8,11 +8,11 @@
 
 | | |
 |---|---|
-| 🛒 **Shopping** | One bar adds and searches. It never creates duplicates, sorts items into a card per aisle automatically (Hebrew and English), keeps urgent things in their own lemon card too, parses quantities like `2 milk` and `1 ק"ג עגבניות`, and suggests what to buy again. Groceries and Home shopping can be shown together or apart. |
-| ✨ **Chores** | Two repeat types, in plain words: *every N days after it's done* and *on set days*. Tick a chore any time; it never piles up. Also: taking turns, and ♡ thanks instead of scores. |
-| 📋 **Folders** | Make as many as you like (or start from templates), one inside another; each gets its own color page. Tasks can hold subtasks, as deep as you need. Drag to reorder. Adding understands `call mom tomorrow 6pm`, `every sun`, `@hila`, `!` and `מחר`. |
-| 🔒 **Privacy** | **Ours · Mine · Only me** on every list *and* every item. "Only me" is encrypted with your personal key, so your partner's phone can't read it. |
-| ⏰ **Reminders** | Notifications go through your own relay, end-to-end encrypted. |
+| 🛒 **Shopping** | A folder looked at by tag: things sort into their aisle by themselves (Hebrew and English), never twice, urgent ones on top. Things kept in stock are counted, not ticked. |
+| ✨ **Chores** | Two repeats in plain words: *every N days after it's done* and *on set days*. Tick any time; nothing piles up. Taking turns, and ♡ thanks instead of scores. |
+| 📋 **Folders** | As many as you like, one inside another, each its own colour. Tasks hold subtasks as deep as you need. Swipe a task right to say you're on it; drag to reorder or nest. |
+| 🔒 **Privacy** | **Ours · Mine · Only me** on every folder *and* every task. "Only me" is sealed with your own key, so your person's phone can't read it. |
+| ⏰ **Reminders** | Through your own relay, end-to-end encrypted. A notification is the task itself: tick it or put it off right there. |
 
 ## Use it
 
@@ -62,14 +62,11 @@ You'll get an address like `https://gila-hub.<you>.workers.dev`.
 
 ## Docs
 
-The planning that came before the build:
-
-1. [Research](docs/01-RESEARCH.md): ~40 to-do, grocery, chore and couples apps, and what they teach us.
-2. [Brand](docs/02-BRAND.md): the name, the steal, the logo, the palette, the voice.
-3. [Design system](docs/03-DESIGN-SYSTEM.md): "The Hub Standards Manual".
-4. [Features](docs/04-FEATURES.md): every requirement mapped to features, plus what's next.
-5. [Architecture](docs/05-ARCHITECTURE.md): local-first sync, encryption scopes, pairing, push.
-6. [Plan](docs/06-PLAN.md): milestones, roadmap, risks.
+1. [Features](docs/04-FEATURES.md): what the app does today.
+2. [Design system](docs/03-DESIGN-SYSTEM.md): every screen, component, scale and motion rule.
+3. [Architecture](docs/05-ARCHITECTURE.md): layers, local-first sync, encryption scopes, pairing, push.
+4. [Today](docs/07-HOME.md): why the home page is the way it is.
+5. Background: [Research](docs/01-RESEARCH.md), [Brand](docs/02-BRAND.md), [Plan](docs/06-PLAN.md).
 
 ## Develop
 
@@ -95,6 +92,10 @@ npm run typecheck
 
 ```bash
 npm run glyphs        # regenerate src/app/ui/icons.gen.ts after adding a row to MAP in scripts/build-glyphs.mjs
+```
+
+```bash
+npm run icons         # regenerate public/icons (the app icon, and each notification kind's tile and status-bar mark)
 ```
 
 Stack: Vite, React 19 and TypeScript, with a hand-built design system and no UI framework. Icons are Gila Duo, generated from Phosphor Duotone at build time. The sync engine is a field-level last-writer-wins replica with hybrid logical clocks. The relay is a Cloudflare Worker plus SQLite Durable Objects, and Web Push is implemented with WebCrypto only.

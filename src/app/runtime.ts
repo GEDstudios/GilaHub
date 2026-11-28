@@ -283,7 +283,7 @@ export async function disablePush(rt: Runtime): Promise<void> {
  * a reminder of a task, my person asking, having done it (or sending it back), a note left for
  * me, them being on a folder now, something urgent added while I'm on one.
  */
-export type NoteKind = 'reminder' | 'ask' | 'did' | 'back' | 'note' | 'onit' | 'urgent' | 'test';
+type NoteKind = 'reminder' | 'ask' | 'did' | 'back' | 'note' | 'onit' | 'urgent' | 'test';
 
 export interface NotePayload {
   title: string;

@@ -23,13 +23,6 @@ function iconSvg({ size = 512, scale = 1, rounded = false, font = "'Newsreader V
 </svg>`;
 }
 
-/** Monochrome badge for Android notifications (alpha only). */
-function badgeSvg() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
-  <text x="48" y="40" dy="0.3em" text-anchor="middle" font-family="'Newsreader Variable', Georgia, serif" font-weight="600" font-size="100" fill="#fff" style="font-variation-settings:'opsz' 72">g</text>
-</svg>`;
-}
-
 // Embed the font (a blank page can't load file:// stylesheets).
 const fontData = readFileSync(resolve(root, 'node_modules/@fontsource-variable/newsreader/files/newsreader-latin-opsz-normal.woff2')).toString('base64');
 const fontFace = `@font-face{font-family:'Newsreader Variable';src:url(data:font/woff2;base64,${fontData}) format('woff2');font-weight:200 800}`;
@@ -37,14 +30,14 @@ const fontFace = `@font-face{font-family:'Newsreader Variable';src:url(data:font
 const browser = await chromium.launch();
 const page = await browser.newPage({ deviceScaleFactor: 1 });
 
-async function png(svg, size, file, transparent = false) {
+async function png(svg, size, file) {
   await page.setViewportSize({ width: size, height: size });
   await page.setContent(
-    `<!doctype html><html><head><style>${fontFace}html,body{margin:0;background:${transparent ? 'transparent' : LEMON}}svg{display:block;width:${size}px;height:${size}px}</style></head><body>${svg}</body></html>`,
+    `<!doctype html><html><head><style>${fontFace}html,body{margin:0;background:${LEMON}}svg{display:block;width:${size}px;height:${size}px}</style></head><body>${svg}</body></html>`,
     { waitUntil: 'networkidle' },
   );
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: resolve(out, file), omitBackground: transparent, clip: { x: 0, y: 0, width: size, height: size } });
+  await page.screenshot({ path: resolve(out, file), clip: { x: 0, y: 0, width: size, height: size } });
   console.log('wrote', file);
 }
 
@@ -52,7 +45,6 @@ await png(iconSvg({ rounded: false }), 512, 'icon-512.png');
 await png(iconSvg({ rounded: false }), 192, 'icon-192.png');
 await png(iconSvg({ rounded: false }), 180, 'apple-touch-icon.png');
 await png(iconSvg({ scale: 0.78 }), 512, 'maskable-512.png');
-await png(badgeSvg(), 96, 'badge-96.png', true);
 
 // ---- Notification tiles: what a phone shows beside each kind of note (sw.js, LOOK). A square of
 // one of our colours with the app's own glyph for that meaning, in ink.

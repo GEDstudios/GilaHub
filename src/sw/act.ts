@@ -20,7 +20,7 @@ import type { Runtime } from '../app/runtime';
  * later  put it off (Hub.later: an hour on, its next time, or tomorrow)
  * onit   I'm on it (Ongoing): my person sees it
  */
-export type Act = 'done' | 'ok' | 'later' | 'onit';
+type Act = 'done' | 'ok' | 'later' | 'onit';
 
 /** Returns the thing's title and what to say back ("Done", "In an hour"), or null when there was nothing there. */
 export async function act(kind: Act, itemId: string, opts: { send?: boolean; factory?: IDBFactory } = {}): Promise<{ title: string; did: boolean; said: string } | null> {

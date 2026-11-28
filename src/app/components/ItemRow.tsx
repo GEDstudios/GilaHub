@@ -40,7 +40,7 @@ function useDoer(item: Item) {
   return doerOf(useHub(), item);
 }
 
-export interface ItemRowProps {
+interface ItemRowProps {
   item: Item;
   showList?: boolean;
   /** The tag its group already says (By tag): not again on the row. */

@@ -1,111 +1,98 @@
 # 04 · Features
 
-Legend: **●** in v1 (this build) · **◐** next (v1.1) · **○** later. Every feature traces to a numbered requirement from the brief.
+What the app does today. If something here is missing from the app, that is a bug: features are
+not removed without the owner asking. The end-to-end run (`npm run e2e`) walks most of this.
 
-## 0 · Simplicity & clarity: the rules every feature obeys
+## Getting around
 
-- **●** Onboarding is two light steps: your name and color, then the projects you want (four starters, or start empty). No account, no email, no tour.
-- **●** A new item is a circle and a title. Details stay out of sight until the item is opened.
-- **●** A bottom bar you arrange: **Today**, then as many as you like (Shopping, Chores, Search or any project), then **Projects**. Change it in Settings, or with the **In bar** chip on any project's page. When it gets crowded it goes icons-only, then scrolls; hold it and slide to pick a tab. It follows you across your own devices.
-- **●** Two ways to add, the same on every screen: the add row in each list, and **New** (the black "+" at the top right, or `N` on desktop), which opens a sheet pointed at where you are.
-- **●** Today links straight to what's due: tap a project tag or a project name to open it. The summary counts everything waiting on you today (asks included), and a tag in your partner's color jumps to what they asked.
-- **●** **Today is yours to arrange.** Below the fixed summary come blocks in your order: Waiting on you, Today (with "n from earlier" folded under it), This week, Coming up (tiles for the next 7 days, ending in a hatched "+" to plan something), {Partner} did, and, if you add them, To buy, Chores ready and up to 3 projects. A block with nothing to show disappears; nothing shows twice. **Edit Today** at the bottom (or Settings → Today page) lets you drag to arrange, tap × to hide, and tap + to bring things back; every change saves at once and follows you to your other devices. "Back to the default" undoes it all.
-- **●** Quick add shows what it understood as chips. Tap a chip to undo it. **New** shows a live color card that says, in one sentence, what you're adding.
-- **●** Inline controls: under every item, *Date · Repeat · Notification · Who · Ours · Urgent* chips open their options in place; under every project, *Color · Icon · Ours · In bar*. No forms.
-- **●** Feedback you can feel and undo: a tick pops, strikes and folds the row away; several ticks in a row become one note ("3 done", "3 in the cart") whose Undo undoes them all. Swipe a note away; pull a sheet down to close it.
-- **●** **Ongoing**: swipe a task right (or the ▷ on hover, or its Ongoing chip) and it moves into an Ongoing card at the top of its folder: what we're doing now, with a bar for how far along it is. Tick things there; the ticked ones wait as chips (tap one to put it back) until Clear files them away. Swipe left takes one out. My person sees whose it is ("Hila’s on it"), and while I'm on it their Today says so ("Guy is on Shopping now. Need anything?"), their phone hears it once, and what they add as urgent reaches me there and then.
-- **●** A task's unfolded subtasks in a list are the open ones; its n/m says how many are done, and the task's own page shows them all.
-- **●** **Notifications are the thing itself.** In the app, a reminder drops in as the task's own card: tick it, or tap the clock for later, without opening anything. My person's ask arrives as their card in their colour with "I'm on it" one tap away; a note arrives as a small sticky. On the phone each kind has its own picture and buttons (Done · In an hour / Tomorrow · I'm on it · OK), reminders due together arrive as one ("3 things today"), and each kind has its own short sound when the app is open.
-- **●** The + in one gesture: press it, slide up to Task (or Folder, or a note) and let go. Letting go elsewhere, or back on the +, makes nothing.
-- **●** Dragging a task: up and down places it, pulling it right puts it under the task above, pulling a subtask left takes it out. Resting on a row never nests it. As cards: drag to reorder, rest one on another for a moment to put it under it.
-- **●** No red, no badge spam, no streaks. Late items say "since Tue".
-- **●** Nothing is imposed: every project, including shopping and chores, can be renamed (tap its name), recolored, archived or deleted.
+- **Onboarding**: name and colour, then the folders to start with. No account.
+- **Today**: the day's card (how many things, what's next, done/all), then blocks in my order:
+  Today (with what's left from earlier), Highlights (starred tasks and folders), Us (what my
+  person asked, what I asked, done together this week), The week, Coming up, and any folders or
+  saved filters I added. **Edit Today** arranges, hides and brings back. Ours ↔ Mine narrows it.
+- **Folders**: tilted folder cards, one inside another without limit, drag to reorder or onto
+  the bar to pin. Kept sticky notes sit under them.
+- **The bar**: Today, my pins, Folders. Arranged on Folders; follows me to my devices. Crowded,
+  it goes icons-only, then docks; hold and slide to pick a tab.
+- **The +**: press it and the choices open at once: Task, Folder, Sticky note. Tap one, or slide
+  up to it and let go. `N` on a computer.
+- **Search**: everything I can see, with words that narrow it (#tag, urgent, overdue, today,
+  this week, mine, ours, done). Can create what it didn't find. A search can be saved onto Today.
+- **On a computer**: a top bar, wider pages, keyboard shortcuts (`?` lists them), undo/redo.
 
-## 1 · Smart shared grocery list
+## Folders and tasks
 
-- **●** One bar for adding *and* searching. As you type it filters what's on the list, then your history, then a built-in catalog of ~550 items in English and Hebrew.
-- **●** No duplicates. An item already on the list says so. One you crossed off comes back with **Bring back**. There are no amounts: what you type is the name (`2 milk` stays `2 milk`).
-- **●** **Kept stocked**: any task can be counted instead of ticked (Stock on its page: *Have · Buy at · Urgent*). Its count sits where the tick would be; tap it for − n +. Above its buy-at count it waits in its folder's **In stock** section; at or under it, it's one of the folder's tasks, to buy, and at its urgent count it's urgent. Adding it again by name brings it down to its buy-at count.
-- **●** Auto-aisles, ordered the way an Israeli supermarket is walked. Correct an item once and both phones remember it.
-- **●** A card per aisle. Priority means a single **Urgent** flag: the item shows in a lemon **Urgent** card on top *and* stays in its aisle with an Urgent tag. Drag to reorder within an aisle; the Urgent card follows the walk through the store. When your partner marks something urgent while you look, it flashes (and in the store, says who).
-- **●** Tap an item for its sheet: name, then *aisle · Urgent · list · who sees it* chips that open in place, a note, and Remove from list.
-- **●** Search matches across spelling variants (עגבניה / עגבנייה, with or without geresh or niqqud, final letters, plurals).
-- **●** Paste a list from WhatsApp and it splits into items, each sorted into its aisle.
-- **●** **Buy again**: at most 6 calm, dismissible suggestions. They're based on how often *you* buy things, appear only after two purchases, and never show during a trip.
-- **●** **Shopping mode** turns on tall rows and keeps the screen awake. Checked items strike, fold and slide into **In the cart**, and the bar at the bottom says what went in, with Undo. Your partner's additions arrive live and highlighted, and **Finish** files the trip into history (one Finish: in the bar while shopping, under the cart otherwise).
-- **◐** Per-store aisle order, learned from the order you check things off.
-- **○** Recipe → list, pantry, prices (deliberately left out; see Research).
+- A folder page: its card (name, description, colour, pin, who sees it, icon), its folders, a
+  lens (who, urgent, tags), three views (**list**, **cards**, **by tag**), its tasks, In stock,
+  Done. Its "…" menu holds the rare things: photo, task template, show tasks from other folders,
+  move.
+- A task page: its path, its card (title, tick, star, photo), chips that open in place (date
+  with time, repeat, notify; urgent; who; who sees it; Ongoing; stock; tags), a note, photos,
+  subtasks. Its "…" menu: move, also in a second folder, duplicate, delete.
+- **Subtasks** nest without limit; a task shows n/m and unfolds its open ones in a list.
+- **Adding** understands plain words in English and basic Hebrew (dates, times, repeats,
+  `@name`, `#tag`, urgent) and shows what it understood as lit chips. No duplicates: a thing
+  already there says so; one ticked off comes back.
+- **Tags** with icons, mine to manage in Settings; a folder viewed by tag groups by them (a
+  shopping folder gets its aisles this way, sorted automatically from a bilingual catalog).
+- **Templates**: a folder can give every new task a day, a reminder, a note and subtasks.
+- **Kept stocked**: a task can be counted instead of ticked (have · buy at · urgent at). Above
+  its buy-at count it waits under In stock; at it, it's a task to buy.
+- **Again?**: things done here before and about due again, as dismissible suggestions.
 
-## 2 · Shared house shopping list
+## Doing things
 
-- **●** A separate **Home shopping** list with its own departments (Kitchen, Bath, Tools, Electrical…).
-- **●** The Shopping tab shows **Both** combined, or **Groceries** or **Home** alone. In Both, each item carries its list's bullet.
-- **●** Adding from **Both** routes smartly: "light bulbs" goes to Home and "milk" goes to Groceries. A chip shows the destination, and you can tap it to switch.
+- **Tick**: pops, strikes, folds away; several fold into one toast with one Undo.
+- **Ongoing**: swipe a task right (▷ on hover; the Ongoing chip) and it moves into the folder's
+  Ongoing card with a progress bar. Tick there; ticked ones wait as chips until Clear. Swipe
+  left takes it out.
+- **Dragging** in a list: up and down places it; pulled right it goes under the task above;
+  a subtask pulled left comes out. As cards: drag to reorder, rest one on another to nest it.
+  Onto a folder, a step of the path or a tab moves it there.
+- **Repeats**: "every N after it's done" or "on set days" (weekdays, days of the month). Done
+  can be counted for today, yesterday or a date; late ones collapse into one. Skip, not today,
+  pause. Take turns moves the turn when it's done.
+- **Dates** are soft: what's left carries over quietly ("since Tue"), never red.
 
-## 3 · House chores
+## The two of us
 
-- **●** Repeats in plain words, including **days of the month** ("every month on the 1st and 15th", "last day of the month", "כל 1 ו-15 לחודש").
-- **●** Two repeat types in plain words: **"Every N days after it's done"** and **"On set days"**. A new chore starts fresh: it first comes due one period from now, not today.
-- **●** **Done** is always available, not only when a chore is due. Pick *Today*, *Yesterday*, or a date. An early tick on a set-days chore "counts for Thursday", and a late one collapses every missed occurrence into one, so chores never pile up.
-- **●** **Not now**: Snooze (flexible chores), Skip this one (set days), or Pause (seasonal).
-- **●** **Away mode** freezes every chore clock while you travel. Turn it on with "Going away? Pause chores" under the chores add row, or in Settings → Together; coming back says how far the clocks moved.
-- **●** Owner per chore: **Me · Partner · Either · Take turns**. With Take turns, the turn moves only when the chore is done.
-- **●** Freshness in words and a draining bar: *Fresh → Soon → Today → When you can*.
-- **●** History of who did what and when. A one-tap **♡ thanks** on your partner's work, and no scores.
+- **Who sees it**, on a folder and on any task: Ours, Mine (theirs can see and help), Only me
+  (sealed with my own key; my person's devices can't read it or tell it exists).
+- **Asking**: set Who to my person (or `@hila`). It lands on their Today tagged with my name.
+  With "needs my OK", their tick waits for mine (OK / Not yet).
+- **On it**: while something I put in Ongoing is open and I'm on that folder, my person's Today
+  says so, the folder's tab and my name tag carry a live dot, and their phone hears it once.
+  What they add as urgent there reaches me at once.
+- **Sticky notes** left for my person on any screen (words, a photo, a drawing); they peel them
+  off, or keep them.
+- **Thanks** (♡) on what my person did; **done together this week** as one shared number.
+- **Ideas**: a shared list of wishes for the app itself, on a paper tag by the avatar.
+- **Live cursors**: on a computer, the pointer is our name tag.
 
-## 4 · Reminders & dates
+## Notifications
 
-- **●** One soft date (plus optional time) per item. It carries over quietly into **n from earlier** under Today, with one-tap *Today / Tomorrow / Skip*.
-- **●** Reminders at the time, or 15 min / 1 h / 1 day before. Notification permission is asked only when you set your first reminder.
-- **●** Repeating tasks ("Pay rent every month on the 1st") use the same two repeat types as chores.
-- **●** Push notifications through your own relay. They're end-to-end encrypted, so the relay can't read them. Without a relay, reminders still fire while the app is open.
-- **●** Natural language in English, plus basic Hebrew: `tomorrow 6pm`, `every sun`, `in 3 days`, `next week`, `5/12`, `מחר`, `בשישי`, `כל שבוע`.
-- **◐** Optional daily summary, composed on the device (the relay never sees the content).
+- **Reminders** at the time or before it (with only a day: at my own time of day), "again until
+  done", through my own relay, sealed end to end. Asked for only when the first one is set.
+- **In the app**, what arrives is the thing itself: a task's card with its tick and a clock for
+  later; my person's ask in their colour with "I'm on it"; a note as a sticky. Each kind has its
+  own short sound.
+- **On the phone**: the task's folder icon on its colour (my person's initial on theirs), the
+  buttons that fit (Done · In an hour / Tomorrow · I'm on it · OK), and its card when opened
+  out. Reminders due together arrive as one ("3 things today").
+- Request alerts and on-it alerts can each be turned off. An app-icon count where supported.
 
-## 5 · Infinite subtasks, projects & lists
+## Mine to keep
 
-- **●** Items nest without limit. Opening an item drills into its own screen with a breadcrumb, so you never wade through deep indentation.
-- **●** Progress like "3/5" on parents. Completing a parent asks whether to complete its steps too.
-- **●** Unlimited projects, each with one of six colors (a new project gets one nobody's using) and a type (Tasks · Shopping · Chores). They sit like folders, each with a slight tilt.
-- **●** Drag to reorder items, shopping items within an aisle, and project folders (long-press on phones). Move items between lists. Duplicate, archive, delete — all with undo.
-- **●** **Uncheck all** for reusable checklists (packing, trips).
-- **●** New project: a live color card you name in place, a few starters (Groceries, Home shopping, Chores, To do, Next trip, Gift ideas), then the same chips as a project's page plus its kind: *Tasks · Color · Icon · Ours · In bar*.
-- **●** Global search across every list you can see.
+- **Works offline**; every field syncs on its own, so two people editing never overwrite each
+  other. Honest sync status on my card in Settings.
+- **Devices**: add my own with a code. A **recovery code** brings me back on a brand-new phone.
+- **Backup** to a file and restore (adds what's missing, never deletes). Reset this device.
+- **Updates**: a toast when a newer version is ready; Check for updates in Settings.
+- Settings also holds: name and colour, sounds, 12/24-hour clock, week start, when day-only
+  reminders come.
 
-## 6 · Private + shared, per list *and* per item
+## Deliberately not included
 
-| Level | Who sees it | Who can change it | How it's protected |
-|---|---|---|---|
-| **Ours** | Both | Both | Household key (E2E) |
-| **Mine** | Both | Both. It's mine, and my partner can see it and help. Only I can change who sees it, or delete the project | Household key (E2E) |
-| **Only me** | Only me. My partner can't tell it exists | Only me | **Personal key, which never leaves my devices** |
-
-- **●** Set on a list (it becomes the default for its items) and override on any single item. A surprise gift can hide inside the shared grocery list.
-- **●** Steps inherit privacy from their parent.
-- **●** Making an *Ours* item private asks once: "This will disappear for Hila."
-- **●** "Only me" really is cryptographic. The partner's phone never receives the key, so it can't read the item even with full access to the relay.
-
-## 7 · Gila Hub
-
-- **●** A calm, light brand after Tasky by H3Y Lab: one color card per screen, inline chips, stacked strips, name-tag cursors, Newsreader and Figtree. See [Brand](02-BRAND.md).
-
-## 8 · Extras we think you'll love
-
-- **●** **Live "shopping now"**. When one of you starts a trip, the other sees *"Hila is shopping. Need anything?"* and anything added lands at the top of the shopper's list. Notifications for this can be switched off.
-- **●** **Together card**: *"This week together: 23 things done."* One shared number. It never compares you.
-- **●** **♡ Thanks** on anything your partner finished.
-- **●** **"I'll take it"** on any unowned shared task.
-- **●** **Requests**: set Who to your partner (or type `@hila`) and it's a request, tagged "Guy asked" on their rows. It lands on their Today, dated or not: under **Waiting on you** when it has no date or a later one, in Today itself when it's due. Turn on **Needs my OK when done** and their tick waits for you in Waiting on you (OK / Not yet); confirming credits them, and *Not yet* tells them ("Hila said not yet") until they tick again. What you asked shows as a quiet line, "You asked Hila for 2 things". Each step can notify the other phone. On your own, Who is a dashed "Ask your person" chip that leads to pairing.
-- **●** **Make it theirs**: any item can be Ours, Mine, *Hila's* or Only me, and rows say so with a small tag whenever it differs from the project (an ink "Only me", "Mine" in your color, "Hila's" in hers). Theirs lands on their Today, under Waiting on you when it has no date. The rules live in `src/app/privacy.ts`.
-- **●** **Project icons**: 32 Gila Duo icons or any emoji, shown on the project's tile in the bottom bar and on its folder.
-- **●** Works fully offline, with honest sync status: tap the pill on your card in Settings and it spins, then says "Synced just now". When a new version is published, a small "A new version is ready · Refresh" note appears. **Check for updates** in Settings says what it found ("You're up to date", "Refresh to update", or that you're offline) and never reloads without a tap.
-- **●** **Settings, in place**: your name and color on your own card (your person's color shows their initial and can't be taken), the bottom bar and Today arranged by dragging, notifications that say what each switch does (and only show the ones that can work: alerts about your person once they join, the app-icon count only where supported, request alerts you can turn off), Away mode with when and who, a plain "Ours, Mine and Only me" explainer, week start and 12/24-hour clock for this device, and backups that remember when you last made one.
-- **●** **Ideas for Gila Hub**: a small paper tag hangs on the bottom bar on every screen, with a light bulb and how many ideas are open. Tap it to write a wish for the app itself ("What should Gila Hub do better?"). Both of you see the list, edit any idea in place, drag them into order and tick them off; resolved ones fold away under **Resolved**, where they can be reopened or deleted (with Undo). A dot in your person's color on the tag means they added or changed one since you last looked. **Copy open ideas** puts them on the clipboard as a Markdown list, "- text (Hila)". The tag can be switched off on each device; Settings › About › Ideas always opens the list. Works on your own too, and never notifies.
-- **●** One-tap **backup** (JSON) and restore, which only adds what's missing: restoring your own backup on a new phone makes those things yours again and fills the projects you already have, and never adds a person (pairing does). Resetting a device offers a backup first when you haven't made one in a week. Your data is yours.
-- **●** App badge for today's items (opt-in), haptics, and desktop keyboard shortcuts. Light only, on purpose.
-- **◐** Share-sheet import (Android), Hebrew interface, month calendar, small item photos, import from Microsoft To Do (it retires June 2027), Todoist and Reminders.
-- **○** Meal plan → groceries, household info card (Wi-Fi, landlord, plumber), shared expenses, home-screen widgets via a native shell.
-
-## Deliberately *not* included
-
-Points, streaks and leaderboards · AI chatbots · sponsored items · location tracking · partner-triggered nagging · accounts/emails/passwords · ads or analytics of any kind.
+Points, streaks and leaderboards · AI chatbots · ads, analytics or sponsored items · accounts,
+emails or passwords · location tracking · red "overdue" · amounts on items (what you type is the
+name).

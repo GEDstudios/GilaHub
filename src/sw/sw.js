@@ -294,31 +294,8 @@ async function card(note, fallbackGlyph) {
     g.fillStyle = 'rgba(10,10,4,0.72)';
     g.fillText(linesOf(g, under, width - 70, 1)[0] || '', tx, y + 40);
   }
-  const bytes = new Uint8Array(await (await cv.convertToBlob({ type: 'image/png' })).arrayBuffer());
-  let bin = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  return `data:image/png;base64,${btoa(bin)}`;
+  return pngUrl(cv);
 }
-
-/**
- * How each kind of note shows on the phone: its own small picture (a coloured tile with our
- * glyph: public/icons/n-*.png) and the one or two things I'd do about it right there. A phone that offers no buttons (iPhone) just opens it.
- *   reminder  a task came due: Done, and later (an hour on if it has a time, else tomorrow)
- *   ask       my person asks me: I'm on it, Done
- *   did       they did it: OK, when it waits for mine
- */
-// (No buzz or sound of our own is asked for: the phone alerts as it does for any other app's
-// plain notification, with its own sound and vibration.)
-const LOOK = {
-  reminder: { icon: 'reminder' },
-  urgent: { icon: 'urgent' },
-  ask: { icon: 'ask' },
-  did: { icon: 'did' },
-  back: { icon: 'back' },
-  note: { icon: 'note' },
-  onit: { icon: 'onit' },
-  brief: { icon: 'brief' },
-};
 
 const itemUrl = (url) => /^\/i\/[A-Za-z0-9]+$/.test(url || '');
 
@@ -330,6 +307,14 @@ const itemUrl = (url) => /^\/i\/[A-Za-z0-9]+$/.test(url || '');
  * fetched once). No canvas here, or anything goes wrong: the kind's ready-made tile stands in.
  */
 const HEX = { lemon: '#eaff00', pink: '#fbc6f2', lilac: '#b88efe', sky: '#24d1fe', mint: '#1bb36a', amber: '#efb43d', orange: '#ff9b3d', ink: '#eaff00' };
+
+/** A canvas as a picture a notification can carry. */
+async function pngUrl(cv) {
+  const bytes = new Uint8Array(await (await cv.convertToBlob({ type: 'image/png' })).arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return `data:image/png;base64,${btoa(bin)}`;
+}
 
 async function glyphOf(ref) {
   const url = ref.startsWith('x:') ? '/glyphs-lib.json' : '/glyphs-app.json';
@@ -371,19 +356,27 @@ async function tile(face, fallback) {
     g.font = face.t ? '600 96px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' : '96px system-ui, "Apple Color Emoji", "Noto Color Emoji", sans-serif';
     g.fillText(text, S / 2, S / 2 + 8);
   }
-  const bytes = new Uint8Array(await (await cv.convertToBlob({ type: 'image/png' })).arrayBuffer());
-  let bin = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  return `data:image/png;base64,${btoa(bin)}`;
+  return pngUrl(cv);
 }
 
-function lookOf(note) {
-  const urgent = (note.title || '').startsWith('⚡');
-  const kind = note.kind === 'reminder' && urgent ? 'urgent' : note.kind === 'urgent' ? 'urgent' : note.kind;
-  // (A note from before notes said their kind: a task's page means a reminder.)
-  return LOOK[kind] || (itemUrl(note.url) ? LOOK.reminder : null);
+/**
+ * Each kind's ready-made tile and status-bar mark (public/icons/n-*.png, b-*.png). No sound or
+ * buzz is asked for: the phone alerts as it does for any app's plain notification.
+ */
+const KINDS = ['reminder', 'urgent', 'ask', 'did', 'back', 'note', 'onit', 'brief'];
+
+function kindOf(note) {
+  if (note.kind === 'urgent' || (note.kind === 'reminder' && (note.title || '').startsWith('⚡'))) return 'urgent';
+  // (A test, or a note from before notes said their kind, shows as a reminder.)
+  return KINDS.includes(note.kind) ? note.kind : 'reminder';
 }
 
+/**
+ * The one or two things I'd do about it, right on it (a phone that offers no buttons just opens it):
+ *   reminder  Done, and later (an hour on if it has a time, else tomorrow)
+ *   ask       I'm on it, Done
+ *   did       OK, when it waits for mine
+ */
 function actionsOf(note) {
   if (!itemUrl(note.url)) return [];
   if (note.kind === 'ask')
@@ -437,8 +430,8 @@ self.addEventListener('push', (event) => {
           return;
         }
       }
-      const look = lookOf(note) || LOOK.reminder;
-      const mark = look === LOOK.urgent ? 'i:urgent' : 'i:bell';
+      const kind = kindOf(note);
+      const mark = kind === 'urgent' ? 'i:urgent' : 'i:bell';
       let picture = null;
       let opened = null;
       try {
@@ -459,14 +452,14 @@ self.addEventListener('push', (event) => {
         tag: note.kind === 'test' ? `test-${Date.now()}` : note.tag || `n-${Date.now()}`,
         renotify: true,
         silent: false,
-        icon: picture || `/icons/n-${look.icon}.png`,
+        icon: picture || `/icons/n-${kind}.png`,
         // Opened out, the thing itself: its card (see `card`).
         ...(opened ? { image: opened } : {}),
         // The small mark by the clock: what kind it is (a bell, a hand, a tick), not our letter.
-        badge: `/icons/b-${look.icon}.png`,
+        badge: `/icons/b-${kind}.png`,
         timestamp: Date.now(),
         // An urgent one stays until it's seen to (where the phone or computer allows).
-        requireInteraction: look === LOOK.urgent,
+        requireInteraction: kind === 'urgent',
         actions: notes.length > 1 ? [] : actionsOf(note),
         data: { url: note.url || '/' },
       });

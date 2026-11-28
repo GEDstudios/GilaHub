@@ -2,9 +2,9 @@ import { setPrefs } from '../../prefs';
 import type { Runtime } from '../../runtime';
 import { useOverlays } from '../../ui/overlays';
 
-export type Toast = ReturnType<typeof useOverlays>['toast'];
+type Toast = ReturnType<typeof useOverlays>['toast'];
 
-export function exportData(rt: Runtime) {
+function exportData(rt: Runtime) {
   const data = rt.hub.exportBackup();
   // `me`: whose backup it is, so restoring it on a new device makes those things mine again.
   const blob = new Blob([JSON.stringify({ app: 'gila-hub', v: 2, me: rt.session.memberId, exportedAt: new Date().toISOString(), data }, null, 2)], { type: 'application/json' });

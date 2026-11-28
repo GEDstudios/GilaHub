@@ -17,9 +17,9 @@ A first pass copied Tasky's surface: color everywhere, heavy black buttons, a bu
 | Tasky does | Gila Hub does |
 |---|---|
 | Near-white canvas (`#FAFAFA`), gray tiles (`#ECEDEE`), ink text | Canvas `#FAFAF8`, tiles `#F0F0ED`, ink `#0A0A04`. Light only. |
-| One big color card per screen: "Biology test, starting tomorrow, 2 times a week" | Every project, item and new thing is a color card: serif title, one plain sentence underneath ("Tomorrow at 6 pm, then every Sun.") |
+| One big color card per screen: "Biology test, starting tomorrow, 2 times a week" | Every folder, item and new thing is a color card: serif title, one plain sentence underneath ("Tomorrow at 6 pm, then every Sun.") |
 | "Want to modify something?" with gray chips under the card | The same, everywhere: **Date · Repeat · Remind me · Who · Ours · Urgent**. Tap a chip and its options open right below it. |
-| "You have 4 tasks to tackle today" next to overlapping tag pills | Today's summary card, with the projects involved |
+| "You have 4 tasks to tackle today" next to overlapping tag pills | Today's summary card, with the folders involved |
 | Stacked color strips with big serif numbers | "This week": to buy, chores ready, done together. Only the numbers that aren't zero. |
 | Name tags with cursors ("Juan", "Delfina") | The welcome screen: "Guy" and "Hila" pointing at the headline. Your own tag when you pick your color. |
 | A refined serif for titles and numbers, a clean sans for everything else | **Newsreader** (titles, numbers, wordmark) and **Figtree** (interface). **Frank Ruhl Libre** and **Heebo** for Hebrew. |
@@ -29,7 +29,7 @@ A first pass copied Tasky's surface: color everywhere, heavy black buttons, a bu
 - **Two people, not a team.** The cursors are always the two of you.
 - **No scores.** Tasky celebrates streaks and percentages. We show one shared number ("done together this week") and never compare partners.
 - **Privacy is visible.** Ours, Mine and Only me sit in the same chip row as the date.
-- **Fewer choices.** Six colors, four starter projects, four repeat options plus "custom". No themes.
+- **Fewer choices.** Six colors, four starter folders, four repeat options plus "custom". No themes.
 
 ## Logo
 
@@ -42,15 +42,15 @@ Icons: an ink line and a light that switches on, in your color.
 | Name | Hex | Use |
 |---|---|---|
 | Lemon | `#EAFF00` | Signature. The icon, urgent |
-| Pink | `#FBC6F2` | Projects |
-| Lilac | `#B88EFE` | Projects, done together |
-| Sky | `#24D1FE` | Projects |
-| Mint | `#1BB36A` | Projects, sync is healthy |
-| Amber | `#EFB43D` | Projects |
+| Pink | `#FBC6F2` | Folders |
+| Lilac | `#B88EFE` | Folders, done together |
+| Sky | `#24D1FE` | Folders |
+| Mint | `#1BB36A` | Folders, sync is healthy |
+| Amber | `#EFB43D` | Folders |
 | Ink | `#0A0A04` | Text, primary buttons |
 | Canvas / Tile | `#FAFAF8` / `#F0F0ED` | Background and grouped rows |
 
-Every new project gets one of the six at random, preferring colors no other project uses. You can change it any time. Text on every color is ink.
+Every new folder gets one of the six at random, preferring colors no other folder uses. You can change it any time. Text on every color is ink.
 
 ## Voice
 
