@@ -173,6 +173,28 @@ export async function pushState(rt: Runtime): Promise<PushState> {
   return sub && Notification.permission === 'granted' ? 'on' : 'off';
 }
 
+/** What became of the last notification for this device: at the hub (sent, or turned away) and here. */
+export interface PushLog {
+  /** The hub holds a subscription for this device. */
+  on: boolean;
+  last: { at: number; status: number } | null;
+  here: { at: number; shown: boolean; why?: string } | null;
+}
+
+export async function pushLog(rt: Runtime): Promise<PushLog | null> {
+  try {
+    const hub = await api<Omit<PushLog, 'here'>>(rt.session, `pushlog?dev=${encodeURIComponent(rt.session.deviceId)}`);
+    // The worker's own note of it (sw.js, `logPush`).
+    const kept = await caches
+      .open('gila-runtime')
+      .then((c) => c.match('/__last-push'))
+      .catch(() => undefined);
+    return { ...hub, here: kept ? ((await kept.json()) as PushLog['here']) : null };
+  } catch {
+    return null;
+  }
+}
+
 function urlB64ToUint8Array(s: string): Uint8Array<ArrayBuffer> {
   const pad = '='.repeat((4 - (s.length % 4)) % 4);
   const raw = atob((s + pad).replace(/-/g, '+').replace(/_/g, '/'));
@@ -218,6 +240,10 @@ async function registerPush(rt: Runtime, create = false, fresh = false): Promise
     const reg = await sw.ready;
     const key = urlB64ToUint8Array((await api<{ publicKey: string }>(rt.session, 'vapid')).publicKey);
     let sub = await reg.pushManager.getSubscription();
+    // The push service told the hub this subscription is gone, and the hub forgot it: sending the
+    // same one again would sign up a dead address.
+    const log = sub && !fresh ? await pushLog(rt) : null;
+    if (log && !log.on && (log.last?.status === 404 || log.last?.status === 410)) fresh = true;
     if (sub && (fresh || !sameKey(sub.options?.applicationServerKey, key))) {
       await sub.unsubscribe().catch(() => {});
       sub = null;

@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { generateVapidKeys, sendPush, type PushSub, type VapidKeys } from './webpush';
+import { generateVapidKeys, sendPush, type PushSub, type SendResult, type VapidKeys } from './webpush';
 import { bundles } from './bundle';
 
 export interface Env {
@@ -130,6 +130,13 @@ export class Household extends DurableObject<Env> {
         Number(body.v) >= 2 ? 2 : 1,
       );
       return json({ ok: true });
+    }
+
+    // What became of the last push to a device, and whether it is signed up at all.
+    if (action === 'pushlog' && req.method === 'GET') {
+      const dev = url.searchParams.get('dev') ?? '';
+      const on = this.sql.exec('SELECT 1 FROM subs WHERE dev = ?', dev).toArray().length > 0;
+      return json({ on, last: JSON.parse(this.kv(`push:${dev}`) ?? 'null') });
     }
 
     if (action === 'unsubscribe' && req.method === 'POST') {
@@ -322,6 +329,18 @@ export class Household extends DurableObject<Env> {
 
   // ---------- push & reminders ----------
 
+  /**
+   * One push to one device. A subscription the push service says is gone is forgotten; what
+   * became of the send is kept, so the device can say why nothing came (`pushlog`).
+   */
+  private async push(dev: string, sub: PushSub, payload: string, keys: VapidKeys, subject: string, opts: Parameters<typeof sendPush>[4]): Promise<SendResult> {
+    const res = await sendPush(sub, payload, keys, subject, opts);
+    if (res.gone) this.sql.exec('DELETE FROM subs WHERE dev = ?', dev);
+    if (!res.ok) console.warn(`push refused: status ${res.status} host ${new URL(sub.endpoint).host} ${res.reason ?? ''}`);
+    this.setKv(`push:${dev}`, JSON.stringify({ at: Date.now(), status: res.status }));
+    return res;
+  }
+
   private async pushTo(
     members: string[],
     payload: string,
@@ -337,13 +356,9 @@ export class Household extends DurableObject<Env> {
       if (!members.includes(s.member)) continue;
       if (opts.dev && s.dev !== opts.dev) continue;
       tried++;
-      const res = await sendPush(JSON.parse(s.sub) as PushSub, payload, keys, subject, opts);
-      if (res.gone) this.sql.exec('DELETE FROM subs WHERE dev = ?', s.dev);
+      const res = await this.push(s.dev, JSON.parse(s.sub) as PushSub, payload, keys, subject, opts);
       if (res.ok) sent++;
-      else {
-        statuses.push(res.status);
-        console.warn(`push refused: status ${res.status} host ${new URL((JSON.parse(s.sub) as PushSub).endpoint).host} ${res.reason ?? ''}`);
-      }
+      else statuses.push(res.status);
     }
     return { sent, tried, statuses };
   }
@@ -377,12 +392,8 @@ export class Household extends DurableObject<Env> {
       const sub = JSON.parse(s.sub) as PushSub;
       const sends = s.v >= 2 && mine.length > 1 ? bundles(mine.map((r) => r.payload)).map((payload) => ({ payload, topic: undefined as string | undefined })) : mine.map((r) => ({ payload: r.payload, topic: r.id as string | undefined }));
       for (const one of sends) {
-        const res = await sendPush(sub, one.payload, keys, subject, { urgency: 'high', ttl: 6 * 3600, topic: one.topic });
-        if (res.gone) {
-          this.sql.exec('DELETE FROM subs WHERE dev = ?', s.dev);
-          break;
-        }
-        if (!res.ok) console.warn(`push refused: status ${res.status} host ${new URL(sub.endpoint).host} ${res.reason ?? ''}`);
+        const res = await this.push(s.dev, sub, one.payload, keys, subject, { urgency: 'high', ttl: 6 * 3600, topic: one.topic });
+        if (res.gone) break;
       }
     }
   }

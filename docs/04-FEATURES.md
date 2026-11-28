@@ -80,6 +80,8 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   buttons that fit (Done · In an hour / Tomorrow · I'm on it · OK), and its card when opened
   out. Reminders due together arrive as one ("3 things today").
 - Request alerts and on-it alerts can each be turned off. An app-icon count where supported.
+- Settings says what became of the last one on this device (showed, never arrived, turned away),
+  and can send a test.
 
 ## Mine to keep
 

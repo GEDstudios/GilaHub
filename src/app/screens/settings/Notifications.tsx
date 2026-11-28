@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import type { Member } from '../../../core/model';
 import { OptRow, SwitchRow } from '../../components/pickers';
 import { useHub, useRt, useSync } from '../../context';
-import { setPrefs } from '../../prefs';
+import { setPrefs, use24h } from '../../prefs';
 import { usePrefs } from '../../usePrefs';
-import { disablePush, enablePush, isIOS, isStandalone, pushState, testPush, type PushState } from '../../runtime';
+import { lastPushText } from '../../labels';
+import { disablePush, enablePush, isIOS, isStandalone, pushLog, pushState, testPush, type PushLog, type PushState } from '../../runtime';
 import { Sheet, useOverlays } from '../../ui/overlays';
 import { Section, Switch, TextButton, Button } from '../../ui/primitives';
 import { G } from '../../ui/glyphs';
@@ -43,8 +44,11 @@ export function Notifications({ me, partner }: { me: Member; partner: Member | u
   const [push, setPush] = useState<PushState>('off');
   const [how, setHow] = useState(false);
 
+  // What became of the last one, so "nothing came" has an answer (read again after a test).
+  const [log, setLog] = useState<PushLog | null>(null);
   useEffect(() => {
     void pushState(rt).then(setPush);
+    void pushLog(rt).then(setLog);
   }, [rt, sync.relay]);
 
   const [testing, setTesting] = useState(false);
@@ -55,6 +59,7 @@ export function Notifications({ me, partner }: { me: Member; partner: Member | u
     setTesting(true);
     const r = await testPush(rt);
     setTesting(false);
+    setTimeout(() => void pushLog(rt).then(setLog), 4000);
     if (r.kind === 'sent') toast('Sent. That bell was the app’s; the phone adds its own sound when it shows.');
     else if (r.kind === 'not-registered') toast('This phone isn’t signed up yet. Turn notifications off and on, then try again.');
     else if (r.kind === 'refused') toast(`The phone’s push service turned it away (${r.status || 'no answer'}). Turn notifications off and on, then try again.`);
@@ -104,7 +109,7 @@ export function Notifications({ me, partner }: { me: Member; partner: Member | u
               <span className="on-desk">On this computer</span>
             </>
           }
-          sub={PUSH_SUB[push]}
+          sub={(push === 'on' && lastPushText(log, use24h(prefs))) || PUSH_SUB[push]}
           trail={trail}
         />
         {push === 'install' && how ? (

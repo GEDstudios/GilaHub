@@ -2,6 +2,7 @@ import type { Hub } from '../core/hub';
 import { humanDate, humanTime, weekdayName } from '../core/dates';
 import type { Assignee, RepeatRule } from '../core/model';
 import { describeRule } from '../smart/recurrence';
+import type { PushLog } from './runtime';
 
 /**
  * How things are said, in one place: a person's name, who does a task, when it's due, how it
@@ -69,3 +70,20 @@ export const howMany = (n: number, one: string, many = `${one}s`): string => `${
 
 /** "for you" → "For you". */
 export const capital = (s: string): string => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
+/**
+ * What became of the last notification for this device, in a line; null when nothing is known.
+ * (The hub's clock and the phone's can differ a little: a minute's grace.)
+ */
+export function lastPushText(log: PushLog | null, h24: boolean, now = Date.now()): string | null {
+  if (!log) return null;
+  const at = (ms: number) =>
+    new Date(ms).toLocaleString(undefined, { ...(now - ms > 20 * 3600_000 ? { weekday: 'short' as const } : {}), hour: 'numeric', minute: '2-digit', hour12: !h24 });
+  const { last, here } = log;
+  if (last && (last.status < 200 || last.status > 299)) return `The last one was turned away by the phone’s push service (${last.status || 'no answer'}) · ${at(last.at)}`;
+  if (here && (!last || here.at >= last.at - 60_000)) {
+    if (!here.shown) return `The last one came ${at(here.at)}, but couldn’t be shown`;
+    return here.why === 'unread' ? `The last one came ${at(here.at)}, but couldn’t be read here` : `The last one showed ${at(here.at)}`;
+  }
+  return last ? `The last one was sent ${at(last.at)}, and hasn’t arrived here` : null;
+}

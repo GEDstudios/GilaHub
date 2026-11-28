@@ -402,69 +402,94 @@ function briefOf(notes) {
   return { kind: 'brief', title: `${notes.length} things ${today ? 'today' : 'now'}`, body: names.length > 4 ? `${shown} +${names.length - 4}` : shown, url: '/', tag: 'brief' };
 }
 
+/** `p`, or `fallback` when it hasn't answered in `ms`: a push must show something, whatever stalls. */
+const within = (p, ms, fallback) => Promise.race([p.catch(() => fallback), new Promise((r) => setTimeout(() => r(fallback), ms))]);
+
+/** What became of the last push, for Settings to say (About): when it came, and whether it showed. */
+const logPush = (shown, why) =>
+  within(
+    caches.open(RUNTIME).then((c) => c.put('/__last-push', new Response(JSON.stringify({ at: Date.now(), shown, ...(why ? { why: String(why).slice(0, 80) } : {}) })))),
+    1000,
+  );
+
+/** The sealed notes of a push I can open: one, or a few that came due together ({ b: [...] }). */
+async function openAll(msg) {
+  const notes = [];
+  for (const m of msg && Array.isArray(msg.b) ? msg.b : msg ? [msg] : []) {
+    try {
+      if (m && m.c) notes.push(await openNote(m));
+    } catch {
+      /* not for me, or not readable here */
+    }
+  }
+  return notes;
+}
+
 self.addEventListener('push', (event) => {
   event.waitUntil(
     (async () => {
-      // One sealed note, or a few that came due together ({ b: [...] }): those I can open.
-      const notes = [];
+      let msg = null;
       try {
-        const msg = event.data ? event.data.json() : null;
-        for (const m of msg && Array.isArray(msg.b) ? msg.b : msg ? [msg] : []) {
-          try {
-            if (m && m.c) notes.push(await openNote(m));
-          } catch {
-            /* not for me, or not readable here */
-          }
-        }
+        msg = event.data ? event.data.json() : null;
       } catch {
         /* show the generic note */
       }
+      const notes = await within(openAll(msg), 4000, []);
       const note = notes.length > 1 ? briefOf(notes) : { title: 'Gila Hub', body: 'Something needs you.', url: '/', ...(notes[0] || {}) };
       // Looking at the app right now: it shows there (with its doorbell), not over it. Never on
       // Apple's: there every push must show a notification (a few that don't, and the phone
       // stops delivering), and a suspended app can still say it's in front.
       // (A test is to see and hear what the phone itself does: always its own notification.)
       if (!APPLE && note.kind !== 'test') {
-        const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        const open = await within(self.clients.matchAll({ type: 'window', includeUncontrolled: true }), 2000, []);
         const seen = open.find((c) => c.visibilityState === 'visible' && c.focused);
         if (seen) {
           seen.postMessage({ type: 'push', note, notes, brief: notes.length > 1 ? note : null });
+          await logPush(true);
           return;
         }
       }
-      const kind = kindOf(note);
-      const mark = kind === 'urgent' ? 'i:urgent' : 'i:bell';
-      let picture = null;
-      let opened = null;
-      try {
-        picture = await tile(note.face || { c: 'lemon' }, mark);
-      } catch {
-        /* the app's icon, then */
-      }
-      try {
-        // (One of several at once is a line of names: no card.)
-        if (notes.length <= 1) opened = await card(note, mark);
-      } catch {
-        /* no picture when it's opened out */
-      }
-      await self.registration.showNotification(note.title, {
+      const plain = {
         body: note.body || '',
         // Each one sounds as it comes (a new one of the same thing takes the old one's place and
         // says so again); never quiet. A test is always a new one, so it alerts as a first would.
         tag: note.kind === 'test' ? `test-${Date.now()}` : note.tag || `n-${Date.now()}`,
-        renotify: true,
-        silent: false,
-        icon: picture || '/icons/icon-192.png',
-        // Opened out, the thing itself: its card (see `card`).
-        ...(opened ? { image: opened } : {}),
-        // The small mark by the clock: what kind it is (a bell, a hand, a tick), not our letter.
-        badge: `/icons/b-${kind}.png`,
-        timestamp: Date.now(),
-        // An urgent one stays until it's seen to (where the phone or computer allows).
-        requireInteraction: kind === 'urgent',
-        actions: notes.length > 1 ? [] : actionsOf(note),
         data: { url: note.url || '/' },
-      });
+      };
+      let all = plain;
+      // Apple's show no picture, mark or button of ours, and a worker woken there with the app
+      // closed may never finish drawing one: the plain notification, at once.
+      if (!APPLE) {
+        const kind = kindOf(note);
+        const mark = kind === 'urgent' ? 'i:urgent' : 'i:bell';
+        const picture = await within(tile(note.face || { c: 'lemon' }, mark), 2500, null);
+        // (One of several at once is a line of names: no card.)
+        const opened = notes.length <= 1 ? await within(card(note, mark), 2500, null) : null;
+        all = {
+          ...plain,
+          renotify: true,
+          silent: false,
+          icon: picture || '/icons/icon-192.png',
+          // Opened out, the thing itself: its card (see `card`).
+          ...(opened ? { image: opened } : {}),
+          // The small mark by the clock: what kind it is (a bell, a hand, a tick), not our letter.
+          badge: `/icons/b-${kind}.png`,
+          timestamp: Date.now(),
+          // An urgent one stays until it's seen to (where the phone or computer allows).
+          requireInteraction: kind === 'urgent',
+          actions: notes.length > 1 ? [] : actionsOf(note),
+        };
+      }
+      try {
+        await self.registration.showNotification(note.title, all);
+        await logPush(true, notes.length ? '' : 'unread');
+      } catch (e) {
+        // Something in the dressing was refused: the words alone, rather than nothing.
+        await self.registration.showNotification(note.title, plain).then(
+          () => logPush(true, e),
+          (e2) => logPush(false, e2),
+        );
+      }
     })(),
   );
 });
