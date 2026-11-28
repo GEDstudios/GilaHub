@@ -30,8 +30,8 @@ import { Icon } from '../ui/Icon';
 import { getPrefs, setPrefs, use24h } from '../prefs';
 import { usePrefs } from '../usePrefs';
 import { ViewToggle } from '../components/ViewToggle';
-import { Sortable, type Outside, type Point } from '../ui/Sortable';
-import { barTabOf, FolderCard, folderLean, SortableFolder, useBarDrop } from '../components/FolderCard';
+import { either, Sortable, type Outside, type Point } from '../ui/Sortable';
+import { barTabOf, FolderCard, folderLean, SortableFolder, useBarDrop, useFolderNest } from '../components/FolderCard';
 import { TabChip } from '../components/BarEdit';
 import { pinsOf, setPins, togglePin } from '../tabs';
 import { listVisLabel } from '../privacy';
@@ -753,35 +753,6 @@ function useCrumbDrop(from: string): { target: Outside; over: { current: string 
   }, [hub, toast, from]);
 }
 
-/** Two places outside a list a dragged thing can go (the bar, the path): whichever is under the hand. */
-function either(a: Outside, b: Outside): Outside {
-  let cur: Outside | null = null;
-  return {
-    // Both asked every time (each keeps its own idea of where the hand is).
-    hit: (p) => {
-      const inB = b.hit(p);
-      const inA = a.hit(p);
-      return inA || inB;
-    },
-    aim: (p, id) => {
-      const next = p ? (b.hit(p) ? b : a.hit(p) ? a : null) : null;
-      if (cur && cur !== next) cur.aim(null, id);
-      cur = next;
-      next?.aim(p, id);
-    },
-    drop: (id, p) => (b.hit(p) ? b : a).drop(id, p),
-    lift: (id) => {
-      a.lift?.(id);
-      b.lift?.(id);
-    },
-    end: () => {
-      cur = null;
-      a.end?.();
-      b.end?.();
-    },
-  };
-}
-
 /** The folders inside a folder: open one, drag to reorder. (The + makes another: "Folder inside …".) */
 function SubFolders({ list }: { list: List }) {
   const hub = useHub();
@@ -791,7 +762,9 @@ function SubFolders({ list }: { list: List }) {
   // onto the path: it moves there.
   const toBar = useBarDrop();
   const crumbs = useCrumbDrop(list.id);
-  const outside = useMemo(() => either(toBar.folders, crumbs.target), [toBar, crumbs]);
+  // Or rested on one of its sisters: it goes inside that one.
+  const nest = useFolderNest();
+  const outside = useMemo(() => either(either(toBar.folders, crumbs.target), nest.target), [toBar, crumbs, nest]);
   if (!subs.length) return null;
   return (
     <section className="subfolders" aria-label={`Inside ${list.name}`}>
@@ -805,8 +778,8 @@ function SubFolders({ list }: { list: List }) {
         renderOverlay={(id, { outside: away }) => {
           const l = hub.list(id);
           // Over the path: small, going in. Over the bar: the tab it'll be.
-          if (l && away && crumbs.over.current !== undefined)
-            return <DropChip label={l.name} />;
+          if (l && away && crumbs.over.current !== undefined) return <DropChip label={l.name} />;
+          if (l && away && nest.over.current) return <DropChip label={l.name} nesting />;
           const t = away ? barTabOf(hub, listKey(id)) : undefined;
           return t ? <TabChip t={t} /> : l ? <FolderCard list={l} /> : null;
         }}

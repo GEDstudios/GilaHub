@@ -10,8 +10,8 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   Today (with what's left from earlier), Highlights (starred tasks and folders), Us (what my
   person asked, what I asked, done together this week), The week, Coming up, and any folders or
   saved filters I added. **Edit Today** arranges, hides and brings back. Ours ↔ Mine narrows it.
-- **Folders**: tilted folder cards, one inside another without limit, drag to reorder or onto
-  the bar to pin. Kept sticky notes sit under them.
+- **Folders**: tilted folder cards, one inside another without limit, drag to reorder, onto
+  the bar to pin, or rest one on another to put it inside (out again: onto a step of the path). Kept sticky notes sit under them.
 - **The bar**: Today, my pins, Folders. Arranged on Folders; follows me to my devices. Crowded,
   it goes icons-only, then docks; hold and slide to pick a tab.
 - **The +**: press it and the choices open at once: Task, Folder, Sticky note. Tap one, or slide

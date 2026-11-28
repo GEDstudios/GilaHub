@@ -1208,6 +1208,37 @@ try {
     await guy.locator('[aria-label="List"]').first().click();
   });
 
+  await check('Folders: one rested on another goes inside it (Undo puts it back where it was); passing over only moves it', async () => {
+    await guy.goto(`${url}/lists`);
+    await guy.locator('.foldergrid .folderslot').first().waitFor({ timeout: 5000 });
+    const names = () => guy.locator('.foldergrid .folderslot .foldercard__name').allInnerTexts();
+    const before = await names();
+    const [from, onto] = [before[before.length - 1], before[0]];
+    const mid = async (name) => {
+      const b = await guy.locator('.foldergrid .folderslot', { has: guy.locator('.foldercard__name', { hasText: new RegExp(`^${name}$`) }) }).boundingBox();
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    };
+    const cdp = await guyCtx.newCDPSession(guy);
+    const a = await mid(from);
+    const b = await mid(onto);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: a.x, y: a.y, id: 1 }] });
+    await guy.waitForTimeout(500);
+    for (let i = 1; i <= 14; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: a.x + ((b.x - a.x) * i) / 14, y: a.y + ((b.y - a.y) * i) / 14, id: 1 }] });
+      await guy.waitForTimeout(24);
+    }
+    // Held still on it: that folder lights, and what's in the hand says it goes in.
+    await guy.locator('.foldercard.is-droptarget').waitFor({ timeout: 3000 });
+    await shot(guy, '39-folder-into-folder');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+    await guy.getByText(`${from} is in ${onto}`).waitFor({ timeout: 3000 });
+    if ((await names()).includes(from)) throw new Error(`${from} is still among the top folders`);
+    await guy.locator('.toast__action--undo').first().click();
+    await guy.waitForTimeout(600);
+    if ((await names()).join() !== before.join()) throw new Error(`Undo left ${(await names()).join(', ')}, not ${before.join(', ')}`);
+  });
+
   await check('Subtasks in subtasks: unfolding a task shows its first layer; each subtask with its own unfolds them, as deep as they go', async () => {
     await guy.goto(`${url}/lists`);
     await guy.locator('.foldercard__name', { hasText: /^To do$/ }).click();

@@ -1,20 +1,20 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { setArranging, useBarEdit } from '../barEdit';
 import { BarToken, BarTokenLifted, TabChip } from '../components/BarEdit';
 import { useHub } from '../context';
 import { DoneButton } from '../ui/edit';
 import { Icon } from '../ui/Icon';
 import { useOverlays } from '../ui/overlays';
-import { Band, Disclosure, ListBullet, TextButton } from '../ui/primitives';
+import { Band, Disclosure, DropChip, ListBullet, TextButton } from '../ui/primitives';
 import { SyncBadge } from '../components/SyncBadge';
-import { Sortable } from '../ui/Sortable';
+import { either, Sortable } from '../ui/Sortable';
 import { MAX_PINS, pinOptions, pinsOf, togglePin } from '../tabs';
 import { CollectedNotes } from '../components/Notes';
 import { listKey, listIdOf } from '../../core/keys';
 import { G } from '../ui/glyphs';
 import { useLayer } from '../ui/layers';
 import { NewFolderSheet } from '../components/NewFolderSheet';
-import { FolderCard, SortableFolder, barTabOf, folderLean, useBarDrop } from '../components/FolderCard';
+import { FolderCard, SortableFolder, barTabOf, folderLean, useBarDrop, useFolderNest } from '../components/FolderCard';
 
 /** While the bar tray floats over the page, the page makes room for it (as for the shopbar). */
 function useFloatHeight(el: HTMLElement | null) {
@@ -65,6 +65,9 @@ export function Folders() {
   useLayer(arranging, stop);
 
   const toBar = useBarDrop(arranging);
+  // A folder rested on another goes inside it (not while arranging the bar: there a drag pins).
+  const nest = useFolderNest();
+  const outside = useMemo(() => (arranging ? toBar.folders : either(toBar.folders, nest.target)), [arranging, toBar, nest]);
 
   // Out of the bar, waiting in the tray: Search, and the folders inside folders (the top ones are on the page).
   const missing = arranging ? pinOptions(hub).filter((o) => !pins.includes(o.key) && (!listIdOf(o.key) || !!hub.parentOf(listIdOf(o.key)!))) : [];
@@ -84,9 +87,11 @@ export function Folders() {
           layout="grid"
           lean={folderLean}
           label={(id) => hub.list(id)?.name ?? ''}
-          outside={toBar.folders}
+          outside={outside}
           renderOverlay={(id, { outside }) => {
             const l = hub.list(id);
+            // Rested on a folder: small, going in. Over the bar: the tab it'll be.
+            if (l && outside && nest.over.current) return <DropChip label={l.name} nesting />;
             const t = outside ? barTabOf(hub, listKey(id)) : undefined;
             return t ? <TabChip t={t} /> : l ? <FolderCard list={l} /> : null;
           }}

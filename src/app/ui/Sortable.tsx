@@ -688,3 +688,33 @@ export function Sortable({
     </DndContext>
   );
 }
+
+/** Two places outside a list a dragged thing can go (the bar, the path, another folder): whichever is under the hand. */
+export function either(a: Outside, b: Outside): Outside {
+  let cur: Outside | null = null;
+  return {
+    // Both asked every time (each keeps its own idea of where the hand is).
+    hit: (p) => {
+      const inB = b.hit(p);
+      const inA = a.hit(p);
+      return inA || inB;
+    },
+    aim: (p, id) => {
+      const next = p ? (b.hit(p) ? b : a.hit(p) ? a : null) : null;
+      if (cur && cur !== next) cur.aim(null, id);
+      cur = next;
+      next?.aim(p, id);
+    },
+    drop: (id, p) => (b.hit(p) ? b : a).drop(id, p),
+    lift: (id) => {
+      a.lift?.(id);
+      b.lift?.(id);
+    },
+    end: () => {
+      cur = null;
+      a.end?.();
+      b.end?.();
+    },
+  };
+}
+

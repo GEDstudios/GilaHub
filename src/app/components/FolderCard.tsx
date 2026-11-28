@@ -11,7 +11,9 @@ import { Icon } from '../ui/Icon';
 import { useOverlays } from '../ui/overlays';
 import { lineVars } from '../ui/primitives';
 import { Glyph, showsGlyph } from '../ui/FolderMark';
-import { useSortableItem } from '../ui/Sortable';
+import { useSortableItem, type Outside, type Point } from '../ui/Sortable';
+import { dropMarks } from '../ui/dropMark';
+import { HOLD, SLOP } from '../ui/tokens';
 import { listVisLabel, VIS_ICON } from '../privacy';
 import { MAX_PINS, pinAt, pinOptions, pinsOf, setPins, togglePin } from '../tabs';
 import { folderCount } from '../views';
@@ -66,6 +68,95 @@ export function useBarDrop(arranging = false) {
     };
     const common = { nav: liveBar, tabOf: (key: string) => tabOf(hub, key), pinned: () => pinsOf(hub), get: getAim, set: setAim, place };
     return { folders: barTarget({ ...common, keyOf: (id) => listKey(id) }), tokens: barTarget(common) };
+  }, [hub, toast]);
+}
+
+/**
+ * A folder in the hand, rested on another: it goes inside it, as a task's card goes under a card.
+ * Held still (SLOP.hold) for HOLD.nest over where that folder sits at rest (the grid has slid it
+ * aside to make room), the folder comes back under the hand and darkens, and the one in the hand
+ * turns into a small chip. Moving on takes it back. Never inside itself or its own insides.
+ * `over`: the folder it would go into now, for the lifted copy.
+ */
+export function useFolderNest(): { target: Outside; over: { current: string | undefined } } {
+  const hub = useHub();
+  const { toast } = useOverlays();
+  const over = useRef<string | undefined>(undefined);
+  return useMemo(() => {
+    const mark = dropMarks();
+    let lifted: string | null = null;
+    let still: { id: string; x: number; y: number; t: number } | null = null;
+    let held: { id: string; x: number; y: number } | null = null;
+    const clear = () => {
+      still = held = null;
+      over.current = undefined;
+      mark(null);
+    };
+    /** The folder whose place this is, read where it rests (not where the drag has slid it). */
+    const restAt = (p: Point): string | undefined => {
+      for (const el of document.querySelectorAll<HTMLElement>('.folderslot[data-id]')) {
+        if (el.dataset.id === lifted || el.closest('.lift, .dragwrap, .dragout')) continue;
+        const r = el.getBoundingClientRect();
+        const t = getComputedStyle(el).transform;
+        const m = t === 'none' ? null : new DOMMatrixReadOnly(t);
+        const [dx, dy] = [m?.m41 ?? 0, m?.m42 ?? 0];
+        if (p.x >= r.left - dx && p.x <= r.right - dx && p.y >= r.top - dy && p.y <= r.bottom - dy) return el.dataset.id;
+      }
+      return undefined;
+    };
+    const target: Outside = {
+      hit: (p) => {
+        if (held && Math.hypot(p.x - held.x, p.y - held.y) < 2 * SLOP.hold) return true;
+        held = null;
+        const id = restAt(p);
+        if (!id || !lifted || hub.nestedLists(lifted).some((l) => l.id === id)) {
+          still = null;
+          return false;
+        }
+        const now = performance.now();
+        if (!still || still.id !== id || Math.hypot(p.x - still.x, p.y - still.y) > SLOP.hold) {
+          still = { id, x: p.x, y: p.y, t: now };
+          return false;
+        }
+        if (now - still.t < HOLD.nest) return false;
+        held = { id, x: p.x, y: p.y };
+        still = null;
+        haptic('select');
+        return true;
+      },
+      aim: (p) => {
+        const to = p ? held?.id : undefined;
+        over.current = to;
+        mark({ into: to ? document.querySelector<HTMLElement>(`.folderslot[data-id="${to}"] .foldercard`) : null });
+      },
+      drop: (id) => {
+        const to = hub.list(held?.id);
+        const l = hub.list(id);
+        clear();
+        if (!to || !l) return;
+        // Where it was, to put it back exactly: the folder it was in, and its place among the others there.
+        const was = hub.parentOf(id)?.id ?? null;
+        const sisters = was ? hub.subLists(was) : hub.topLists();
+        const next = sisters[sisters.findIndex((x) => x.id === id) + 1]?.id ?? null;
+        if (!hub.setListParent(id, to.id)) return;
+        haptic('success');
+        toast(`${l.name} is in ${to.name}`, {
+          undo: () => {
+            hub.setListParent(id, was);
+            hub.moveList(id, next);
+          },
+        });
+      },
+      lift: (id) => {
+        lifted = id;
+        clear();
+      },
+      end: () => {
+        lifted = null;
+        clear();
+      },
+    };
+    return { target, over };
   }, [hub, toast]);
 }
 
