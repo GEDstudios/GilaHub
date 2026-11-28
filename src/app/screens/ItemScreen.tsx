@@ -11,8 +11,8 @@ import { addDays, humanDate, relativeAgo, today as todayStr } from '../../core/d
 import { isFlexible } from '../../smart/recurrence';
 import { Children } from '../components/Children';
 import { InlineEditor, useSummary } from '../components/InlineEditor';
-import { notifyAbout, setUpReminders } from '../notify';
-import { freshAgain, useLater, useTick } from '../tick';
+import { notifyAsked, setUpReminders } from '../notify';
+import { freshAgain, putOff, useLater, useTick } from '../tick';
 import { ActionSheet } from '../components/pickers';
 import { QuickAddSheet } from '../components/QuickAddSheet';
 import { useAddAction } from '../addAction';
@@ -29,8 +29,7 @@ import { Avatar, Band, Check, Choices, Empty, IconButton, lineVars, ListBullet, 
 import { RequestActions } from '../components/RowTags';
 import { AutoTitle } from '../ui/AutoTitle';
 import type { Draft } from '../draft';
-import { G, G_TEXT } from '../ui/glyphs';
-import { myName } from '../labels';
+import { G } from '../ui/glyphs';
 import { haptic } from '../ui/haptics';
 
 /** A task's "…": where it lives (move it, or have it somewhere else too), then duplicate and delete. */
@@ -271,7 +270,7 @@ export function ItemScreen({ id }: { id: string }) {
   // The + adds a step of this item (a chip in the sheet makes it its own task instead).
   const openNew = () => openSheet((close) => <QuickAddSheet onClose={close} listId={item?.listId} parentId={item?.id} />);
   useAddAction(openNew, 'Add a subtask');
-  // From a notification's buttons: ?do=done ticks it, ?do=later moves it to tomorrow.
+  // From a notification's buttons: ?do=done (or ok) ticks it, ?do=later puts it off, ?do=onit says I'm on it.
   useEffect(() => {
     const act = new URLSearchParams(location.search).get('do');
     const it = hub.item(id);
@@ -281,12 +280,10 @@ export function ItemScreen({ id }: { id: string }) {
     } catch {
       /* sandboxed */
     }
-    if (act === 'done' && !it.done) {
+    if ((act === 'done' || act === 'ok') && !it.done) {
       if (hub.canEdit(it)) tick(it);
-    } else if (act === 'later') {
-      hub.snooze(id, addDays(todayStr(), 1));
-      toast(`${it.title}: tomorrow`);
-    }
+    } else if (act === 'later') putOff(hub, toast, it);
+    else if (act === 'onit') hub.setOngoing(id, true);
   }, [hub, id]);
 
   // What it was when I opened it: Back asks before leaving with changes (keep them, or put it back).
@@ -476,7 +473,7 @@ export function ItemScreen({ id }: { id: string }) {
       hub.assign(id, p.assignee ?? null);
       const now = hub.item(id);
       if (now && hub.isRequest(p.assignee) && now.requestedBy === hub.meId && item.assignee !== p.assignee) {
-        notifyAbout(rt, hub, now, p.assignee as string, `${G_TEXT.ask} ${myName(hub)} asked you`, now.title);
+        notifyAsked(rt, hub, now, p.assignee as string);
       }
       return;
     }

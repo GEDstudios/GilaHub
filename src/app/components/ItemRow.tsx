@@ -132,8 +132,9 @@ export const ItemRow = memo(function ItemRow({
         }
       : undefined;
   const swipeRef = useSwipe<HTMLLIElement>({ right: intoOngoing, left: outOfOngoing });
-  const ongoing = !!item.ongoingAt && !item.done && !inTray;
-  const onBy = ongoing && item.ongoingBy && item.ongoingBy !== hub.meId ? hub.member(item.ongoingBy) : undefined;
+  const onBy = item.ongoingAt && !item.done && item.ongoingBy && item.ongoingBy !== hub.meId ? hub.member(item.ongoingBy) : undefined;
+  // (In the Ongoing card every row is ongoing: there it only says when it's my person's.)
+  const ongoing = !!item.ongoingAt && !item.done && (!inTray || !!onBy);
   // A subtask unfolded here can be dragged anywhere in the list, outliner style (outline.ts says
   // where it lands; the rows part and a gap opens there, and the copy in the hand settles into it).
   // Onto a group or a step of the path, it's its own task there. Escape puts it back.

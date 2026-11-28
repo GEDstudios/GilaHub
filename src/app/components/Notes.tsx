@@ -14,7 +14,7 @@ import { Sheet, useOverlays } from '../ui/overlays';
 import { NoteEditor, NoteFace, PAPER, PHOTO_HOME, type NoteLook, type PhotoPos, type PhotoShape, type Stroke } from './NoteFace';
 import { lineVars, TextButton, Button } from '../ui/primitives';
 import { HOLD } from '../ui/tokens';
-import { G, G_TEXT } from '../ui/glyphs';
+import { G } from '../ui/glyphs';
 import type { Hub } from '../../core/hub';
 import { myName } from '../labels';
 
@@ -139,7 +139,7 @@ function NewNoteSheet({ place, onClose }: { place: string; onClose: () => void }
     haptic('tick');
     onClose();
     toast(`Stuck on ${where} for ${partner?.name ?? 'them'}`, { undo: () => hub.deleteNote(id) });
-    if (partner) void notifyMembers(rt, [partner.id], { title: `${G_TEXT.note} ${myName(hub)} left you a note`, body: look.text.trim() || (look.photo ? '📷 A photo' : '✏️ A drawing'), url: href(routeOf(place)), tag: `note-${id}` });
+    if (partner) void notifyMembers(rt, [partner.id], { title: `A note from ${myName(hub)}`, body: look.text.trim() || (look.photo ? 'A photo' : 'A drawing'), url: href(routeOf(place)), tag: `note-${id}`, kind: 'note', from: hub.meId });
   };
   // The phone's Back with something on it: stick it, or throw it away.
   useBackGuard({ dirty: ready, title: 'Stick this note?', saveLabel: 'Stick it', discardLabel: 'Throw it away', onSave: stick, onDiscard: onClose });

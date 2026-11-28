@@ -490,9 +490,11 @@ function useOnIt(on: boolean, listId: string, name: string) {
       }
       void notifyMembers(rt, [partner.id], {
         title: `${myName(hub)} is on ${name}`,
-        body: 'Need anything? Add it now and it shows up for them.',
+        body: 'Need anything?',
         url: `/l/${listId}`,
         tag: 'onit',
+        kind: 'onit',
+        from: hub.meId,
       });
     }
     return () => rt.sync?.setPresence(null);

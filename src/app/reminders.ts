@@ -73,10 +73,12 @@ export function desiredReminders(hub: Hub, now = Date.now()): ReminderSpec[] {
           members,
           scope,
           note: {
-            title: `${item.urgent ? G_TEXT.urgent : G_TEXT.remind} ${item.title}`,
+            title: `${item.urgent ? `${G_TEXT.urgent} ` : ''}${item.title}`,
             body: `${when} · ${list.name}`,
             url: `/i/${item.id}`,
             tag: item.id,
+            kind: 'reminder',
+            later: hub.laterKind(item) === 'hour' ? 'hour' : 'day',
           },
         });
       });
@@ -99,10 +101,12 @@ export function desiredReminders(hub: Hub, now = Date.now()): ReminderSpec[] {
             members,
             scope,
             note: {
-              title: `${item.urgent ? G_TEXT.urgent : G_TEXT.remind} ${item.title}`,
+              title: `${item.urgent ? `${G_TEXT.urgent} ` : ''}${item.title}`,
               body: `Still to do · was due ${humanDate(item.due)} · ${list.name}`,
               url: `/i/${item.id}`,
               tag: item.id,
+              kind: 'reminder',
+              later: hub.laterKind(item) === 'hour' ? 'hour' : 'day',
             },
           });
         }

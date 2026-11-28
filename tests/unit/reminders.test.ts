@@ -64,3 +64,25 @@ describe('the time a day-only task notifies', () => {
     expect(mine().map((r) => [r.at, r.members])).toEqual([[atLocal('2026-12-01', '18:00'), ['guy', 'hila']]]);
   });
 });
+
+describe('what a reminder says of itself', () => {
+  it('is its task by name (no bell in the words), says it is a reminder, and how it is put off', async () => {
+    const { desiredReminders } = await import('../../src/app/reminders');
+    const { atLocal } = await import('../../src/core/dates');
+    const hub = await person('guy');
+    hub.upsertMember('guy', { name: 'Guy', color: 'sky', createdAt: 1 });
+    const l = hub.createList({ name: 'Home', kind: 'tasks' });
+    const now = atLocal('2026-11-26', '08:00');
+    const timed = hub.addItem(l, { title: 'Call the bank', due: '2026-11-26', dueTime: '18:00', remind: 0 });
+    const day = hub.addItem(l, { title: 'Bins out', due: '2026-11-27', remind: 0, urgent: true });
+    const weekly = hub.addItem(l, { title: 'Water plants', due: '2026-11-27', dueTime: '09:00', remind: 0, repeat: { type: 'weekdays', days: [5] } });
+    const note = (id: string) => desiredReminders(hub, now).find((r) => r.id.startsWith(`${id}.0`))!.note;
+    // With a time of its own: an hour on.
+    expect(note(timed)).toMatchObject({ title: 'Call the bank', kind: 'reminder', later: 'hour', url: `/i/${timed}` });
+    // Only a day: tomorrow. Urgent is the one mark that stays in the words.
+    expect(note(day)).toMatchObject({ title: '⚡ Bins out', kind: 'reminder', later: 'day' });
+    // On a fixed repeat, later means its next time, not an hour's slip that would move every week.
+    expect(note(weekly).later).toBe('day');
+    expect(hub.laterKind(hub.item(weekly)!)).toBe('skip');
+  });
+});

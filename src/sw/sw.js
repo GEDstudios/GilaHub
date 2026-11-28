@@ -121,16 +121,75 @@ async function openNote(msg) {
   return JSON.parse(new TextDecoder().decode(pt));
 }
 
+/**
+ * How each kind of note shows on the phone: its own small picture (a coloured tile with our
+ * glyph: public/icons/n-*.png), its own short buzz, and the one or two things I'd do about it
+ * right there. A phone that offers no buttons (iPhone) just opens it.
+ *   reminder  a task came due: Done, and later (an hour on if it has a time, else tomorrow)
+ *   ask       my person asks me: I'm on it, Done
+ *   did       they did it: OK, when it waits for mine
+ */
+const LOOK = {
+  reminder: { icon: 'reminder', buzz: [14, 70, 14] },
+  urgent: { icon: 'urgent', buzz: [14, 50, 14, 50, 28] },
+  ask: { icon: 'ask', buzz: [10, 90, 34] },
+  did: { icon: 'did', buzz: [30] },
+  back: { icon: 'back', buzz: [22, 60, 22] },
+  note: { icon: 'note', buzz: [8, 40, 8] },
+  onit: { icon: 'onit', buzz: [12] },
+  brief: { icon: 'brief', buzz: [14, 70, 14] },
+};
+
+const itemUrl = (url) => /^\/i\/[A-Za-z0-9]+$/.test(url || '');
+
+function lookOf(note) {
+  const urgent = (note.title || '').startsWith('⚡');
+  const kind = note.kind === 'reminder' && urgent ? 'urgent' : note.kind === 'urgent' ? 'urgent' : note.kind;
+  // (A note from before notes said their kind: a task's page means a reminder.)
+  return LOOK[kind] || (itemUrl(note.url) ? LOOK.reminder : null);
+}
+
+function actionsOf(note) {
+  if (!itemUrl(note.url)) return [];
+  if (note.kind === 'ask')
+    return [
+      { action: 'onit', title: 'I’m on it' },
+      { action: 'done', title: '✓ Done' },
+    ];
+  if (note.kind === 'did') return note.ok ? [{ action: 'ok', title: '✓ OK' }] : [];
+  if (note.kind === 'back' || note.kind === 'onit' || note.kind === 'urgent' || note.kind === 'note') return [];
+  return [
+    { action: 'done', title: '✓ Done' },
+    { action: 'later', title: note.later === 'hour' ? 'In an hour' : 'Tomorrow' },
+  ];
+}
+
+/** Several things at the same moment (the morning's, mostly) are one note: how many, and which. */
+function briefOf(notes) {
+  const names = notes.map((n) => (n.title || '').replace(/^⚡\s*/, ''));
+  const today = notes.every((n) => n.later !== 'hour');
+  const shown = names.slice(0, 4).join(' · ');
+  return { kind: 'brief', title: `${notes.length} things ${today ? 'today' : 'now'}`, body: names.length > 4 ? `${shown} +${names.length - 4}` : shown, url: '/', tag: 'brief' };
+}
+
 self.addEventListener('push', (event) => {
   event.waitUntil(
     (async () => {
-      let note = { title: 'Gila Hub', body: 'Something needs you.', url: '/' };
+      // One sealed note, or a few that came due together ({ b: [...] }): those I can open.
+      const notes = [];
       try {
         const msg = event.data ? event.data.json() : null;
-        if (msg && msg.c) note = { ...note, ...(await openNote(msg)) };
+        for (const m of msg && Array.isArray(msg.b) ? msg.b : msg ? [msg] : []) {
+          try {
+            if (m && m.c) notes.push(await openNote(m));
+          } catch {
+            /* not for me, or not readable here */
+          }
+        }
       } catch {
         /* show the generic note */
       }
+      const note = notes.length > 1 ? briefOf(notes) : { title: 'Gila Hub', body: 'Something needs you.', url: '/', ...(notes[0] || {}) };
       // Looking at the app right now: it shows there (with its doorbell), not over it. Not on
       // Safari, which wants every push to show a notification.
       const safari = /Safari/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
@@ -138,42 +197,40 @@ self.addEventListener('push', (event) => {
         const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
         const seen = open.find((c) => c.visibilityState === 'visible' && c.focused);
         if (seen) {
-          seen.postMessage({ type: 'push', note });
+          seen.postMessage({ type: 'push', note, notes, brief: notes.length > 1 ? note : null });
           return;
         }
       }
-      // A thing to do (its page is /i/<id>) gets Done and Tomorrow right on the notification.
-      const isItem = /^\/i\/[A-Za-z0-9]+$/.test(note.url || '');
+      const look = lookOf(note);
       await self.registration.showNotification(note.title, {
         body: note.body || '',
         tag: note.tag || undefined,
         renotify: !!note.tag,
-        icon: '/icons/icon-192.png',
+        icon: look ? `/icons/n-${look.icon}.png` : '/icons/icon-192.png',
         badge: '/icons/badge-96.png',
         timestamp: Date.now(),
-        vibrate: [12, 60, 12],
-        actions: isItem
-          ? [
-              { action: 'done', title: '✓ Done' },
-              { action: 'later', title: 'Tomorrow' },
-            ]
-          : [],
+        vibrate: look ? look.buzz : [12, 60, 12],
+        // An urgent one stays until it's seen to (where the phone or computer allows).
+        requireInteraction: look === LOOK.urgent,
+        actions: notes.length > 1 ? [] : actionsOf(note),
         data: { url: note.url || '/' },
       });
     })(),
   );
 });
 
+const ACTS = ['done', 'ok', 'later', 'onit'];
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const base = (event.notification.data && event.notification.data.url) || '/';
-  const act = event.action === 'done' || event.action === 'later' ? event.action : null;
+  const act = ACTS.includes(event.action) ? event.action : null;
   event.waitUntil(
     (async () => {
       const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       const client = all.find((c) => new URL(c.url).origin === location.origin);
       if (act) {
-        // Done / Tomorrow: done right here, without opening the app.
+        // Its own button: done right here, without opening the app.
         const id = (/^\/i\/([A-Za-z0-9]+)/.exec(base) || [])[1];
         if (id && client) {
           // The app is open somewhere (maybe in the background): it does it, quietly.
@@ -185,10 +242,10 @@ self.addEventListener('notificationclick', (event) => {
             const r = await self.GilaAct.act(act, id);
             if (r && r.did) {
               await self.registration.showNotification(`✓ ${r.title}`, {
-                body: act === 'done' ? 'Done' : 'Moved to tomorrow',
+                body: r.said || 'Done',
                 tag: `${id}-ok`,
                 silent: true,
-                icon: '/icons/icon-192.png',
+                icon: '/icons/n-did.png',
                 badge: '/icons/badge-96.png',
                 data: { url: base },
               });

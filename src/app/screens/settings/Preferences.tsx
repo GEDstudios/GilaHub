@@ -13,7 +13,8 @@ import { G } from '../../ui/glyphs';
 
 /** Every sound once, in a row: a tick, a pick, an add, a drop, all done, a nudge, something arrived. */
 function hearThem() {
-  const order = ['tick', 'select', 'add', 'drop', 'success', 'warn', 'notify'] as const;
+  // What my hands make, then what arrives: a reminder, my person asking, having done it, a note.
+  const order = ['tick', 'select', 'add', 'drop', 'success', 'warn', 'notify', 'ask', 'did', 'note'] as const;
   order.forEach((k, i) => setTimeout(() => playSound(k), i * 520));
 }
 

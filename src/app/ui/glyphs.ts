@@ -102,4 +102,4 @@ export const G = {
 } as const satisfies Record<string, IconName>;
 
 /** The same meanings as text, for notification titles (which can't hold a glyph). */
-export const G_TEXT = { urgent: '⚡', remind: '🔔', done: '✅', ask: '🙋', note: '📝' } as const;
+export const G_TEXT = { urgent: '⚡' } as const;

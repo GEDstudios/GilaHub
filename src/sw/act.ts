@@ -1,12 +1,11 @@
 /**
- * A notification's Done / Tomorrow, without opening the app: the service worker loads our
+ * A notification's own buttons (Done, later, I'm on it, OK), without opening the app: the service worker loads our
  * data from this phone (IndexedDB), makes the change the way the app would (Hub.toggle,
  * Hub.snooze), saves it, sends it (a short sync), and puts the task's reminders on the relay
  * right (no more "again until done" for a done thing). Bundled into the worker as
  * `self.GilaAct` (vite.config.ts); used only when no window of the app is open to do it.
  */
 import { Hub } from '../core/hub';
-import { addDays, today } from '../core/dates';
 import { IdbPersistence } from '../core/db';
 import { authToken, keyring, loadSession, readableScopes } from '../core/session';
 import { Store } from '../core/store';
@@ -15,10 +14,16 @@ import { afterTick } from '../app/notify';
 import { ReminderSync } from '../app/reminders';
 import type { Runtime } from '../app/runtime';
 
-export type Act = 'done' | 'later';
+/**
+ * done   tick it off (as the app would: a thing I was asked for goes to its asker)
+ * ok     the asker's OK on a thing done for them: the same tick, from the other side
+ * later  put it off (Hub.later: an hour on, its next time, or tomorrow)
+ * onit   I'm on it (Ongoing): my person sees it
+ */
+export type Act = 'done' | 'ok' | 'later' | 'onit';
 
-/** Returns the thing's title (for the "✓ Done" note), or null when there was nothing to do. */
-export async function act(kind: Act, itemId: string, opts: { send?: boolean; factory?: IDBFactory } = {}): Promise<{ title: string; did: boolean } | null> {
+/** Returns the thing's title and what to say back ("Done", "In an hour"), or null when there was nothing there. */
+export async function act(kind: Act, itemId: string, opts: { send?: boolean; factory?: IDBFactory } = {}): Promise<{ title: string; did: boolean; said: string } | null> {
   const persistence = await IdbPersistence.open(opts.factory);
   const session = await loadSession(persistence);
   if (!session) return null;
@@ -27,15 +32,23 @@ export async function act(kind: Act, itemId: string, opts: { send?: boolean; fac
   const item = hub.item(itemId);
   if (!item) return null;
   let did = false;
-  if (kind === 'done' && !item.done && hub.canEdit(item)) {
+  let said = '';
+  if ((kind === 'done' || kind === 'ok') && !item.done && hub.canEdit(item)) {
     hub.toggle(itemId);
     did = true;
+    said = kind === 'ok' ? 'OK’d' : 'Done';
   } else if (kind === 'later') {
-    hub.snooze(itemId, addDays(today(), 1));
+    const how = hub.laterKind(item);
+    hub.later(itemId);
     did = true;
+    said = how === 'hour' ? 'In an hour' : how === 'skip' ? 'Skipped this time' : 'Moved to tomorrow';
+  } else if (kind === 'onit' && !item.done && !item.ongoingAt) {
+    hub.setOngoing(itemId, true);
+    did = !!hub.item(itemId)?.ongoingAt;
+    said = 'On it';
   }
   await store.settled();
-  if (!did || opts.send === false) return { title: item.title, did };
+  if (!did || opts.send === false) return { title: item.title, did, said };
 
   // Send it now, if the relay is there; if not, the app sends it next time it opens.
   const rt: Runtime = { persistence, session, store, hub, sync: null, relay: true, ensureSync: async () => {}, onRelay: () => () => {} };
@@ -52,13 +65,13 @@ export async function act(kind: Act, itemId: string, opts: { send?: boolean; fac
     await sync.start();
     await until(() => store.outboxSize() === 0, 8000);
     // Done something they asked for: they hear about it, as from the app.
-    if (kind === 'done') afterTick(rt, hub, itemId);
+    if (kind === 'done' || kind === 'ok') afterTick(rt, hub, itemId);
     await new ReminderSync(rt).run();
     sync.stop();
   } catch {
     /* offline: it waits in the outbox */
   }
-  return { title: item.title, did };
+  return { title: item.title, did, said };
 }
 
 function until(ok: () => boolean, ms: number): Promise<void> {

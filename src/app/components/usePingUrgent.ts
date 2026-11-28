@@ -17,9 +17,11 @@ export function usePingUrgent() {
     const me = myName(hub);
     void notifyMembers(rt, [here.member], {
       title: added ? `${me} added ${item.title}` : `${me} marked ${item.title} urgent`,
-      body: 'Urgent, while you’re on it 🙏',
+      body: 'Urgent, while you’re on it',
       url: `/l/${here.listId ?? item.listId}`,
       tag: 'urgent',
+      kind: 'urgent',
+      from: hub.meId,
     });
   };
 }

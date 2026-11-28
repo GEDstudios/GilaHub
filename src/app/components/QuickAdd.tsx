@@ -5,7 +5,7 @@ import type { List } from '../../core/model';
 import { parseQuickAdd, type ParseContext, type ParseResult } from '../../smart/parse';
 import { composeDraft, overriddenTokens, parsedDraft } from '../compose';
 import { useHub, useRt } from '../context';
-import { notifyAbout, setUpReminders } from '../notify';
+import { notifyAsked, setUpReminders } from '../notify';
 import { usePingUrgent } from './usePingUrgent';
 import { dayFirst, getPrefs, setPrefs, use24h, weekStart, workdays } from '../prefs';
 import { usePrefs } from '../usePrefs';
@@ -20,8 +20,7 @@ import { TagMark, TagPicker, tagsLabel } from './Tags';
 import type { Hub } from '../../core/hub';
 import { TOAST } from '../ui/tokens';
 import type { Draft } from '../draft';
-import { G, G_TEXT } from '../ui/glyphs';
-import { myName } from '../labels';
+import { G } from '../ui/glyphs';
 
 /** What a composer had picked: kept with a draft so a reload brings it all back. */
 export interface ComposeSeed {
@@ -203,7 +202,7 @@ export function useCompose({
     if (d.remind != null && typeof Notification !== 'undefined' && Notification.permission === 'default') setUpReminders(rt, toast);
     const made = hub.item(id);
     if (made && asking && made.requestedBy === hub.meId) {
-      notifyAbout(rt, hub, made, d.assignee as string, `${G_TEXT.ask} ${myName(hub)} asked you`, made.title);
+      notifyAsked(rt, hub, made, d.assignee as string);
     }
     // New (from Today, Search…) opens on the last folder used.
     if (!parent) setPrefs({ lastList: to.id });

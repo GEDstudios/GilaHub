@@ -16,11 +16,20 @@
  *   add      two little pops, up (added something)
  *   success  three bubbles rising (paid, kept a moment, all done)
  *   warn     a low, soft double bump ("not there")
- *   notify   bloop-bloop and a soft ring (something arrived)
+ *
+ * Something arriving has a voice of its own, a small soft bell (a sine and its octave, ringing
+ * out), and each kind its own few notes, so I know what it is without looking. All in D:
+ *   notify   two bells up a fifth, D then A: our doorbell (a reminder came due)
+ *   urgent   the doorbell and its octave on top, quicker (an urgent one)
+ *   ask      two round pops that rise like a question (my person asks me something)
+ *   did      a pop, then a warm major third ringing together: resolved (they did it)
+ *   back     two pops stepping down (sent back: not yet)
+ *   note     a flick of paper and one bell (a note left for me)
+ *   onit     two low soft steps (my person is on a folder now)
  */
 import { getPrefs } from '../prefs';
 
-type SoundKind = 'select' | 'tick' | 'lift' | 'drop' | 'success' | 'warn' | 'add' | 'notify';
+export type SoundKind = 'select' | 'tick' | 'lift' | 'drop' | 'success' | 'warn' | 'add' | 'notify' | 'urgent' | 'ask' | 'did' | 'back' | 'note' | 'onit';
 
 let ctx: AudioContext | null = null;
 let out: AudioNode | null = null;
@@ -95,6 +104,54 @@ function touch(a: AudioContext, at: number, vol: number, center = 2400) {
   src.stop(at + 0.02);
 }
 
+/** A small soft bell: a sine and a quieter octave over it, struck and left to ring out. */
+function bell(a: AudioContext, at: number, hz: number, len: number, vol: number) {
+  for (const [mult, part, tail] of [
+    [1, 1, 1],
+    [2, 0.28, 0.55],
+    [3.01, 0.07, 0.3],
+  ] as const) {
+    const o = a.createOscillator();
+    const g = a.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(hz * mult, at);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(vol * part, at + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + len * tail);
+    o.connect(g).connect(master(a));
+    o.start(at);
+    o.stop(at + len * tail + 0.02);
+  }
+}
+
+/** A flick of paper: a breath of noise swept upward. */
+function flick(a: AudioContext, at: number, vol: number) {
+  const len = 0.09;
+  const buf = a.createBuffer(1, Math.ceil(a.sampleRate * len), a.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = a.createBufferSource();
+  src.buffer = buf;
+  const bp = a.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.Q.value = 1.4;
+  bp.frequency.setValueAtTime(1400, at);
+  bp.frequency.exponentialRampToValueAtTime(3800, at + len);
+  const g = a.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(vol, at + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+  src.connect(bp).connect(g).connect(master(a));
+  src.start(at);
+  src.stop(at + len + 0.02);
+}
+
+// The doorbell's two notes, and the ones around them (D major).
+const D5 = 587.33;
+const FS5 = 739.99;
+const A5 = 880;
+const D6 = 1174.66;
+
 export function playSound(kind: SoundKind): void {
   try {
     if (!getPrefs().sounds) return;
@@ -133,11 +190,37 @@ export function playSound(kind: SoundKind): void {
         pop(a, t + 0.11, 220, 150, 0.12, 0.15);
         break;
       case 'notify':
+        touch(a, t, 0.05);
+        bell(a, t, D5, 0.5, 0.2);
+        bell(a, t + 0.15, A5, 0.9, 0.17);
+        break;
+      case 'urgent':
         touch(a, t, 0.06);
-        pop(a, t, 620, 930, 0.12, 0.18);
-        pop(a, t + 0.12, 830, 1245, 0.14, 0.17);
-        // A soft ring after, settling.
-        pop(a, t + 0.26, 1245, 1240, 0.45, 0.07);
+        bell(a, t, D5, 0.35, 0.2);
+        bell(a, t + 0.1, A5, 0.4, 0.18);
+        bell(a, t + 0.2, D6, 0.9, 0.14);
+        break;
+      case 'ask':
+        touch(a, t, 0.05);
+        pop(a, t, 440, 620, 0.13, 0.2);
+        pop(a, t + 0.14, 560, 990, 0.24, 0.19);
+        break;
+      case 'did':
+        pop(a, t, A5 / 2, A5, 0.09, 0.16);
+        bell(a, t + 0.1, D5, 0.9, 0.12);
+        bell(a, t + 0.1, FS5, 0.9, 0.08);
+        break;
+      case 'back':
+        pop(a, t, 620, 520, 0.12, 0.18);
+        pop(a, t + 0.14, 500, 390, 0.18, 0.17);
+        break;
+      case 'note':
+        flick(a, t, 0.1);
+        bell(a, t + 0.07, FS5, 0.7, 0.15);
+        break;
+      case 'onit':
+        pop(a, t, 300, 380, 0.1, 0.2);
+        pop(a, t + 0.16, 340, 450, 0.14, 0.18);
         break;
     }
   } catch {

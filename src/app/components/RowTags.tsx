@@ -92,7 +92,7 @@ export function RequestActions({ item, className }: { item: Item; className?: st
           // Their phone hears it once Undo is no longer on offer.
           toast(`Sent back to ${doer}`, {
             undo,
-            onExpire: () => notifyAbout(rt, hub, item, to, `${myName(hub)} said not yet`, `“${item.title}” needs another go`),
+            onExpire: () => notifyAbout(rt, hub, item, to, `${myName(hub)}: not yet`, item.title, { kind: 'back' }),
           });
         }}
       >

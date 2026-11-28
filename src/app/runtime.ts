@@ -224,7 +224,8 @@ async function registerPush(rt: Runtime, create = false, fresh = false): Promise
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
     await api(rt.session, 'subscribe', {
       method: 'POST',
-      body: JSON.stringify({ dev: rt.session.deviceId, member: rt.session.memberId, sub: sub.toJSON() }),
+      // v: what this app's worker understands (2: several notes in one push; worker/bundle.ts).
+      body: JSON.stringify({ dev: rt.session.deviceId, member: rt.session.memberId, sub: sub.toJSON(), v: 2 }),
     });
     return true;
   } catch {
@@ -241,7 +242,7 @@ type TestPush =
 /** Send a test to this device only, and say truthfully what happened. */
 export async function testPush(rt: Runtime): Promise<TestPush> {
   const once = async (): Promise<TestPush> => {
-    const payload = await sealNote(rt, { title: 'Gila Hub', body: 'This is how reminders will look.', url: '/settings', tag: 'test' });
+    const payload = await sealNote(rt, { title: 'This is how it looks', body: 'Now · Gila Hub', url: '/settings', tag: 'test', kind: 'test' });
     const res = await api<{ sent: number; tried: number; statuses?: number[] }>(rt.session, 'notify', {
       method: 'POST',
       body: JSON.stringify({ members: [rt.session.memberId], dev: rt.session.deviceId, payload, topic: 'test' }),
@@ -268,11 +269,25 @@ export async function disablePush(rt: Runtime): Promise<void> {
   if (rt.relay) await api(rt.session, 'unsubscribe', { method: 'POST', body: JSON.stringify({ dev: rt.session.deviceId }) }).catch(() => {});
 }
 
+/**
+ * What a notification is about, so the phone and the app can each show it as that thing:
+ * a reminder of a task, my person asking, having done it (or sending it back), a note left for
+ * me, them being on a folder now, something urgent added while I'm on one.
+ */
+export type NoteKind = 'reminder' | 'ask' | 'did' | 'back' | 'note' | 'onit' | 'urgent' | 'test';
+
 export interface NotePayload {
   title: string;
   body?: string;
   url?: string;
   tag?: string;
+  kind?: NoteKind;
+  /** Who it's from (a member's id): it wears their colour. */
+  from?: string;
+  /** A reminder's "later": an hour on (it has a time), or tomorrow (it has only a day). */
+  later?: 'hour' | 'day';
+  /** Done, and waiting for my OK. */
+  ok?: boolean;
 }
 
 /** Seal a notification so only household devices (or only my own) can read it. */

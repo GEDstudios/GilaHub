@@ -93,3 +93,20 @@ export function useLater(): { label: (item: Item) => string; run: (item: Item) =
     },
   };
 }
+
+/**
+ * Not now, from a notification or its card in the app (Hub.later): an hour on for a thing with a
+ * time of its own, on to its next time for a fixed repeat, otherwise tomorrow. Says which, with Undo.
+ */
+export function putOff(hub: Hub, toast: (msg: string, opts?: ToastOpts) => void, item: Item): void {
+  const kind = hub.laterKind(item);
+  const undo = hub.later(item.id);
+  const due = hub.item(item.id)?.due;
+  toast(kind === 'hour' ? 'In an hour, then' : kind === 'skip' ? (due ? `Skipped. Next: ${humanDate(due, todayStr())}` : 'Skipped') : 'Tomorrow, then', { undo });
+}
+
+export function usePutOff(): (item: Item) => void {
+  const hub = useHub();
+  const { toast } = useOverlays();
+  return (item) => putOff(hub, toast, item);
+}

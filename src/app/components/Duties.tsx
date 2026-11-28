@@ -1,9 +1,9 @@
 import { tourDone, tourList, tourWatch } from '../tour';
 import { updateReady } from '../update';
 import { useEffect } from 'react';
-import { addDays, today as todayStr } from '../../core/dates';
 import { afterTick } from '../notify';
-import { announce, sawItHappen, useArrivalWatch } from './Arrivals';
+import { putOff } from '../tick';
+import { announce, sawItHappen, useArrivalWatch, type Arrival } from './Arrivals';
 import { openSearch } from '../search';
 import { ShortcutsSheet, useHistory } from '../undo';
 import { quietly } from '../../core/history';
@@ -67,7 +67,7 @@ export function Duties() {
       const id = /^\/i\/([A-Za-z0-9]+)/.exec(r.note.url ?? '')?.[1];
       if (id && hub.item(id)?.done) return;
       // Only while I'm looking; in the background the phone's own notification says it.
-      if (sawItHappen(r.at)) announce({ kind: 'reminder', title: r.note.title, body: r.note.body, url: r.note.url });
+      if (sawItHappen(r.at)) announce({ ...r.note, kind: 'reminder' });
       // With a relay, push already delivers the system notification.
       if (!rt.relay && 'Notification' in window && Notification.permission === 'granted') {
         void swContainer()?.getRegistration().then((reg) => reg?.showNotification(r.note.title, { body: r.note.body, tag: r.note.tag, data: { url: r.note.url } }));
@@ -110,20 +110,24 @@ export function Duties() {
     const relayRetry = setInterval(() => !rt.relay && void rt.ensureSync(), 60_000);
     const onSwMessage = (e: MessageEvent) => {
       if (e.data?.type === 'navigate' && typeof e.data.url === 'string') navigate(e.data.url);
-      // A notification's Done / Tomorrow, tapped while the app sits in the background: done here, quietly.
+      // A notification's own buttons, tapped while the app sits in the background: done here, quietly.
       if (e.data?.type === 'act' && typeof e.data.id === 'string') {
         const it = rt.hub.item(e.data.id);
-        if (it && e.data.act === 'done' && !it.done && rt.hub.canEdit(it)) {
+        const act = e.data.act;
+        if (!it) return;
+        if ((act === 'done' || act === 'ok') && !it.done && rt.hub.canEdit(it)) {
           rt.hub.toggle(it.id);
           afterTick(rt, rt.hub, it.id);
           toast(`✓ ${it.title}`);
-        } else if (it && e.data.act === 'later') {
-          rt.hub.snooze(it.id, addDays(todayStr(), 1));
-          toast(`${it.title}: tomorrow`);
-        }
+        } else if (act === 'later') putOff(rt.hub, toast, it);
+        else if (act === 'onit') rt.hub.setOngoing(it.id, true);
       }
-      // A push while I'm looking: in the app, not over it.
-      if (e.data?.type === 'push' && e.data.note?.title) announce({ title: e.data.note.title, body: e.data.note.body, url: e.data.note.url, kind: /^\/i\//.test(e.data.note.url ?? '') ? 'reminder' : 'other' });
+      // A push while I'm looking: in the app, not over it. Several at once come as one.
+      if (e.data?.type === 'push') {
+        const notes: Arrival[] = Array.isArray(e.data.notes) ? e.data.notes : e.data.note ? [e.data.note] : [];
+        if (notes.length > 1 && e.data.brief?.title) announce({ kind: 'brief', title: e.data.brief.title, body: e.data.brief.body, url: '/' });
+        else for (const n of notes) if (n?.title) announce(n);
+      }
     };
     const sw = swContainer();
     sw?.addEventListener('message', onSwMessage);

@@ -860,11 +860,35 @@ try {
     await guy.getByRole('button', { name: 'Stick it' }).click();
     const card = hila.locator('.arrival');
     await card.waitFor({ timeout: 15000 });
-    if (!/Guy left you a note/.test(await card.innerText())) throw new Error(`the card says: ${await card.innerText()}`);
+    // It arrives as a small sticky, saying who it's from and what it says.
+    if (!/From Guy[\s\S]*Your turn for the bins/.test(await card.innerText())) throw new Error(`the card says: ${await card.innerText()}`);
     await hila.waitForTimeout(700);
     await shot(hila, '33-arrival');
-    await card.locator('.arrival__main').click();
+    await card.locator('.arrival__sticky').click();
     await hila.locator('.stuck').waitFor({ timeout: 3000 });
+  });
+
+  await check('What arrives is the thing itself: Hila’s ask lands on Guy as her card, and "I’m on it" is one tap on it', async () => {
+    await guy.goto(`${url}/`);
+    await guy.locator('.arrival').waitFor({ state: 'detached', timeout: 9000 }).catch(() => {});
+    await hila.goto(`${url}/lists`);
+    await hila.locator('.foldercard__name', { hasText: /^To do$/ }).click();
+    await plus(hila);
+    await hila.getByRole('textbox', { name: 'What needs doing?' }).fill('Descale the kettle @guy');
+    await hila.locator('.sheet .echip', { hasText: 'Ask Guy' }).waitFor({ timeout: 3000 });
+    await hila.getByRole('button', { name: 'Add', exact: true }).click();
+    const card = guy.locator('.arrival--task');
+    await card.waitFor({ timeout: 15000 });
+    if (!/Hila asks[\s\S]*Descale the kettle/.test(await card.innerText())) throw new Error(`the card says: ${await card.innerText()}`);
+    // Her card: her colour, the task's own tick, and the one thing to answer with.
+    await card.getByRole('checkbox', { name: /Descale the kettle/ }).waitFor({ timeout: 2000 });
+    await guy.waitForTimeout(600);
+    await shot(guy, '34-arrival-ask');
+    await card.getByRole('button', { name: /I’m on it/ }).click();
+    await guy.getByText('Hila will see you’re on it').waitFor({ timeout: 3000 });
+    await card.waitFor({ state: 'detached', timeout: 3000 });
+    // She does: the row says whose it is.
+    await hila.locator('li.row', { hasText: 'Descale the kettle' }).getByText('Guy’s on it').waitFor({ timeout: 10000 });
   });
 
   await check('Notes stay out of the way while Today is being edited', async () => {

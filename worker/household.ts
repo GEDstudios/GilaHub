@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { generateVapidKeys, sendPush, type PushSub, type VapidKeys } from './webpush';
+import { bundles } from './bundle';
 
 export interface Env {
   HOUSEHOLD: DurableObjectNamespace<Household>;
@@ -59,6 +60,13 @@ export class Household extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS reminders (id TEXT PRIMARY KEY, at INTEGER NOT NULL, members TEXT NOT NULL, payload TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS reminders_at ON reminders(at);
     `);
+    // What a phone's app understands (2: several notes in one push, bundle.ts). Added later:
+    // phones from before it are 1 until their app says otherwise.
+    try {
+      this.sql.exec('ALTER TABLE subs ADD COLUMN v INTEGER NOT NULL DEFAULT 1');
+    } catch {
+      /* already there */
+    }
   }
 
   private kv(k: string): string | null {
@@ -111,14 +119,15 @@ export class Household extends DurableObject<Env> {
     if (action === 'vapid' && req.method === 'GET') return json({ publicKey: (await this.vapidKeys()).publicKey });
 
     if (action === 'subscribe' && req.method === 'POST') {
-      const body = (await req.json()) as { dev: string; member: string; sub: PushSub };
+      const body = (await req.json()) as { dev: string; member: string; sub: PushSub; v?: number };
       if (!body?.dev || !body.sub?.endpoint?.startsWith('https://')) return json({ error: 'bad subscription' }, 400);
       this.sql.exec(
-        'INSERT INTO subs (dev, member, sub, at) VALUES (?, ?, ?, ?) ON CONFLICT(dev) DO UPDATE SET member = excluded.member, sub = excluded.sub, at = excluded.at',
+        'INSERT INTO subs (dev, member, sub, at, v) VALUES (?, ?, ?, ?, ?) ON CONFLICT(dev) DO UPDATE SET member = excluded.member, sub = excluded.sub, at = excluded.at, v = excluded.v',
         body.dev,
         body.member,
         JSON.stringify(body.sub),
         Date.now(),
+        Number(body.v) >= 2 ? 2 : 1,
       );
       return json({ ok: true });
     }
@@ -348,10 +357,33 @@ export class Household extends DurableObject<Env> {
     const due = this.sql
       .exec<{ id: string; members: string; payload: string }>('SELECT id, members, payload FROM reminders WHERE at <= ? ORDER BY at LIMIT 20', Date.now() + 15_000)
       .toArray();
-    for (const r of due) {
-      this.sql.exec('DELETE FROM reminders WHERE id = ?', r.id);
-      await this.pushTo(JSON.parse(r.members) as string[], r.payload, { urgency: 'high', ttl: 6 * 3600, topic: r.id });
-    }
+    for (const r of due) this.sql.exec('DELETE FROM reminders WHERE id = ?', r.id);
+    await this.pushDue(due.map((r) => ({ id: r.id, members: JSON.parse(r.members) as string[], payload: r.payload })));
     await this.scheduleAlarm();
+  }
+
+  /**
+   * What came due together, to each phone it's for. A phone whose app understands bundles gets
+   * its share as one push (bundle.ts); any other gets them one by one, as before.
+   */
+  private async pushDue(due: Array<{ id: string; members: string[]; payload: string }>): Promise<void> {
+    if (!due.length) return;
+    const subs = this.sql.exec<{ dev: string; member: string; sub: string; v: number }>('SELECT dev, member, sub, v FROM subs').toArray();
+    const keys = await this.vapidKeys();
+    const subject = this.kv('origin') ?? 'mailto:relay@gila-hub.invalid';
+    for (const s of subs) {
+      const mine = due.filter((r) => r.members.includes(s.member));
+      if (!mine.length) continue;
+      const sub = JSON.parse(s.sub) as PushSub;
+      const sends = s.v >= 2 && mine.length > 1 ? bundles(mine.map((r) => r.payload)).map((payload) => ({ payload, topic: undefined as string | undefined })) : mine.map((r) => ({ payload: r.payload, topic: r.id as string | undefined }));
+      for (const one of sends) {
+        const res = await sendPush(sub, one.payload, keys, subject, { urgency: 'high', ttl: 6 * 3600, topic: one.topic });
+        if (res.gone) {
+          this.sql.exec('DELETE FROM subs WHERE dev = ?', s.dev);
+          break;
+        }
+        if (!res.ok) console.warn(`push refused: status ${res.status} host ${new URL(sub.endpoint).host} ${res.reason ?? ''}`);
+      }
+    }
   }
 }

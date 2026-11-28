@@ -1,4 +1,4 @@
-import { atLocal, today as todayStr, type DateStr } from '../dates';
+import { addDays, atLocal, toDateStr, today as todayStr, type DateStr } from '../dates';
 import { newId } from '../ids';
 import type { Item, LogEntry } from '../model';
 import { itemKey } from '../../smart/normalize';
@@ -23,6 +23,14 @@ declare module './base' {
     completeRepeating(id: string, onDate?: DateStr): Undo;
 
     snooze(id: string, to: DateStr): Undo;
+
+    /**
+     * Not now, the one way a notification (and its card in the app) puts a thing off: with a time
+     * of its own, an hour on from now (to the next five minutes); on a fixed repeat, on to its
+     * next time; otherwise tomorrow. `laterKind` says which, for the words.
+     */
+    later(id: string, now?: number): Undo;
+    laterKind(item: Item): 'hour' | 'skip' | 'day';
 
     /** Skip this one, and any others already missed: the next one is today or later. */
     skip(id: string): Undo;
@@ -146,6 +154,23 @@ Hub.prototype.completeRepeating = function (this: Hub, id: string, onDate: DateS
 
 Hub.prototype.snooze = function (this: Hub, id: string, to: DateStr): Undo {
   return this.updateItem(id, { due: to });
+};
+
+Hub.prototype.laterKind = function (this: Hub, item: Item): 'hour' | 'skip' | 'day' {
+  if (item.repeat) return isFlexible(item.repeat) ? 'day' : 'skip';
+  return item.dueTime ? 'hour' : 'day';
+};
+
+Hub.prototype.later = function (this: Hub, id: string, now = Date.now()): Undo {
+  const item = this.item(id);
+  if (!item) return () => {};
+  const kind = this.laterKind(item);
+  if (kind === 'skip') return this.skip(id);
+  if (kind === 'day') return this.snooze(id, addDays(todayStr(new Date(now)), 1));
+  const step = 5 * 60_000;
+  const d = new Date(Math.ceil((now + 60 * 60_000) / step) * step);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return this.updateItem(id, { due: toDateStr(d), dueTime: `${two(d.getHours())}:${two(d.getMinutes())}` });
 };
 
 Hub.prototype.skip = function (this: Hub, id: string): Undo {
