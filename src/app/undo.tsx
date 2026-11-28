@@ -41,6 +41,7 @@ const MOD = () => (isMac() ? '⌘' : 'Ctrl');
 const SHORTCUTS: Array<{ keys: string[]; what: string }> = [
   { keys: ['N'], what: 'New task (here)' },
   { keys: ['/'], what: 'Search' },
+  { keys: ['↓', '↑', 'Enter'], what: 'In search: through the results, and to one' },
   { keys: ['MOD', 'Z'], what: 'Undo' },
   { keys: ['MOD', '⇧', 'Z'], what: 'Redo' },
   { keys: ['1', '…', '9'], what: 'Go to a place on the bar' },

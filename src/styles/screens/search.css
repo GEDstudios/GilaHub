@@ -103,6 +103,11 @@
   background: none;
 }
 
+/* With the keyboard: the result the arrows are on (Enter goes there). */
+.searchlayer__card .row.is-lit {
+  background: var(--tile-2);
+}
+
 .searchlayer__card .rows + .rows {
   margin-top: 4px;
 }

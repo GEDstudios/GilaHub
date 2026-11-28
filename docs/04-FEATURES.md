@@ -20,6 +20,7 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   the cursor (a new folder's too).
 - **Search**: everything I can see, with words that narrow it (#tag, urgent, overdue, today,
   this week, mine, ours, done). Can create what it didn't find. A search can be saved onto Today.
+  With a keyboard, the arrows walk the results and Enter goes to the one lit.
 - **Closing things**: Back, Esc or a tap outside closes only what's on top (an open option before
   the sheet it's in, one sheet of two, the + menu, search, Edit Today), never the page under it. A
   sheet with something written asks before Back or Esc closes it: save, or discard.

@@ -15,8 +15,8 @@ import { G } from '../ui/glyphs';
 
 /**
  * Search in place: a field drops into the top of the screen and the results float over the
- * page you were on (still there, softly veiled). A tap on a result goes there; Close, Esc, a
- * tap on the veil or any navigation puts it away.
+ * page you were on (still there, softly veiled). A tap on a result goes there (with a keyboard:
+ * the arrows, then Enter); Close, Esc, a tap on the veil or any navigation puts it away.
  */
 export function SearchLayer() {
   const open = useSearchOpen();
@@ -72,6 +72,26 @@ function Layer() {
   const ideas = ['urgent', 'today', 'overdue', 'this week', 'next week', ...(hub.partner() ? ['mine', 'ours'] : [])];
   const keep = () => rememberSearch(term);
 
+  // With the keyboard: ↓ and ↑ walk the results (folders, then tasks), Enter goes to the one lit.
+  const hits: Array<Parameters<typeof navigate>[0]> = [...lists.map((l) => ({ name: 'list' as const, id: l.id })), ...items.map((i) => ({ name: 'item' as const, id: i.id }))];
+  const [at, setAt] = useState(-1);
+  useEffect(() => setAt(-1), [q]);
+  const lit = Math.min(at, hits.length - 1);
+  useEffect(() => {
+    if (lit >= 0) document.querySelector('.searchlayer .row.is-lit')?.scrollIntoView({ block: 'nearest' });
+  }, [lit]);
+  const onKeys = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!hits.length) return;
+      e.preventDefault();
+      setAt(e.key === 'ArrowDown' ? Math.min(lit + 1, hits.length - 1) : Math.max(lit - 1, -1));
+    } else if (e.key === 'Enter' && lit >= 0) {
+      e.preventDefault();
+      keep();
+      navigate(hits[lit]);
+    }
+  };
+
   return (
     <div className="searchlayer" role="dialog" aria-modal="true" aria-label="Search">
       <button type="button" className="searchlayer__veil" aria-label="Close search" tabIndex={-1} onClick={closeSearch} />
@@ -84,6 +104,7 @@ function Layer() {
               value={q}
               dir="auto"
               onChange={(e) => setQ(e.target.value)}
+              onKeyDown={onKeys}
               placeholder={scope ? `Search ${scope.name}` : 'Search, or #tag, urgent, this week…'}
               aria-label="Search"
               enterKeyHint="search"
@@ -163,8 +184,8 @@ function Layer() {
           <div className="searchlayer__card" onClickCapture={keep}>
             {lists.length ? (
               <ul className="rows">
-                {lists.map((l) => (
-                  <li key={l.id} className="row row--tap" onClick={() => navigate({ name: 'list', id: l.id })}>
+                {lists.map((l, n) => (
+                  <li key={l.id} className={`row row--tap ${n === lit ? 'is-lit' : ''}`} onClick={() => navigate({ name: 'list', id: l.id })}>
                     <ListBullet list={l} size="md" />
                     <div className="row__body">
                       <span className="row__title" dir="auto">
@@ -180,8 +201,8 @@ function Layer() {
             ) : null}
             {items.length ? (
               <ul className="rows">
-                {items.map((i) => (
-                  <ItemRow key={i.id} item={i} showList />
+                {items.map((i, n) => (
+                  <ItemRow key={i.id} item={i} showList liClass={lists.length + n === lit ? 'is-lit' : undefined} />
                 ))}
               </ul>
             ) : null}
