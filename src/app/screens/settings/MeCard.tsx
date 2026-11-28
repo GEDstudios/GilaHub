@@ -9,6 +9,7 @@ import { replay } from '../../ui/flip';
 import { haptic } from '../../ui/haptics';
 import { Icon } from '../../ui/Icon';
 import { useOverlays } from '../../ui/overlays';
+import { usePanel } from '../../ui/layers';
 import { CursorMark, initialOf, lightVar, lineVars } from '../../ui/primitives';
 import { G } from '../../ui/glyphs';
 import { EChip } from '../../components/chips';
@@ -26,6 +27,7 @@ export function MeCard({ me, partner }: { me: Member; partner: Member | undefine
   const { openSheet, toast } = useOverlays();
   const [name, setName] = useState(me.name);
   const [colors, setColors] = useState(false);
+  usePanel(colors, () => setColors(false));
   const input = useRef<HTMLInputElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const cancel = useRef(false);
@@ -51,6 +53,8 @@ export function MeCard({ me, partner }: { me: Member; partner: Member | undefine
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') e.currentTarget.blur();
     if (e.key === 'Escape') {
+      // Only the edit (ui/layers.ts).
+      e.preventDefault();
       cancel.current = true;
       setName(me.name);
       e.currentTarget.blur();

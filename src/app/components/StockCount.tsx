@@ -6,6 +6,7 @@ import { G } from '../ui/glyphs';
 import { haptic } from '../ui/haptics';
 import { Icon } from '../ui/Icon';
 import { useOverlays } from '../ui/overlays';
+import { useLayer } from '../ui/layers';
 
 /**
  * Change what we count of something (the row's count, the task's panel). When that moves it
@@ -61,21 +62,14 @@ export function StockCount({ item, readonly }: { item: Item; readonly?: boolean 
     timer.current = setTimeout(close, 3500);
   };
   const open = draft != null;
+  // A tap elsewhere, Back or Esc keeps the count and closes it.
+  useLayer(open, close, (t) => !!box.current?.contains(t));
   useEffect(() => {
     if (!open) return;
     linger();
-    const away = (e: PointerEvent) => {
-      if (!box.current?.contains(e.target as Node)) close();
-    };
-    const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' || e.key === 'Enter') close();
-    };
-    document.addEventListener('pointerdown', away, true);
+    const key = (e: KeyboardEvent) => e.key === 'Enter' && close();
     document.addEventListener('keydown', key);
-    return () => {
-      document.removeEventListener('pointerdown', away, true);
-      document.removeEventListener('keydown', key);
-    };
+    return () => document.removeEventListener('keydown', key);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   // Leaving the page keeps what was counted.

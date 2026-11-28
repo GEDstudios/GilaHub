@@ -51,6 +51,8 @@ export function AutoTitle({
           (e.target as HTMLTextAreaElement).blur();
         }
         if (e.key === 'Escape') {
+          // Only the edit, not what it's in (ui/layers.ts).
+          e.preventDefault();
           setV(value);
           (e.target as HTMLTextAreaElement).blur();
         }

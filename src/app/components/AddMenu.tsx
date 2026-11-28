@@ -7,6 +7,7 @@ import { useRoute } from '../router';
 import { NewFolderSheet } from './NewFolderSheet';
 import { Icon } from '../ui/Icon';
 import { useOverlays } from '../ui/overlays';
+import { useLayer } from '../ui/layers';
 import { primeKeyboard } from '../ui/keyboard';
 import { haptic } from '../ui/haptics';
 import { G } from '../ui/glyphs';
@@ -60,12 +61,8 @@ export function AddMenu({ add, addLabel }: { add: () => void; addLabel: string }
   const { openSheet } = useOverlays();
   const note = useNoteHere();
   const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('keydown', esc);
-    return () => window.removeEventListener('keydown', esc);
-  }, [open]);
+  // Back and Esc close it (its veil takes a press outside).
+  useLayer(open, () => setOpen(false));
   // A new page closes it (by where it is, not by the route object, which is new every render).
   const where = JSON.stringify(route);
   useEffect(() => setOpen(false), [where]);

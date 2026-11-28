@@ -1,8 +1,9 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Icon, type IconName } from '../ui/Icon';
 
 /**
- * One soft chip of the inline editor. With `open` it has a panel that opens under the row; with
+ * One soft chip of the inline editor. With `open` it has a panel that opens under the row (whoever
+ * holds `open` makes it a layer: ui/layers.ts `usePanel`); with
  * `pressed` it is an on/off chip with no panel (Urgent, Pin to the bar). `ghost` = a dashed invitation
  * (e.g. while on my own). `lead` replaces the icon (a folder's bullet).
  */
@@ -32,28 +33,8 @@ export function EChip({
   onToggle: () => void;
   ghost?: boolean;
 }) {
-  // Open, a tap anywhere outside the chip and its panel closes it (not inside another chip, which
-  // opens itself, nor in a sheet opened over this one).
-  const ref = useRef<HTMLButtonElement>(null);
-  const toggleRef = useRef(onToggle);
-  toggleRef.current = onToggle;
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: PointerEvent) => {
-      const chip = ref.current;
-      const t = e.target instanceof Element ? e.target : null;
-      if (!chip || !t || chip.contains(t)) return;
-      if (t.closest('.panel, .echip, .livecursor, .toasts')) return;
-      const theirs = t.closest('.sheet');
-      if (theirs && theirs !== chip.closest('.sheet')) return;
-      toggleRef.current();
-    };
-    document.addEventListener('pointerdown', down, true);
-    return () => document.removeEventListener('pointerdown', down, true);
-  }, [open]);
   return (
     <button
-      ref={ref}
       type="button"
       className={`echip ${set ? 'is-set' : ''} ${open ? 'is-open' : ''} ${ghost ? 'echip--ghost' : ''} ${tone ?? ''}`}
       style={style}

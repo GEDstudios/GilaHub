@@ -5,6 +5,7 @@ import { hiddenWidgets, hideHome, homePreview, isDefaultHome, isWidget, MAX_HOME
 import { haptic } from '../ui/haptics';
 import { Icon } from '../ui/Icon';
 import { useOverlays } from '../ui/overlays';
+import { useLayer, within } from '../ui/layers';
 import { PlaceTree } from './PlaceTree';
 import { SavedListSheet } from './SavedList';
 import { FolderMark } from '../ui/FolderMark';
@@ -24,6 +25,7 @@ export function TodayArrange({ peek }: { peek: (key: string) => ReactNode }) {
   const hub = useHub();
   const { toast, openSheet } = useOverlays();
   const [picking, setPicking] = useState(false);
+  useLayer(picking, () => setPicking(false), within('.homeghost--pick'));
   const ref = todayStr();
   const v = todayView(hub, ref);
   const keys = visibleHome(hub).map((s) => s.key);

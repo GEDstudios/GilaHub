@@ -4,6 +4,7 @@ import { currentPath, sheetOpened } from '../router';
 import { clamp, flickSpeed, foldToast, sheetCloses, sheetPull, TOAST_SLOP, toastSwipedAway, type ToastAction } from './motion';
 import { calm, EASE, TOAST } from './tokens';
 import { isMouse } from './pointer';
+import './layers';
 import { G } from './glyphs';
 import { IconButton } from './primitives';
 
@@ -311,11 +312,14 @@ function useKeyboardNearBottom(): boolean {
 }
 
 const SheetClosingCtx = createContext(false);
+/** What Esc does to the sheet on top: its own close (the same as its ×), which the sheet tells its host. */
+const SheetEscCtx = createContext<{ current: (() => void) | null } | null>(null);
 
 function SheetHost({ render, onClosed }: { render: SheetRender; onClosed: () => void }) {
   const [closing, setClosing] = useState(false);
   const done = useRef(false);
   const step = useRef<{ closed: () => void } | null>(null);
+  const esc = useRef<(() => void) | null>(null);
   const finish = useCallback(
     (byBack: boolean) => {
       if (done.current) return;
@@ -329,9 +333,13 @@ function SheetHost({ render, onClosed }: { render: SheetRender; onClosed: () => 
   const close = useCallback(() => finish(false), [finish]);
   // Its step in the history: the phone's Back closes it (router.sheetOpened). Once per sheet.
   useEffect(() => {
-    if (!step.current) step.current = sheetOpened(() => finish(true));
-  }, [finish]);
-  return <SheetClosingCtx.Provider value={closing}>{render(close)}</SheetClosingCtx.Provider>;
+    if (!step.current) step.current = sheetOpened(() => finish(true), { dismiss: () => (esc.current ?? close)() });
+  }, [finish, close]);
+  return (
+    <SheetEscCtx.Provider value={esc}>
+      <SheetClosingCtx.Provider value={closing}>{render(close)}</SheetClosingCtx.Provider>
+    </SheetEscCtx.Provider>
+  );
 }
 
 /**
@@ -432,23 +440,19 @@ export function Sheet({
   const panel = useRef<HTMLDivElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
   useSheetPull(panel, scrim, onClose);
-  const close = useRef(onClose);
-  close.current = onClose;
+  // Esc closes the sheet on top as its × would (ui/layers.ts).
+  const esc = useContext(SheetEscCtx);
+  if (esc) esc.current = onClose;
 
   // Once per sheet (not per render: typing in it must not move the focus back to the top).
   useEffect(() => {
     const unlock = lockScroll();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close.current();
-    };
-    window.addEventListener('keydown', onKey);
     const t = setTimeout(() => {
       const first = panel.current?.querySelector<HTMLElement>('[data-autofocus], input, textarea');
       if (first && isMouse()) first.focus();
     }, 60);
     return () => {
       unlock();
-      window.removeEventListener('keydown', onKey);
       clearTimeout(t);
     };
   }, []);

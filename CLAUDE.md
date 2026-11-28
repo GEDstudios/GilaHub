@@ -57,6 +57,8 @@ Look at it in a real browser; unit tests don't see layout or gestures.
 
 ## Things that bite
 
+- Anything that opens over something else is a layer (`ui/layers.ts`: `useLayer`, `usePanel`), or
+  Back, Esc and a tap outside close too much. No Esc or outside-tap listeners of its own.
 - Rows slide while a drag reorders them: `outline.ts` reads where rows *rest*, not where they're drawn.
 - A row in the hand is the drag's; the swipe (`ui/swipe.ts`) must stand down.
 - "Is this page old?" is answered by the server's build, not the worker's (`pageState`, `update.ts`).

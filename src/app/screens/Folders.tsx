@@ -12,7 +12,7 @@ import { MAX_PINS, pinOptions, pinsOf, togglePin } from '../tabs';
 import { CollectedNotes } from '../components/Notes';
 import { listKey, listIdOf } from '../../core/keys';
 import { G } from '../ui/glyphs';
-import { useEscape } from '../ui/keyboard';
+import { useLayer } from '../ui/layers';
 import { NewFolderSheet } from '../components/NewFolderSheet';
 import { FolderCard, SortableFolder, barTabOf, folderLean, useBarDrop } from '../components/FolderCard';
 
@@ -62,7 +62,7 @@ export function Folders() {
   };
   // Leaving the page leaves the mode.
   useEffect(() => () => setArranging(false), []);
-  useEscape(arranging, stop);
+  useLayer(arranging, stop);
 
   const toBar = useBarDrop(arranging);
 

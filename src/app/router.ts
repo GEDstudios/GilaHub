@@ -46,7 +46,18 @@ let depth = 0; // in-app history depth, so Back knows whether it can pop
  * sheet you're on, not the screen under it. A sheet closed another way (×, a pull, Create)
  * takes its step back out; a navigation made meanwhile waits for that, so it isn't undone.
  */
-type SheetStep = { id: number; close: () => void; popped: boolean; pushed: boolean; done: boolean };
+type SheetStep = {
+  id: number;
+  /** Back took its step: put it away. */
+  close: () => void;
+  /** Put it away another way (Esc, a new page). A question that waits to be asked (unsaved work) has none. */
+  dismiss?: () => void;
+  /** Something small over the page (a panel, a menu, search, an edit mode): a new page puts it away. */
+  soft?: boolean;
+  popped: boolean;
+  pushed: boolean;
+  done: boolean;
+};
 const sheetSteps: SheetStep[] = [];
 let sheetSeq = 1;
 let unwinding = 0;
@@ -71,8 +82,8 @@ function unwindClosed(): void {
   }
 }
 
-export function sheetOpened(close: () => void): { closed: () => void } {
-  const step: SheetStep = { id: sheetSeq++, close, popped: false, pushed: false, done: false };
+export function sheetOpened(close: () => void, more: { dismiss?: () => void; soft?: boolean } = {}): { closed: () => void; top: () => boolean } {
+  const step: SheetStep = { id: sheetSeq++, close, ...more, popped: false, pushed: false, done: false };
   const push = () => {
     if (step.done || memory || typeof history === 'undefined') return;
     try {
@@ -95,7 +106,20 @@ export function sheetOpened(close: () => void): { closed: () => void } {
       if (!sheetSteps.includes(step)) return;
       unwindClosed();
     },
+    // Nothing on screen is open over it (a question waiting to be asked isn't on screen).
+    top: () => !step.done && sheetSteps.includes(step) && !sheetSteps.slice(sheetSteps.indexOf(step) + 1).some((s) => !s.done && s.dismiss),
   };
+}
+
+/** Put away the last thing opened, and only that (Esc). False: nothing is open. */
+export function dismissTop(): boolean {
+  for (let i = sheetSteps.length - 1; i >= 0; i--) {
+    const s = sheetSteps[i];
+    if (s.done || !s.dismiss) continue;
+    s.dismiss();
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -157,6 +181,13 @@ export function navigate(to: Route | string, opts: { replace?: boolean } = {}): 
     openSearch();
     return;
   }
+  // What was open over the page (search, a menu, a panel) goes first, and its step with it.
+  const over = sheetSteps.filter((s) => s.soft && !s.done);
+  for (const s of over) {
+    s.done = true;
+    s.dismiss?.();
+  }
+  if (over.length) unwindClosed();
   // A sheet that just closed is still taking its step back: go once it has.
   if (unwinding > 0) {
     waiting.push(() => navigate(to, opts));

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePanel } from '../ui/layers';
 import type { LineColor, Visibility } from '../../core/model';
 import { useHub } from '../context';
 import { listDefaultVis, visHint, visLabel, VIS_ICON, type VisChoice } from '../privacy';
@@ -57,6 +58,7 @@ type Field = 'color' | 'vis';
 export function FolderFields({ value, onChange }: { value: FolderLook; onChange: (patch: Partial<FolderLook>) => void }) {
   const [open, setOpen] = useState<Field | null>(null);
   const toggle = (k: Field) => setOpen(open === k ? null : k);
+  usePanel(open !== null, () => setOpen(null));
   const hub = useHub();
   const vis = listDefaultVis(hub, { visibility: value.visibility, owner: value.owner ?? (value.visibility === 'shared' ? null : hub.meId) });
   return (

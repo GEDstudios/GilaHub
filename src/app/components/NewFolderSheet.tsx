@@ -6,6 +6,7 @@ import { CardIcon, IconPicker } from './IconPicker';
 import { useHub } from '../context';
 import { navigate } from '../router';
 import { Sheet } from '../ui/overlays';
+import { usePanel } from '../ui/layers';
 import { lineVars, Button } from '../ui/primitives';
 import { useBackGuard } from '../ui/backGuard';
 import { listVisLabel } from '../privacy';
@@ -36,6 +37,7 @@ export function NewFolderSheet({
     pinned: false,
   }));
   const [picking, setPicking] = useState(false);
+  usePanel(picking, () => setPicking(false));
   const icon = look.icon ?? suggestIcon(name, 'tasks', undefined, hub.lists().at(-1)?.icon, hub.iconsInUse());
 
   const create = () => {

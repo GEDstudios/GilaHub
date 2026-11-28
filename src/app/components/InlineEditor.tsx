@@ -5,8 +5,8 @@ import type { Draft, Field } from '../draft';
 import { REMIND_OPTIONS, remindText, ruleShort, whenText, whoInSentence, whoText } from '../labels';
 import { firstDue } from '../../smart/recurrence';
 import { useHub } from '../context';
-import { sheetOpened } from '../router';
 import { isTouch } from '../ui/pointer';
+import { usePanel } from '../ui/layers';
 import { use24h } from '../prefs';
 import { usePrefs } from '../usePrefs';
 import { visHint, visLabel, VIS_ICON, type VisChoice } from '../privacy';
@@ -236,13 +236,9 @@ export function InlineEditor({
     const a = document.activeElement as HTMLElement | null;
     if (open && isTouch() && a?.matches('input, textarea') && !a.closest('.panel')) a.blur();
   }, [open]);
-  // An open panel is a step back: the phone's Back closes just the panel (what was picked in it
-  // stays), not the screen or sheet under it.
-  useEffect(() => {
-    if (!open) return;
-    const step = sheetOpened(() => setOpen(null));
-    return () => step.closed();
-  }, [open]);
+  // An open panel is a layer: Back, Esc or a press outside closes just the panel (what was picked
+  // in it stays), not the screen or sheet under it.
+  usePanel(open !== null, () => setOpen(null));
   const chip = (f: string, label: ReactNode, icon: IconName | undefined, set: boolean, lead?: ReactNode, onToggle = () => toggle(f)) => (
     <EChip key={f} label={label} icon={icon} lead={lead} set={set} open={open === f} onToggle={onToggle} />
   );

@@ -7,6 +7,7 @@ import { FindField, TextButton, Button, GlyphButton } from '../ui/primitives';
 import { Icon, type IconName } from '../ui/Icon';
 import { GLYPHS } from '../ui/icons.gen';
 import { Sheet, useOverlays } from '../ui/overlays';
+import { useLayer, usePanel, within } from '../ui/layers';
 import { Sortable, useSortableItem } from '../ui/Sortable';
 import { IconPicker } from './IconPicker';
 import { G } from '../ui/glyphs';
@@ -58,6 +59,7 @@ export function TagPicker({ value, onChange, suggested = [] }: { value: string[]
   // A new tag's icon, chosen before it's made.
   const [newIcon, setNewIcon] = useState<string | undefined>(undefined);
   const [picking, setPicking] = useState(false);
+  usePanel(picking, () => setPicking(false));
   const all = hub.tags();
   const on = new Set(value);
   const sugg = suggested.filter((t) => !on.has(t) && hub.tag(t));
@@ -154,6 +156,7 @@ export function TagManager({ onClose }: { onClose: () => void }) {
   const [fresh, setFresh] = useState('');
   const [icon, setIcon] = useState<string | undefined>(undefined);
   const [picking, setPicking] = useState(false);
+  useLayer(picking, () => setPicking(false), within('.aislearr__new, .aislearr__new + .aislearr__pick'));
   const add = () => {
     if (hub.createTag(fresh, icon)) {
       haptic('tick');
@@ -237,6 +240,8 @@ function TagRow({ id, n, onRemove }: { id: string; n: number; onRemove: () => vo
   const tag = hub.tag(id);
   const [name, setName] = useState(tag?.name ?? '');
   const [picking, setPicking] = useState(false);
+  // (Its own row: another row's icon closes this one and opens that.)
+  useLayer(picking, () => setPicking(false), within('.aislearr__row.is-picking'));
   if (!tag) return null;
   const save = () => {
     if (name.trim() && name.trim() !== tag.name) hub.updateTag(id, { name });

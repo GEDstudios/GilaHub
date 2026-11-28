@@ -26,7 +26,7 @@ import { calm } from '../ui/tokens';
 import { listIdOf } from '../../core/keys';
 import { G } from '../ui/glyphs';
 import { DoneButton } from '../ui/edit';
-import { useEscape } from '../ui/keyboard';
+import { useLayer } from '../ui/layers';
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -114,7 +114,8 @@ export function Today() {
       window.scrollTo({ top: 0 });
     });
 
-  useEscape(editing, () => edit(false));
+  // A mode is a layer: Back and Esc leave it, not the page.
+  useLayer(editing, () => edit(false));
 
   const date = fromDateStr(ref).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 

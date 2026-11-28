@@ -19,6 +19,8 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   option open and with the keyboard up.
 - **Search**: everything I can see, with words that narrow it (#tag, urgent, overdue, today,
   this week, mine, ours, done). Can create what it didn't find. A search can be saved onto Today.
+- **Closing things**: Back, Esc or a tap outside closes only what's on top (an open option before
+  the sheet it's in, one sheet of two, the + menu, search, Edit Today), never the page under it.
 - **On a computer**: a top bar, wider pages, keyboard shortcuts (`?` lists them), undo/redo.
 
 ## Folders and tasks

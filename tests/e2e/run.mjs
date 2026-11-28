@@ -1058,6 +1058,65 @@ try {
     await guy.locator('.addmenu').waitFor({ state: 'detached', timeout: 2000 });
   });
 
+  await check('Dismissing takes away only what is on top: in New with the calendar open, a tap outside, Esc and Back each close the calendar and leave New; Esc closes one sheet of two; Back closes the + menu, search and an edit mode, not the page', async () => {
+    // Somewhere for a stray Back to go, so "Back left the page" would show.
+    await guy.goto(`${url}/lists`);
+    await guy.locator('nav.tabbar [data-key="today"]').click();
+    await guy.getByRole('heading', { level: 1 }).first().waitFor();
+    const here = async (what) => {
+      await guy.waitForTimeout(400);
+      if (new URL(guy.url()).pathname !== '/') throw new Error(`${what} left the page: ${guy.url()}`);
+    };
+    await plus(guy);
+    await guy.locator('.composer__input').fill('Layer check');
+    for (const [how, act] of [
+      ['a tap outside', () => guy.touchscreen.tap(195, 6)],
+      ['Esc', () => guy.keyboard.press('Escape')],
+      ['Back', () => guy.goBack()],
+    ]) {
+      await guy.locator('.sheet .echip', { hasText: 'Date' }).click();
+      await guy.locator('.sheet .whencard').waitFor({ timeout: 3000 });
+      await act();
+      await guy.locator('.sheet .whencard').waitFor({ state: 'detached', timeout: 3000 });
+      await guy.waitForTimeout(400);
+      if ((await guy.locator('.sheet:not(.is-closing) .composer').count()) !== 1) throw new Error(`${how} closed New along with the calendar`);
+    }
+    if ((await guy.locator('.composer__input').inputValue()) !== 'Layer check') throw new Error('the words were lost');
+    // With the calendar open, Add is still one tap away.
+    await guy.locator('.sheet .echip', { hasText: 'Date' }).click();
+    await guy.locator('.sheet .whencard').waitFor({ timeout: 3000 });
+    const add = await guy.locator('.composer__add').boundingBox();
+    if (!add || add.y + add.height > 844) throw new Error('Add is out of reach with the calendar open');
+    await guy.keyboard.press('Escape');
+    // A sheet over a sheet: Esc closes the one on top.
+    await guy.locator('.sheet .echip', { hasText: 'Tags' }).click();
+    await guy.locator('.tagpick__manage').click();
+    await guy.locator('.sheet:not(.is-closing)').nth(1).waitFor({ timeout: 3000 });
+    await guy.keyboard.press('Escape');
+    await guy.waitForTimeout(500);
+    if ((await guy.locator('.sheet:not(.is-closing)').count()) !== 1 || !(await guy.locator('.composer').count())) throw new Error('Esc closed more than the sheet on top');
+    await guy.locator('.sheet__close').click();
+    await guy.locator('.sheet').waitFor({ state: 'detached', timeout: 3000 });
+    await here('closing New');
+    // The + menu, search and Edit Today: Back closes each, and the page stays.
+    await guy.locator('.fab').first().click();
+    await guy.locator('.addmenu').waitFor({ timeout: 3000 });
+    await guy.goBack();
+    await guy.locator('.addmenu').waitFor({ state: 'detached', timeout: 3000 });
+    await here('Back on the + menu');
+    await guy.locator('[aria-label="Search"]:visible').first().click();
+    await guy.locator('.searchlayer').waitFor({ timeout: 3000 });
+    await guy.goBack();
+    await guy.locator('.searchlayer').waitFor({ state: 'detached', timeout: 3000 });
+    await here('Back on search');
+    await guy.getByRole('button', { name: 'Edit Today' }).first().click();
+    await guy.locator('.home--editing').waitFor({ timeout: 3000 });
+    await guy.goBack();
+    await guy.locator('.home--editing').waitFor({ state: 'detached', timeout: 3000 });
+    await here('Back on Edit Today');
+    if (await guy.getByText('Layer check').count()) throw new Error('closing New with its × added the task');
+  });
+
   await check('Dragging: up and down only places a task, a pause on a row included; pulled right it goes under the one above; pulled left it comes out; a card moves sideways, and rested on another goes under it', async () => {
     await guy.goto(`${url}/lists`);
     await guy.locator('.foldercard--new').first().click();

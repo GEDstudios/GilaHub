@@ -23,6 +23,7 @@ import { notifyMembers } from '../runtime';
 import { back, navigate } from '../router';
 import { AutoTitle } from '../ui/AutoTitle';
 import { Sheet, useOverlays } from '../ui/overlays';
+import { usePanel } from '../ui/layers';
 import { Avatar, Band, Disclosure, Empty, IconButton, lineVars, StarButton, Switch, DropChip, TextButton, GlyphButton } from '../ui/primitives';
 import { Icon } from '../ui/Icon';
 import { getPrefs, setPrefs, use24h } from '../prefs';
@@ -339,6 +340,7 @@ function FolderHero({ list, sub }: { list: List; sub: ReactNode }) {
   const { toast } = useOverlays();
   const [open, setOpen] = useState<'icon' | 'color' | 'vis' | null>(null);
   const toggle = (k: 'icon' | 'color' | 'vis') => setOpen(open === k ? null : k);
+  usePanel(open !== null, () => setOpen(null));
   const pinned = pinsOf(hub).includes(listKey(list.id));
   const partner = hub.partner();
   const canVis = canSetListVis(hub, list);

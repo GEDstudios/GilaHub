@@ -6,6 +6,7 @@ import { navigate, useRoute } from '../router';
 import { clearRecentSearches, closeSearch, recentSearches, rememberSearch, searchEverywhere, useSearchOpen, useSearchScope } from '../search';
 import { Icon } from '../ui/Icon';
 import { lockScroll, useOverlays } from '../ui/overlays';
+import { useLayer } from '../ui/layers';
 import { QuickAddSheet } from './QuickAddSheet';
 import { NewFolderSheet } from './NewFolderSheet';
 import { ListBullet, TextButton, GlyphButton, IconButton } from '../ui/primitives';
@@ -37,18 +38,16 @@ function Layer() {
     if (route !== first.current && JSON.stringify(route) !== JSON.stringify(first.current)) closeSearch();
   }, [route]);
 
+  // Over the page, not a page: Back and Esc close it.
+  useLayer(true, closeSearch);
+
   useEffect(() => {
     input.current?.focus({ preventScroll: true });
     const unlock = lockScroll();
     document.documentElement.classList.add('is-searching');
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeSearch();
-    };
-    window.addEventListener('keydown', onKey);
     return () => {
       unlock();
       document.documentElement.classList.remove('is-searching');
-      window.removeEventListener('keydown', onKey);
     };
   }, []);
 
