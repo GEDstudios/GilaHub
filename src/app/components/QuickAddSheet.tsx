@@ -448,7 +448,7 @@ function Composer({
         </div>
       ) : null}
 
-      <div className="composer__foot">
+      <div className="sheet__foot composer__foot">
         <Button block type="submit" disabled={!title} className="composer__add">
           Add
         </Button>

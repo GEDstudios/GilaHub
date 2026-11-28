@@ -15,7 +15,8 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
 - **The bar**: Today, my pins, Folders. Arranged on Folders; follows me to my devices. Crowded,
   it goes icons-only, then docks; hold and slide to pick a tab.
 - **The +**: press it and the choices open at once: Task, Folder, Sticky note. Tap one, or slide
-  up to it and let go. `N` on a computer.
+  up to it and let go. `N` on a computer. In New, Add stays at the foot of the sheet, in reach with any
+  option open and with the keyboard up.
 - **Search**: everything I can see, with words that narrow it (#tag, urgent, overdue, today,
   this week, mine, ours, done). Can create what it didn't find. A search can be saved onto Today.
 - **On a computer**: a top bar, wider pages, keyboard shortcuts (`?` lists them), undo/redo.

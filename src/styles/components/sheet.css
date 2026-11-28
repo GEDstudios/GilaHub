@@ -1,8 +1,9 @@
 /* ============================================================ Sheets */
 
+/* A sheet stands on the keyboard, not behind it (--kb, --vv-top: ui/keyboardRoom.ts). */
 .sheet {
   position: fixed;
-  inset: 0;
+  inset: var(--vv-top, 0px) 0 var(--kb, 0px);
   z-index: var(--z-sheet);
   display: flex;
   align-items: flex-end;
@@ -10,7 +11,7 @@
 }
 
 .sheet__scrim {
-  position: absolute;
+  position: fixed;
   inset: 0;
   background: var(--scrim);
   animation: fade-in 280ms var(--ease) both;
@@ -20,13 +21,15 @@
   position: relative;
   width: 100%;
   max-width: 600px;
-  max-height: calc(100dvh - var(--safe-top) - 20px);
+  /* The room under the last thing in it (a pinned foot fills it: .sheet__foot). */
+  --sheet-end: calc(var(--safe-bottom) + 28px);
+  max-height: calc(100% - var(--safe-top) - 20px);
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--bg);
   border-radius: var(--r-l) var(--r-l) 0 0;
   box-shadow: var(--lift-sheet);
-  padding: 10px var(--gutter) calc(var(--safe-bottom) + 28px);
+  padding: 10px var(--gutter) var(--sheet-end);
   animation: sheet-up var(--dur-slow) var(--ease) both;
 }
 
@@ -36,6 +39,27 @@
 
 .sheet.is-closing .sheet__scrim {
   animation: fade-out 210ms var(--ease) both;
+}
+
+/* The keyboard is up: every line counts, and the phone's own bottom edge is under the keys. */
+.kb-up .sheet__panel {
+  --sheet-end: 12px;
+}
+
+/*
+ * A sheet's confirming button, pinned to its foot: in reach whatever is open above it, however
+ * far the sheet has been scrolled. What scrolls under it fades out.
+ */
+.sheet__foot {
+  position: sticky;
+  /* (Sticking is measured from inside the sheet's padding: down through it, to the very edge.) */
+  bottom: calc(-1 * var(--sheet-end));
+  z-index: 1;
+  display: flex;
+  gap: 10px;
+  margin: 12px calc(-1 * var(--gutter)) calc(-1 * var(--sheet-end));
+  padding: 12px var(--gutter) var(--sheet-end);
+  background: linear-gradient(transparent, var(--bg) 12px);
 }
 
 /* Pull it (or the title) down to close; the hit area is taller than the bar. */
@@ -112,8 +136,8 @@
     padding: 24px;
   }
   .sheet__panel {
+    --sheet-end: 28px;
     border-radius: var(--r-l);
-    padding-bottom: 28px;
     animation-name: pop-in;
   }
   .sheet.is-closing .sheet__panel {

@@ -88,9 +88,11 @@ export function NewFolderSheet({
 
         <FolderFields value={{ ...look, icon }} onChange={(p) => setLook((l) => ({ ...l, ...p }))} />
 
-        <Button block type="submit" style={{ marginTop: 26 }} disabled={!name.trim()}>
-          Create folder
-        </Button>
+        <div className="sheet__foot">
+          <Button block type="submit" disabled={!name.trim()}>
+            Create folder
+          </Button>
+        </div>
       </form>
     </Sheet>
   );

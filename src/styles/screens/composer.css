@@ -8,6 +8,12 @@
   gap: 20px;
 }
 
+/* The keyboard is up: the card is as tall as its words, so the options stay in sight. */
+.kb-up .composer__card {
+  min-height: 0;
+  gap: 12px;
+}
+
 .composer__input {
   display: block;
   resize: none;
@@ -23,12 +29,6 @@
 .composer .inline__chips,
 .composer .inline {
   margin-top: 16px;
-}
-
-.composer__foot {
-  display: flex;
-  gap: 10px;
-  margin-top: 24px;
 }
 
 .composer__foot .composer__add:not(.btn--block) {

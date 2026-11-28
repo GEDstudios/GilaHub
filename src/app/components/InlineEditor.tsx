@@ -6,6 +6,7 @@ import { REMIND_OPTIONS, remindText, ruleShort, whenText, whoInSentence, whoText
 import { firstDue } from '../../smart/recurrence';
 import { useHub } from '../context';
 import { sheetOpened } from '../router';
+import { isTouch } from '../ui/pointer';
 import { use24h } from '../prefs';
 import { usePrefs } from '../usePrefs';
 import { visHint, visLabel, VIS_ICON, type VisChoice } from '../privacy';
@@ -229,6 +230,12 @@ export function InlineEditor({
   const [open, setOpen] = useState<string | null>(null);
   const ref = todayStr();
   const toggle = (f: string) => setOpen(open === f ? null : f);
+  // A panel needs the room the keyboard is holding: on a phone the keyboard steps aside when one
+  // opens (a field of the panel's own keeps it, or brings it back).
+  useEffect(() => {
+    const a = document.activeElement as HTMLElement | null;
+    if (open && isTouch() && a?.matches('input, textarea') && !a.closest('.panel')) a.blur();
+  }, [open]);
   // An open panel is a step back: the phone's Back closes just the panel (what was picked in it
   // stays), not the screen or sheet under it.
   useEffect(() => {

@@ -63,6 +63,8 @@ Look at it in a real browser; unit tests don't see layout or gestures.
 - A push payload must stay under 3000 characters; reminders due together are bundled (`worker/bundle.ts`).
 - Apple's push service answers 400 to a `Topic` it doesn't like, and the push is lost: topics are
   digests (`topicOf`, `worker/webpush.ts`), and a refused one is retried without.
+- An iPhone's keyboard covers the page instead of shrinking it: what must stay above it reads
+  `--kb` (`ui/keyboardRoom.ts`), as sheets do.
 - The web can't set a notification's sound, its frame, or the app icon Android shows beside it.
 - On Apple devices every push must show a notification, and an installed app's name has no
   "Safari" in it: `APPLE` in `sw.js` goes by the device. A few silent pushes and the phone drops
