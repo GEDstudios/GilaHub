@@ -5,7 +5,7 @@ import { useHub } from '../context';
 import { DoneButton } from '../ui/edit';
 import { Icon } from '../ui/Icon';
 import { useOverlays } from '../ui/overlays';
-import { Band, Disclosure, DropChip, ListBullet, TextButton } from '../ui/primitives';
+import { Band, Disclosure, DropChip, ListBullet, PullHint, TextButton } from '../ui/primitives';
 import { SyncBadge } from '../components/SyncBadge';
 import { either, Sortable } from '../ui/Sortable';
 import { MAX_PINS, pinOptions, pinsOf, togglePin } from '../tabs';
@@ -88,6 +88,7 @@ export function Folders() {
           lean={folderLean}
           label={(id) => hub.list(id)?.name ?? ''}
           outside={outside}
+          hint={!arranging && lists.length > 1 ? <PullHint rest="folder" /> : undefined}
           renderOverlay={(id, { outside }) => {
             const l = hub.list(id);
             // Rested on a folder: small, going in. Over the bar: the tab it'll be.

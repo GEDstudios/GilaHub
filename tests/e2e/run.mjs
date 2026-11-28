@@ -1227,8 +1227,10 @@ try {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: a.x + ((b.x - a.x) * i) / 14, y: a.y + ((b.y - a.y) * i) / 14, id: 1 }] });
       await guy.waitForTimeout(24);
     }
-    // Held still on it: that folder lights, and what's in the hand says it goes in.
-    await guy.locator('.foldercard.is-droptarget').waitFor({ timeout: 3000 });
+    // In the hand, it says how: hold on a folder. Held still on one: a gray box opens in that
+    // folder's card, and what's in the hand says it goes in.
+    if (!/Hold on a folder/.test(await guy.locator('.lift__hint').innerText().catch(() => ''))) throw new Error('no hint over the folder in the hand');
+    await guy.locator('.foldercard > .dropgap').waitFor({ timeout: 3000 });
     await shot(guy, '39-folder-into-folder');
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await cdp.detach();

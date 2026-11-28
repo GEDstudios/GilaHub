@@ -25,7 +25,7 @@ import { AutoTitle } from '../ui/AutoTitle';
 import { Sheet, useOverlays } from '../ui/overlays';
 import { SyncBadge } from '../components/SyncBadge';
 import { usePanel } from '../ui/layers';
-import { Avatar, Band, Disclosure, Empty, IconButton, lineVars, StarButton, Switch, DropChip, TextButton, GlyphButton } from '../ui/primitives';
+import { Avatar, Band, Disclosure, Empty, IconButton, lineVars, StarButton, Switch, DropChip, PullHint, TextButton, GlyphButton } from '../ui/primitives';
 import { Icon } from '../ui/Icon';
 import { getPrefs, setPrefs, use24h } from '../prefs';
 import { usePrefs } from '../usePrefs';
@@ -775,6 +775,7 @@ function SubFolders({ list }: { list: List }) {
         lean={folderLean}
         label={(id) => hub.list(id)?.name ?? ''}
         outside={outside}
+        hint={subs.length > 1 ? <PullHint rest="folder" /> : undefined}
         renderOverlay={(id, { outside: away }) => {
           const l = hub.list(id);
           // Over the path: small, going in. Over the bar: the tab it'll be.

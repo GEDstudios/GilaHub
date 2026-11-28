@@ -365,14 +365,15 @@ export function DropChip({ label, nesting }: { label: string; /** It goes under 
 
 /**
  * Riding above a task in the hand, how it becomes a subtask (outline.ts): in a list, pulled right
- * (under the one above); as cards (`rest`), rested on another for a moment.
+ * (under the one above); as cards (`rest`), rested on another for a moment. Above a folder in the
+ * hand (`rest="folder"`): rested on another folder, it goes inside.
  */
-export function PullHint({ rest }: { rest?: boolean }) {
+export function PullHint({ rest }: { rest?: boolean | 'folder' }) {
   return (
     <span className="pullhint">
       {rest ? null : <Icon name={G.continue} className="pullhint__go" />}
       <Icon name={G.subtask} />
-      {rest ? 'Hold on a card' : 'Subtask'}
+      {rest === 'folder' ? 'Hold on a folder' : rest ? 'Hold on a card' : 'Subtask'}
     </span>
   );
 }

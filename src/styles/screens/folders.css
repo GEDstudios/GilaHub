@@ -22,6 +22,18 @@
     box-shadow var(--dur-base) var(--ease);
 }
 
+/* A folder rested on this one: a gray box opens in the card, where that folder will be. */
+.foldercard > .dropgap {
+  flex: none;
+  height: 36px;
+  margin: -8px 0;
+}
+
+.foldercard > .dropgap::before {
+  inset: 0;
+  border-radius: 10px;
+}
+
 .foldercard::before {
   content: '';
   position: absolute;

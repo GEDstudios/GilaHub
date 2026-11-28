@@ -74,8 +74,8 @@ export function useBarDrop(arranging = false) {
 /**
  * A folder in the hand, rested on another: it goes inside it, as a task's card goes under a card.
  * Held still (SLOP.hold) for HOLD.nest over where that folder sits at rest (the grid has slid it
- * aside to make room), the folder comes back under the hand and darkens, and the one in the hand
- * turns into a small chip. Moving on takes it back. Never inside itself or its own insides.
+ * aside to make room), the folder comes back under the hand with a gray box open in it, and the
+ * one in the hand turns into a small chip. Moving on takes it back. Never inside itself or its own insides.
  * `over`: the folder it would go into now, for the lifted copy.
  */
 export function useFolderNest(): { target: Outside; over: { current: string | undefined } } {
@@ -127,7 +127,10 @@ export function useFolderNest(): { target: Outside; over: { current: string | un
       aim: (p) => {
         const to = p ? held?.id : undefined;
         over.current = to;
-        mark({ into: to ? document.querySelector<HTMLElement>(`.folderslot[data-id="${to}"] .foldercard`) : null });
+        // A gray box opens in that folder's card, where this one will be (the card itself stays
+        // as it is: the spot is what reads, as with a task's card).
+        const card = to ? document.querySelector<HTMLElement>(`.folderslot[data-id="${to}"] .foldercard`) : null;
+        mark(card ? { gap: { host: card, before: card.querySelector(':scope > .foldercard__foot') } } : null);
       },
       drop: (id) => {
         const to = hub.list(held?.id);
