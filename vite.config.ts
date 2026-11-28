@@ -44,7 +44,7 @@ function serviceWorker(): Plugin {
       });
       const precache = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon.svg', '/sw-act.js', '/glyphs-app.json', ...files.map((f) => `/${f}`)];
       const version = createHash('sha256').update(precache.join('|')).update(actJs).digest('hex').slice(0, 12);
-      const source = readFileSync('src/sw/sw.js', 'utf8').replace('__VERSION__', version).replace('__PRECACHE__', JSON.stringify(precache));
+      const source = readFileSync('src/sw/sw.js', 'utf8').replace('__VERSION__', version).replace('__BUILD_ID__', buildId().split(' ')[0]).replace('__PRECACHE__', JSON.stringify(precache));
       this.emitFile({ type: 'asset', fileName: 'sw.js', source });
     },
   };

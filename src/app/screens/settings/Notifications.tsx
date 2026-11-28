@@ -8,6 +8,7 @@ import { disablePush, enablePush, isIOS, isStandalone, pushState, testPush, type
 import { Sheet, useOverlays } from '../../ui/overlays';
 import { Section, Switch, TextButton, Button } from '../../ui/primitives';
 import { G } from '../../ui/glyphs';
+import { playSound } from '../../ui/sounds';
 
 const PUSH_SUB: Record<PushState, string> = {
   on: 'Reminders and requests, even when Gila Hub is closed',
@@ -48,10 +49,13 @@ export function Notifications({ me, partner }: { me: Member; partner: Member | u
 
   const [testing, setTesting] = useState(false);
   const test = async () => {
+    // The app's own bell, right now (it plays at the phone's media volume); the phone's sound
+    // comes with the notification itself.
+    playSound('notify');
     setTesting(true);
     const r = await testPush(rt);
     setTesting(false);
-    if (r.kind === 'sent') toast('Sent. If nothing arrives, check Do Not Disturb and Gila Hub’s notification settings.');
+    if (r.kind === 'sent') toast('Sent. That bell was the app’s; the phone adds its own sound when it shows.');
     else if (r.kind === 'not-registered') toast('This phone isn’t signed up yet. Turn notifications off and on, then try again.');
     else if (r.kind === 'refused') toast(`The phone’s push service turned it away (${r.status || 'no answer'}). Turn notifications off and on, then try again.`);
     else toast('Couldn’t reach your hub. Check the connection and try again.');

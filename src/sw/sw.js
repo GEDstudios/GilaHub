@@ -11,6 +11,8 @@ try {
 }
 
 const VERSION = '__VERSION__';
+// Which build this worker is (the app's Settings shows its own: they should be the same).
+const BUILD = '__BUILD_ID__';
 const PRECACHE = __PRECACHE__;
 const CACHE = `gila-${VERSION}`;
 const RUNTIME = 'gila-runtime';
@@ -37,7 +39,7 @@ self.addEventListener('activate', (event) => {
 // Refresh. (iPhone apps often miss the moment the new worker takes over.)
 self.addEventListener('message', (event) => {
   const d = event.data;
-  if (d && d.type === 'has' && event.ports[0]) event.ports[0].postMessage({ has: PRECACHE.includes(d.path), version: VERSION });
+  if (d && d.type === 'has' && event.ports[0]) event.ports[0].postMessage({ has: PRECACHE.includes(d.path), version: VERSION, build: BUILD });
 });
 
 self.addEventListener('fetch', (event) => {

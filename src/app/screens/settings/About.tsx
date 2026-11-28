@@ -58,8 +58,35 @@ function UpdatePill() {
   );
 }
 
+/**
+ * Which build is the worker that shows this phone's notifications? It's a program of its own and
+ * can lag the app by a visit. null: can't tell (no worker, or one from before it could say).
+ */
+function useWorkerBuild(): string | null {
+  const [build, setBuild] = useState<string | null>(null);
+  useEffect(() => {
+    let on = true;
+    void swContainer()
+      ?.getRegistration()
+      .then((reg) => {
+        const w = reg?.active;
+        if (!w) return;
+        const ch = new MessageChannel();
+        ch.port1.onmessage = (e) => on && typeof e.data?.build === 'string' && setBuild(e.data.build);
+        w.postMessage({ type: 'has', path: '/' }, [ch.port2]);
+      })
+      .catch(() => {});
+    return () => {
+      on = false;
+    };
+  }, []);
+  return build;
+}
+
 export function About({ me, partner }: { me: Member; partner: Member | undefined }) {
   const hub = useHub();
+  const worker = useWorkerBuild();
+  const mine = __BUILD__.split(' ')[0];
   const openIdeas = useOpenIdeas();
   const n = ideasView(hub).open.length;
   return (
@@ -83,6 +110,8 @@ export function About({ me, partner }: { me: Member; partner: Member | undefined
         <p>Life together, sorted.</p>
         <p className="about__build">
           <span className="about__ver">Version {__BUILD__}</span>
+          {/* Notifications are shown by a worker of their own: say so when it's a build behind. */}
+          {worker && worker !== mine && !worker.startsWith('__') ? <span className="about__ver">Notifications still on {worker}: close the app fully and open it again</span> : null}
           <UpdatePill />
         </p>
         <p className="about__for" dir="auto">
