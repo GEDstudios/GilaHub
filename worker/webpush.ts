@@ -115,8 +115,28 @@ export interface SendResult {
   status: number;
   /** Subscription is gone (404/410) — delete it. */
   gone: boolean;
-  /** The push service's reason, when it refused (for `wrangler tail`). */
+  /** The push service's reason, when it refused. */
   reason?: string;
+}
+
+/**
+ * A push's Topic, from whatever names the thing (an id, a tag): 32 characters every push service
+ * takes. Apple's turns away (400) some that the standard allows, so the name is never sent as is.
+ */
+export async function topicOf(name: string): Promise<string> {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(name)));
+  return Array.from(hash.subarray(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** The word a push service gives for refusing ({"reason":"BadTtl"}), or the start of what it said. */
+function reasonOf(text: string): string {
+  try {
+    const r = (JSON.parse(text) as { reason?: unknown }).reason;
+    if (typeof r === 'string') return r.slice(0, 40);
+  } catch {
+    /* not JSON */
+  }
+  return text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
 }
 
 export async function sendPush(
@@ -134,10 +154,16 @@ export async function sendPush(
     TTL: String(opts.ttl ?? 24 * 3600),
     Urgency: opts.urgency ?? 'normal',
   };
-  if (opts.topic) headers.Topic = opts.topic.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32);
+  if (opts.topic) headers.Topic = await topicOf(opts.topic);
   try {
-    const res = await fetch(sub.endpoint, { method: 'POST', headers, body });
-    const reason = res.ok ? undefined : (await res.text().catch(() => '')).slice(0, 200);
+    let res = await fetch(sub.endpoint, { method: 'POST', headers, body });
+    // The topic only lets a newer push replace an older one still waiting: never worth losing
+    // the push over. A service that won't take the request with it gets it without.
+    if (res.status === 400 && headers.Topic) {
+      delete headers.Topic;
+      res = await fetch(sub.endpoint, { method: 'POST', headers, body });
+    }
+    const reason = res.ok ? undefined : reasonOf(await res.text().catch(() => ''));
     return { ok: res.ok, status: res.status, gone: res.status === 404 || res.status === 410, reason };
   } catch {
     return { ok: false, status: 0, gone: false };

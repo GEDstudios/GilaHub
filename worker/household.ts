@@ -337,7 +337,7 @@ export class Household extends DurableObject<Env> {
     const res = await sendPush(sub, payload, keys, subject, opts);
     if (res.gone) this.sql.exec('DELETE FROM subs WHERE dev = ?', dev);
     if (!res.ok) console.warn(`push refused: status ${res.status} host ${new URL(sub.endpoint).host} ${res.reason ?? ''}`);
-    this.setKv(`push:${dev}`, JSON.stringify({ at: Date.now(), status: res.status }));
+    this.setKv(`push:${dev}`, JSON.stringify({ at: Date.now(), status: res.status, ...(res.reason ? { why: res.reason } : {}) }));
     return res;
   }
 

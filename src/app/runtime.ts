@@ -177,7 +177,7 @@ export async function pushState(rt: Runtime): Promise<PushState> {
 export interface PushLog {
   /** The hub holds a subscription for this device. */
   on: boolean;
-  last: { at: number; status: number } | null;
+  last: { at: number; status: number; why?: string } | null;
   here: { at: number; shown: boolean; why?: string } | null;
 }
 

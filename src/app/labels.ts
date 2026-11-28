@@ -80,7 +80,7 @@ export function lastPushText(log: PushLog | null, h24: boolean, now = Date.now()
   const at = (ms: number) =>
     new Date(ms).toLocaleString(undefined, { ...(now - ms > 20 * 3600_000 ? { weekday: 'short' as const } : {}), hour: 'numeric', minute: '2-digit', hour12: !h24 });
   const { last, here } = log;
-  if (last && (last.status < 200 || last.status > 299)) return `The last one was turned away by the phone’s push service (${last.status || 'no answer'}) · ${at(last.at)}`;
+  if (last && (last.status < 200 || last.status > 299)) return `The last one was turned away by the phone’s push service (${[last.status || 'no answer', last.why].filter(Boolean).join(' ')}) · ${at(last.at)}`;
   if (here && (!last || here.at >= last.at - 60_000)) {
     if (!here.shown) return `The last one came ${at(here.at)}, but couldn’t be shown`;
     return here.why === 'unread' ? `The last one came ${at(here.at)}, but couldn’t be read here` : `The last one showed ${at(here.at)}`;

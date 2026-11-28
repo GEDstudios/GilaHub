@@ -1,7 +1,7 @@
 import { createECDH, randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { describe, expect, it } from 'vitest';
-import { b64u, encryptPushPayload, generateVapidKeys, unb64u, vapidAuthorization } from '../../worker/webpush';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { b64u, encryptPushPayload, generateVapidKeys, sendPush, topicOf, unb64u, vapidAuthorization } from '../../worker/webpush';
 
 const require = createRequire(import.meta.url);
 // Independent reference implementation (used by the popular `web-push` package).
@@ -64,5 +64,38 @@ describe('VAPID', () => {
     const pub = await crypto.subtle.importKey('raw', unb64u(k), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
     const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pub, unb64u(sig), new TextEncoder().encode(`${h}.${c}`));
     expect(ok).toBe(true);
+  });
+});
+
+describe('Sending', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const phone = async () => {
+    const ua = createECDH('prime256v1');
+    ua.generateKeys();
+    return { endpoint: 'https://web.push.apple.com/abc', keys: { p256dh: b64u(new Uint8Array(ua.getPublicKey())), auth: b64u(new Uint8Array(randomBytes(16))) } };
+  };
+
+  it('a topic is 32 plain characters whatever names the thing, and the same each time', async () => {
+    for (const name of ['test', 'req-0aZ9bY8cX7dW6eV5', 'note-0aZ9bY8cX7dW6eV5', '0aZ9bY8cX7dW6eV5.n3.p']) {
+      expect(await topicOf(name)).toMatch(/^[0-9a-f]{32}$/);
+      expect(await topicOf(name)).toBe(await topicOf(name));
+    }
+    expect(await topicOf('a')).not.toBe(await topicOf('b'));
+  });
+
+  it('a push refused with its topic goes again without it, and a refusal keeps its reason', async () => {
+    const sent: Array<string | null> = [];
+    vi.stubGlobal('fetch', async (_url: string, init: { headers: Record<string, string> }) => {
+      sent.push(init.headers.Topic ?? null);
+      return init.headers.Topic ? new Response('{"reason":"BadWebPushTopic"}', { status: 400 }) : new Response(null, { status: 201 });
+    });
+    const keys = await generateVapidKeys();
+    const res = await sendPush(await phone(), '{"k":"h","c":"x"}', keys, 'https://hub.example', { topic: 'req-1' });
+    expect(res.ok).toBe(true);
+    expect(sent).toEqual([await topicOf('req-1'), null]);
+
+    vi.stubGlobal('fetch', async () => new Response('{"reason":"BadTtl"}', { status: 400 }));
+    expect(await sendPush(await phone(), '{}', keys, 'https://hub.example')).toMatchObject({ ok: false, status: 400, reason: 'BadTtl' });
   });
 });
