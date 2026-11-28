@@ -125,23 +125,22 @@ async function openNote(msg) {
 
 /**
  * How each kind of note shows on the phone: its own small picture (a coloured tile with our
- * glyph: public/icons/n-*.png), its own short buzz, and the one or two things I'd do about it
- * right there. A phone that offers no buttons (iPhone) just opens it.
+ * glyph: public/icons/n-*.png) and the one or two things I'd do about it right there. A phone that offers no buttons (iPhone) just opens it.
  *   reminder  a task came due: Done, and later (an hour on if it has a time, else tomorrow)
  *   ask       my person asks me: I'm on it, Done
  *   did       they did it: OK, when it waits for mine
  */
-// (Buzzes are a phone's, felt in a pocket: a couple of hundred ms, not the tap-sized ticks the
-// app makes under a finger. Many phones use their own pattern whatever is asked.)
+// (No buzz or sound of our own is asked for: the phone alerts as it does for any other app's
+// plain notification, with its own sound and vibration.)
 const LOOK = {
-  reminder: { icon: 'reminder', buzz: [180, 90, 180] },
-  urgent: { icon: 'urgent', buzz: [180, 80, 180, 80, 280] },
-  ask: { icon: 'ask', buzz: [120, 120, 260] },
-  did: { icon: 'did', buzz: [260] },
-  back: { icon: 'back', buzz: [200, 100, 200] },
-  note: { icon: 'note', buzz: [100, 80, 100] },
-  onit: { icon: 'onit', buzz: [140] },
-  brief: { icon: 'brief', buzz: [180, 90, 180] },
+  reminder: { icon: 'reminder' },
+  urgent: { icon: 'urgent' },
+  ask: { icon: 'ask' },
+  did: { icon: 'did' },
+  back: { icon: 'back' },
+  note: { icon: 'note' },
+  onit: { icon: 'onit' },
+  brief: { icon: 'brief' },
 };
 
 const itemUrl = (url) => /^\/i\/[A-Za-z0-9]+$/.test(url || '');
@@ -271,15 +270,14 @@ self.addEventListener('push', (event) => {
       await self.registration.showNotification(note.title, {
         body: note.body || '',
         // Each one sounds as it comes (a new one of the same thing takes the old one's place and
-        // says so again); never quiet.
-        tag: note.tag || `n-${Date.now()}`,
+        // says so again); never quiet. A test is always a new one, so it alerts as a first would.
+        tag: note.kind === 'test' ? `test-${Date.now()}` : note.tag || `n-${Date.now()}`,
         renotify: true,
         silent: false,
         icon: picture || `/icons/n-${look.icon}.png`,
         // The small mark by the clock: what kind it is (a bell, a hand, a tick), not our letter.
         badge: `/icons/b-${look.icon}.png`,
         timestamp: Date.now(),
-        vibrate: look.buzz,
         // An urgent one stays until it's seen to (where the phone or computer allows).
         requireInteraction: look === LOOK.urgent,
         actions: notes.length > 1 ? [] : actionsOf(note),
