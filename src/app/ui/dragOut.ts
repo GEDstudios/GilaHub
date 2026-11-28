@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { G } from './glyphs';
+import { edgeScroll } from './edgeScroll';
 import { haptic } from './haptics';
 import { GLYPHS } from './icons.gen';
 import { CLICK_SWALLOW_MS, HOLD, SLOP } from './tokens';
@@ -96,8 +97,19 @@ export function useDragOut<T extends HTMLElement>(opts: {
       el.classList.add('is-lifted-out');
       document.documentElement.classList.add('is-dragging');
       move(p);
+      frame = requestAnimationFrame(edge);
+    };
+    // Near the top of the screen or just above the bar, the page scrolls under the hand (not
+    // while it's over something it goes into: a folder's tab, a step of the path).
+    let at: Point | null = null;
+    let frame = 0;
+    const edge = () => {
+      if (!dragging) return;
+      frame = requestAnimationFrame(edge);
+      if (at && !kind && edgeScroll(at.y)) move(at);
     };
     const move = (p: Point) => {
+      at = p;
       const how = latest.current.aim(p, origin) || null;
       const slot = how && typeof how === 'object' ? how : null;
       if (chip) {
@@ -131,6 +143,8 @@ export function useDragOut<T extends HTMLElement>(opts: {
     };
     /** The copy goes, the row comes back, nothing is marked. */
     const settle = () => {
+      cancelAnimationFrame(frame);
+      at = null;
       chip?.remove();
       chip = null;
       el.classList.remove('is-lifted-out');
