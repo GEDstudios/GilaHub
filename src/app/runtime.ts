@@ -212,6 +212,9 @@ async function registerPush(rt: Runtime, create = false, fresh = false): Promise
   try {
     const sw = swContainer();
     if (!rt.relay || !sw || !('PushManager' in window) || Notification.permission !== 'granted') return false;
+    // Notifications were on here and the phone has since dropped the subscription (an iPhone does
+    // after a few pushes that showed nothing): take it up again without being asked.
+    create ||= (await rt.persistence.getMeta<boolean>('pushOn')) === true;
     const reg = await sw.ready;
     const key = urlB64ToUint8Array((await api<{ publicKey: string }>(rt.session, 'vapid')).publicKey);
     let sub = await reg.pushManager.getSubscription();
@@ -227,6 +230,7 @@ async function registerPush(rt: Runtime, create = false, fresh = false): Promise
       // v: what this app's worker understands (2: several notes in one push; worker/bundle.ts).
       body: JSON.stringify({ dev: rt.session.deviceId, member: rt.session.memberId, sub: sub.toJSON(), v: 2 }),
     });
+    await rt.persistence.commit({ meta: { pushOn: true } });
     return true;
   } catch {
     return false;
@@ -275,6 +279,7 @@ export async function disablePush(rt: Runtime): Promise<void> {
   const reg = await swContainer()?.getRegistration();
   const sub = await reg?.pushManager.getSubscription();
   await sub?.unsubscribe();
+  await rt.persistence.commit({ meta: { pushOn: false } });
   if (rt.relay) await api(rt.session, 'unsubscribe', { method: 'POST', body: JSON.stringify({ dev: rt.session.deviceId }) }).catch(() => {});
 }
 

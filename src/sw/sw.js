@@ -297,6 +297,11 @@ async function card(note, fallbackGlyph) {
   return pngUrl(cv);
 }
 
+// An iPhone, an iPad, or Safari on a Mac. Told by the device, not by "Safari" in the name: an
+// app installed to the Home Screen doesn't say it.
+const UA = navigator.userAgent;
+const APPLE = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && /AppleWebKit/.test(UA) && !/Chrome|Chromium|Edg\//.test(UA));
+
 const itemUrl = (url) => /^\/i\/[A-Za-z0-9]+$/.test(url || '');
 
 /**
@@ -415,11 +420,11 @@ self.addEventListener('push', (event) => {
         /* show the generic note */
       }
       const note = notes.length > 1 ? briefOf(notes) : { title: 'Gila Hub', body: 'Something needs you.', url: '/', ...(notes[0] || {}) };
-      // Looking at the app right now: it shows there (with its doorbell), not over it. Not on
-      // Safari, which wants every push to show a notification.
-      const safari = /Safari/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
+      // Looking at the app right now: it shows there (with its doorbell), not over it. Never on
+      // Apple's: there every push must show a notification (a few that don't, and the phone
+      // stops delivering), and a suspended app can still say it's in front.
       // (A test is to see and hear what the phone itself does: always its own notification.)
-      if (!safari && note.kind !== 'test') {
+      if (!APPLE && note.kind !== 'test') {
         const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
         const seen = open.find((c) => c.visibilityState === 'visible' && c.focused);
         if (seen) {

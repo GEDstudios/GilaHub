@@ -62,3 +62,6 @@ Look at it in a real browser; unit tests don't see layout or gestures.
 - "Is this page old?" is answered by the server's build, not the worker's (`pageState`, `update.ts`).
 - A push payload must stay under 3000 characters; reminders due together are bundled (`worker/bundle.ts`).
 - The web can't set a notification's sound, its frame, or the app icon Android shows beside it.
+- On Apple devices every push must show a notification, and an installed app's name has no
+  "Safari" in it: `APPLE` in `sw.js` goes by the device. A few silent pushes and the phone drops
+  the subscription; the app takes it up again at start (`pushOn`).
