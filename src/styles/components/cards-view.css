@@ -155,6 +155,24 @@
   margin-left: auto;
 }
 
+/* A subtask's own subtasks, unfolded under it: a step in. */
+.rows--cards .rows--sub .row {
+  flex-wrap: wrap;
+}
+
+.rows--cards .rows--sub .rows--sub {
+  flex-basis: 100%;
+  margin: 2px 0 0 8px;
+}
+
+/* (Not a tile in a tile: a card is narrow, and every level needs its words.) */
+.rows--cards .rows--sub .rows--sub .row,
+.main .rows--cards .rows--sub .rows--sub .row {
+  min-height: 36px;
+  padding: 2px 0;
+  background: transparent;
+}
+
 .rows--cards .row > .dropgap,
 .rows--cards .rows--sub > .dropgap {
   height: 40px;

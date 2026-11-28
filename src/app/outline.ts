@@ -177,7 +177,7 @@ function underOf(hub: Hub, item: Item, x: Item, el: HTMLElement): Placement | nu
     before: null,
     into: el,
     gap: kids ? { host: kids, before: null } : { host: el, before: null },
-    unfold: !kids && !el.classList.contains('row--nested') && hub.childrenOf(x.id).length ? x.id : undefined,
+    unfold: !kids && hub.childrenOf(x.id).length ? x.id : undefined,
   };
 }
 
@@ -210,7 +210,9 @@ function restRowAt(p: Point): { row: HTMLElement; shift: number } | 'own' | null
     if (p.y < r.top - dy || p.y >= r.bottom - dy) continue;
     // Where it came from: over that, it goes back.
     if (row.matches('.is-ghost, .is-lifted-out')) return 'own';
-    const depth = row.classList.contains('row--nested') ? 1 : 0;
+    // How many tasks it is inside (subtasks unfold in subtasks, as deep as they go).
+    let depth = 0;
+    for (let n = row.parentElement?.closest('li.row'); n; n = n.parentElement?.closest('li.row')) depth++;
     if (!best || depth > best.depth) best = { row, shift: dy, depth };
   }
   return best && { row: best.row, shift: best.shift };
@@ -274,6 +276,8 @@ function rowPlace(hub: Hub, item: Item, row: HTMLElement, p: Point, dx: number, 
     return { listId: at.listId, parentId: at.id, before: kids[0]?.id ?? null, into: row, gap: subs ? { host: subs, before: el } : { host: row, before: null } };
   };
 
+  const head = headOf(row);
+  const lower = p.y > (head.top + head.bottom) / 2;
   if (row.classList.contains('row--nested')) {
     if (dx > DIST.nest) return under();
     // A sister pulled left: out from under their task, right after it.
@@ -282,14 +286,15 @@ function rowPlace(hub: Hub, item: Item, row: HTMLElement, p: Point, dx: number, 
       const pRow = list.closest<HTMLElement>('li.row[data-id]');
       return parent && pRow ? behind(parent, pRow) : null;
     }
-    const r = row.getBoundingClientRect();
-    return p.y > r.top + r.height / 2 ? behind(at, row) : before(at, row);
+    // Its own line (it may show subtasks of its own): above the middle, before it; below, after
+    // it, or first among the subtasks it shows.
+    if (p.y > head.bottom) return 'keep';
+    if (at.id === item.parentId) return lower ? first() : before(at, row);
+    return !lower ? before(at, row) : subs ? first() : behind(at, row);
   }
 
-  const head = headOf(row);
   // Between its line and its subtasks.
   if (p.y > head.bottom) return 'keep';
-  const lower = p.y > (head.top + head.bottom) / 2;
   // Pulled right with no slot to read (the rows are at rest): under the task above the nearest
   // line between rows.
   if (dx > DIST.nest && at.id !== item.parentId) {

@@ -203,8 +203,9 @@ export const ItemRow = memo(function ItemRow({
     [liRef],
   );
 
-  // Its subtasks, unfolded right here (this device remembers which).
-  const unfolded = !nested && steps.total > 0 && prefs.unfolded.includes(item.id);
+  // Its subtasks, unfolded right here (this device remembers which). A subtask's own unfold the
+  // same way, as deep as they go; each level stays folded until it's opened.
+  const unfolded = steps.total > 0 && prefs.unfolded.includes(item.id);
   const fold = (e: React.MouseEvent) => {
     e.stopPropagation();
     haptic('select');
@@ -274,24 +275,17 @@ export const ItemRow = memo(function ItemRow({
               </span>
             ) : null}
             {steps.total ? (
-              nested ? (
-                <span className="meta">
-                  <Icon name={G.subtask} />
-                  {steps.done}/{steps.total}
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  className={`meta meta--fold ${unfolded ? 'is-open' : ''}`}
-                  aria-expanded={unfolded}
-                  aria-label={`${unfolded ? 'Fold' : 'Unfold'} the subtasks of ${item.title}: ${steps.done} of ${steps.total} done`}
-                  onClick={fold}
-                >
-                  <Icon name={G.subtask} />
-                  {steps.done}/{steps.total}
-                  <Icon name={G.fold} className="chev meta__chev" />
-                </button>
-              )
+              <button
+                type="button"
+                className={`meta meta--fold ${unfolded ? 'is-open' : ''}`}
+                aria-expanded={unfolded}
+                aria-label={`${unfolded ? 'Fold' : 'Unfold'} the subtasks of ${item.title}: ${steps.done} of ${steps.total} done`}
+                onClick={fold}
+              >
+                <Icon name={G.subtask} />
+                {steps.done}/{steps.total}
+                <Icon name={G.fold} className="chev meta__chev" />
+              </button>
             ) : null}
             <TagPills ids={tags} />
             {ongoing ? (

@@ -36,7 +36,8 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
 - A task page: its path, its card (title, tick, star, photo), chips that open in place (date
   with time, repeat, notify; urgent; who; who sees it; Ongoing; stock; tags), a note, photos,
   subtasks. Its "…" menu: move, also in a second folder, duplicate, delete.
-- **Subtasks** nest without limit; a task shows n/m and unfolds its open ones in a list.
+- **Subtasks** nest without limit; a task shows n/m and unfolds its open ones in a list, and each
+  of those unfolds its own the same way, as deep as they go (a level stays folded until opened).
 - **Adding** understands plain words in English and basic Hebrew (dates, times, repeats,
   `@name`, `#tag`, urgent) and shows what it understood as lit chips. No duplicates: a thing
   already there says so; one ticked off comes back.

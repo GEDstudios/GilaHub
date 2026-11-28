@@ -1200,6 +1200,44 @@ try {
     await guy.locator('[aria-label="List"]').first().click();
   });
 
+  await check('Subtasks in subtasks: unfolding a task shows its first layer; each subtask with its own unfolds them, as deep as they go', async () => {
+    await guy.goto(`${url}/lists`);
+    await guy.locator('.foldercard__name', { hasText: /^To do$/ }).click();
+    await guy.getByRole('heading', { name: 'To do', level: 1 }).waitFor({ timeout: 5000 });
+    const folder = guy.url();
+    await addVia(guy, ['Plan the party']);
+    await guy.locator('.row__title', { hasText: 'Plan the party' }).first().click();
+    for (const kid of ['Invite people', 'Write the list', 'Ask for addresses']) {
+      const add = guy.getByPlaceholder('Add a subtask').first();
+      await add.fill(kid);
+      await add.press('Enter');
+      const was = guy.url();
+      await guy.locator('.row__title', { hasText: kid }).first().click();
+      await guy.waitForURL((u) => u.href !== was, { timeout: 5000 });
+      await guy.waitForTimeout(400);
+    }
+    await guy.goto(folder);
+    const row = (t) => guy.locator('li.row', { has: guy.locator(':scope > .row__body .row__title', { hasText: t }) });
+    const unfold = async (t) => {
+      await row(t).locator(':scope > .row__body .meta--fold').first().click();
+      await guy.waitForTimeout(350);
+    };
+    await unfold('Plan the party');
+    if (!(await row('Invite people').count()) || (await row('Write the list').count())) throw new Error('unfolding the task should show its first layer, and only that');
+    await unfold('Invite people');
+    await unfold('Write the list');
+    const deep = await row('Ask for addresses').first().evaluate((e) => {
+      let d = 0;
+      for (let n = e.parentElement.closest('li.row'); n; n = n.parentElement.closest('li.row')) d++;
+      return d;
+    });
+    if (deep !== 3) throw new Error(`the deepest subtask sits inside ${deep} tasks, not 3`);
+    await shot(guy, '38-nested');
+    // Folding one level puts away what's under it.
+    await unfold('Invite people');
+    if (await row('Write the list').count()) throw new Error('folding a subtask left its own in sight');
+  });
+
   await check('Recovery: Guy makes a code; a brand-new phone comes back as Guy, private things and all', async () => {
     await guy.goto(`${url}/settings`);
     await guy.locator('.optrow', { hasText: 'Recovery code' }).click();
