@@ -1005,6 +1005,11 @@ try {
     if (!/\/l\//.test(new URL(guy.url()).pathname)) throw new Error('a right click on a row left the folder');
     await guy.keyboard.press('Escape');
     await guy.locator('.sheet').first().waitFor({ state: 'detached', timeout: 4000 });
+    // On a phone, the same menu from the three dots at the row's end.
+    await guy.locator('li.row', { hasText: 'Passport' }).first().locator(':scope > .row__more').click();
+    await guy.locator('.sheet').getByRole('button', { name: /^Delete/ }).waitFor({ timeout: 3000 });
+    await guy.keyboard.press('Escape');
+    await guy.locator('.sheet').first().waitFor({ state: 'detached', timeout: 4000 });
     if (await guy.locator('main .echip', { hasText: /Task template|Show tasks from/ }).count()) throw new Error('the folder still shows its settings as chips');
     await guy.getByRole('button', { name: 'Folder settings' }).click();
     await shot(guy, '12d-folder-menu');

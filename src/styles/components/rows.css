@@ -131,6 +131,31 @@ li.row.is-lit {
   flex-shrink: 0;
 }
 
+/* Three dots at a row's end, on a phone (a mouse has the right click): its "…" menu. */
+.row__more {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .row__more {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 44px;
+    margin: -6px -10px -6px -6px;
+    color: var(--text-3);
+  }
+
+  .row__more:active {
+    color: var(--ink);
+  }
+
+  .row__more .icon {
+    --s: 20;
+  }
+}
+
 .row.is-done .row__title {
   color: var(--text-3);
   text-decoration: line-through;

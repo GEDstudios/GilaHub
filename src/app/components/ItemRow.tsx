@@ -220,6 +220,9 @@ export const ItemRow = memo(function ItemRow({
   // in place for a moment, then folds away (its own settle, so it doesn't hold the list's rows).
   const subSettle = useSettle<Item>();
   const kids = subSettle.view('kids', unfolded ? hub.childrenOf(item.id).filter((k) => !k.done) : []);
+  // Its "…" menu, right here (delete without going in, move, duplicate…): a right click, or on a
+  // phone the three dots at the row's end.
+  const menu = readonly || !hub.canEdit(item) ? undefined : () => overlays.openSheet((close) => <ItemMenu id={item.id} onClose={close} />);
   const photo = hub.photosOf(`item:${item.id}`)[0];
   const thumb = photo ? hub.shotOf('photo', photo.id) : null;
 
@@ -232,8 +235,7 @@ export const ItemRow = memo(function ItemRow({
       data-id={item.id}
       className={`row row--tap ${item.done ? 'is-done' : ''} ${item.submittedAt && !item.done ? 'is-pending' : ''} ${readonly ? 'row--readonly' : ''} ${fresh ? 'row--fresh row--flash' : flash ? 'row--flash' : ''} ${settling ? 'is-settling' : ''} ${unfolded ? 'row--unfolded' : ''} ${nested ? 'row--nested' : ''} ${liClass ?? ''}`}
       onClick={() => navigate({ name: 'item', id: item.id })}
-      // A right click: its "…" menu, right here (delete without going in, move, duplicate…).
-      onContextMenu={readonly || !hub.canEdit(item) ? undefined : onRightClick(() => overlays.openSheet((close) => <ItemMenu id={item.id} onClose={close} />))}
+      onContextMenu={menu ? onRightClick(menu) : undefined}
     >
       {/* What letting go of a swipe will do, in the space the row uncovers. */}
       {intoOngoing ? (
@@ -325,6 +327,20 @@ export const ItemRow = memo(function ItemRow({
           {avatar ? <Avatar member={avatar} size="xs" /> : null}
           {thumb ? <img className="row__thumb" src={thumb} alt="" /> : null}
         </span>
+      ) : null}
+      {/* On a phone there's no right click: the same menu, from three dots at the row's end. */}
+      {menu ? (
+        <button
+          type="button"
+          className="row__more"
+          aria-label={`More for ${item.title}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            menu();
+          }}
+        >
+          <Icon name={G.more} />
+        </button>
       ) : null}
       {unfolded && kids.length ? (
         <SettleContext.Provider value={subSettle}>

@@ -22,7 +22,8 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   this week, mine, ours, done). Can create what it didn't find. A search can be saved onto Today.
   With a keyboard, the arrows walk the results and Enter goes to the one lit.
 - **A right click** on a task, a subtask or a folder's card opens its "…" menu right there:
-  delete, move, duplicate and the rest, without going in.
+  delete, move, duplicate and the rest, without going in. On a phone, three dots at the row's end
+  (or the card's corner) do the same.
 - **Closing things**: Back, Esc or a tap outside closes only what's on top (an open option before
   the sheet it's in, one sheet of two, the + menu, search, Edit Today), never the page under it. A
   sheet with something written asks before Back or Esc closes it: save, or discard.
@@ -67,7 +68,8 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
 - **Dragging** in a list: up and down places it; pulled right it goes under the task above;
   a subtask pulled left comes out. As cards: drag to reorder, rest one on another to nest it.
   Onto a folder, a step of the path or a tab moves it there; a subtask let go on one becomes a
-  task of its own in that folder.
+  task of its own in that folder. Near the top of the screen or just above the bar, the page
+  scrolls under what's in the hand.
 - **Repeats**: "every N after it's done" or "on set days" (weekdays, days of the month). Done
   can be counted for today, yesterday or a date; late ones collapse into one. Skip, not today,
   pause. Take turns moves the turn when it's done.

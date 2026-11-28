@@ -290,6 +290,41 @@
 }
 
 /* Arranging the bar: each folder carries its pin on its corner, like a badge */
+/* Three dots on a folder's corner, on a phone (a mouse has the right click): its menu. */
+.foldermore {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .foldermore {
+    position: absolute;
+    top: 14px;
+    right: 6px;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    color: rgb(10 10 4 / 0.55);
+  }
+
+  .foldermore:active {
+    color: var(--ink);
+  }
+
+  .foldermore .icon {
+    --s: 20;
+  }
+
+  /* (The name keeps clear of them.) */
+  .folderslot > .foldercard .foldercard__name {
+    padding-inline-end: 16px;
+  }
+
+  .folderslot.is-ghost > .foldermore {
+    display: none;
+  }
+}
+
 .folderpin {
   position: absolute;
   z-index: 2;

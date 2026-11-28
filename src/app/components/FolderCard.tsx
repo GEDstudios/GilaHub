@@ -207,7 +207,14 @@ export function SortableFolder({ list, arranging, pins, index }: { list: List; a
       {...s.props}
     >
       <FolderCard list={list} onClick={arranging ? () => tapPin(hub, list) : undefined} />
-      {arranging ? <FolderPin list={list} pins={pins} index={index} /> : null}
+      {arranging ? (
+        <FolderPin list={list} pins={pins} index={index} />
+      ) : (
+        // On a phone there's no right click: the folder's menu, from three dots on its corner.
+        <button type="button" className="foldermore" aria-label={`More for ${list.name}`} onClick={() => openFolderMenu(list.id)}>
+          <Icon name={G.more} />
+        </button>
+      )}
     </div>
   );
 }

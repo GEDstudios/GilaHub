@@ -155,6 +155,26 @@
   margin-left: auto;
 }
 
+/* On a card the three dots sit in its top corner, after whatever the corner already shows; a
+   subtask's small tile has none (its card's menu, or its own page). */
+@media (pointer: coarse) {
+  .rows--cards .row > .row__more {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    margin: 0;
+    height: 36px;
+  }
+
+  .rows--cards .row:has(> .row__more) > .row__trail {
+    margin-right: 24px;
+  }
+
+  .rows--cards .rows--sub .row__more {
+    display: none;
+  }
+}
+
 /* A subtask's own subtasks, unfolded under it: a step in. */
 .rows--cards .rows--sub .row {
   flex-wrap: wrap;
