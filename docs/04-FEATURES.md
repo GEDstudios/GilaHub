@@ -21,6 +21,8 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
 - **Search**: everything I can see, with words that narrow it (#tag, urgent, overdue, today,
   this week, mine, ours, done). Can create what it didn't find. A search can be saved onto Today.
   With a keyboard, the arrows walk the results and Enter goes to the one lit.
+- **A right click** on a task, a subtask or a folder's card opens its "…" menu right there:
+  delete, move, duplicate and the rest, without going in.
 - **Closing things**: Back, Esc or a tap outside closes only what's on top (an open option before
   the sheet it's in, one sheet of two, the + menu, search, Edit Today), never the page under it. A
   sheet with something written asks before Back or Esc closes it: save, or discard.
@@ -37,9 +39,10 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   move.
 - A task page: its path, its card (title, tick, star, photo), chips that open in place (date
   with time, repeat, notify; urgent; who; who sees it; Ongoing; stock; tags), a note, photos,
-  subtasks. Its "…" menu: move, also in a second folder (one thing in two places: ticked in
-  one, it's ticked in both, from the moment it's put there), duplicate (it asks where the copy goes:
-  right here, another folder, or under another task), delete.
+  subtasks. Its "…" menu: move, also in other places (one thing in as many folders or tasks as
+  wanted: ticked or renamed in one, it is in all, from the moment it's put there; each can be
+  taken out of), duplicate (it asks where the copy goes: right here, another folder, or under
+  another task), delete.
 - **Subtasks** nest without limit; a task shows n/m and unfolds its open ones in a list, and each
   of those unfolds its own the same way, as deep as they go (a level stays folded until opened).
 - **Adding** understands plain words in English and basic Hebrew (dates, times, repeats,

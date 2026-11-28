@@ -3,6 +3,7 @@ import type { Hub } from '../../core/hub';
 import type { List } from '../../core/model';
 import { barTarget, getAim, setAim } from '../barEdit';
 import { useHub } from '../context';
+import { onRightClick, openFolderMenu } from '../menus';
 import { navigate } from '../router';
 import { AddDisc } from '../ui/edit';
 import { replay } from '../ui/flip';
@@ -229,6 +230,8 @@ export function FolderCard({ list, onClick }: { list: List; onClick?: () => void
       onClick={onClick ?? (() => navigate({ name: 'list', id: list.id }))}
       data-drag
       data-drop-list={list.id}
+      // A right click: the folder's own menu (move, template, archive, delete), without opening it.
+      onContextMenu={onRightClick(() => openFolderMenu(list.id))}
     >
       {/* The name gets the card's whole width; the glyph sits low, by the count. */}
       <span className="ccard__top">

@@ -986,9 +986,25 @@ try {
     await guy.locator('.sheet .place__pick', { hasText: /^To do/ }).first().click();
     await guy.locator('.crumbs__also', { hasText: 'Also in To do' }).waitFor({ timeout: 4000 });
     await shot(guy, '12c-also-in');
+    // And in a third place: the path counts them. Taken out of one, it names the other again.
+    await more();
+    await guy.locator('.sheet').getByRole('button', { name: /^Also in To do/ }).click();
+    await guy.getByRole('heading', { name: 'Where it lives' }).waitFor({ timeout: 3000 });
+    await guy.locator('.sheet .place__pick', { hasText: /^Chores/ }).first().click();
+    await guy.locator('.crumbs__also', { hasText: 'Also in 2 places' }).waitFor({ timeout: 4000 });
+    await guy.locator('.crumbs__also').click();
+    await guy.getByRole('button', { name: 'Take it out of Chores' }).click();
+    await guy.keyboard.press('Escape');
+    await guy.locator('.crumbs__also', { hasText: 'Also in To do' }).waitFor({ timeout: 4000 });
     // The folder's own settings, from its menu.
     await guy.locator('.crumbs__go', { hasText: 'Next trip' }).click();
     await guy.getByRole('heading', { name: 'Next trip', level: 1 }).waitFor({ timeout: 3000 });
+    // A right click on a task's row: its menu, right there (no going in).
+    await guy.locator('li.row', { hasText: 'Passport' }).first().click({ button: 'right' });
+    await guy.locator('.sheet').getByRole('button', { name: /^Delete/ }).waitFor({ timeout: 3000 });
+    if (!/\/l\//.test(new URL(guy.url()).pathname)) throw new Error('a right click on a row left the folder');
+    await guy.keyboard.press('Escape');
+    await guy.locator('.sheet').first().waitFor({ state: 'detached', timeout: 4000 });
     if (await guy.locator('main .echip', { hasText: /Task template|Show tasks from/ }).count()) throw new Error('the folder still shows its settings as chips');
     await guy.getByRole('button', { name: 'Folder settings' }).click();
     await shot(guy, '12d-folder-menu');

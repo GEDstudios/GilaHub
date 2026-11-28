@@ -20,7 +20,7 @@ import { Photos, useAddPhoto } from '../components/Photos';
 import { ItemRow } from '../components/ItemRow';
 import { useHub, usePartnerHere, useRt } from '../context';
 import { notifyMembers } from '../runtime';
-import { back, navigate } from '../router';
+import { back, currentPath, href, navigate } from '../router';
 import { AutoTitle } from '../ui/AutoTitle';
 import { Sheet, useOverlays } from '../ui/overlays';
 import { SyncBadge } from '../components/SyncBadge';
@@ -55,7 +55,7 @@ import type { Hub } from '../../core/hub';
  * The folder's "…": what's set once and rarely touched (a photo, its task template, the folders it
  * shows tasks from, where it lives), then archive and delete. Each row says what it's set to.
  */
-function FolderMenu({ listId, onClose }: { listId: string; onClose: () => void }) {
+export function FolderMenu({ listId, onClose }: { listId: string; onClose: () => void }) {
   const hub = useHub();
   const { toast, openSheet } = useOverlays();
   const list = hub.list(listId);
@@ -63,6 +63,8 @@ function FolderMenu({ listId, onClose }: { listId: string; onClose: () => void }
   if (!list) return null;
   const photoN = hub.photosOf(`list:${listId}`).length;
   const shows = hub.shownIn(listId);
+  // Opened from its own page (not from a right click on its card somewhere): gone, the page goes too.
+  const here = currentPath() === href({ name: 'list', id: listId });
   return (
     <ActionSheet
       title={list.name}
@@ -87,7 +89,7 @@ function FolderMenu({ listId, onClose }: { listId: string; onClose: () => void }
           title: 'Archive',
           run: () => {
             hub.updateList(listId, { archived: true });
-            navigate({ name: 'lists' }, { replace: true });
+            if (here) navigate({ name: 'lists' }, { replace: true });
             toast(`Archived ${list.name}`, { undo: () => hub.updateList(listId, { archived: false }) });
           },
         },
@@ -98,7 +100,7 @@ function FolderMenu({ listId, onClose }: { listId: string; onClose: () => void }
           hidden: !!list.owner && list.owner !== hub.meId,
           run: () => {
             const undo = hub.deleteList(listId);
-            navigate({ name: 'lists' }, { replace: true });
+            if (here) navigate({ name: 'lists' }, { replace: true });
             toast(`Deleted ${list.name}`, { undo });
           },
         },

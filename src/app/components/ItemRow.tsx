@@ -1,6 +1,8 @@
 import { useDragOut, type ChipKind } from '../ui/dragOut';
 import { dropMarks, openGap } from '../ui/dropMark';
 import { dweller, folderAt, placer, unfoldTo, type Placement } from '../outline';
+import { onRightClick } from '../menus';
+import { ItemMenu } from './ItemMenu';
 import { movedTo } from './TemplateAsk';
 import { memo, useCallback, useMemo, useRef, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { humanTime, sinceDate, weekdayName } from '../../core/dates';
@@ -230,6 +232,8 @@ export const ItemRow = memo(function ItemRow({
       data-id={item.id}
       className={`row row--tap ${item.done ? 'is-done' : ''} ${item.submittedAt && !item.done ? 'is-pending' : ''} ${readonly ? 'row--readonly' : ''} ${fresh ? 'row--fresh row--flash' : flash ? 'row--flash' : ''} ${settling ? 'is-settling' : ''} ${unfolded ? 'row--unfolded' : ''} ${nested ? 'row--nested' : ''} ${liClass ?? ''}`}
       onClick={() => navigate({ name: 'item', id: item.id })}
+      // A right click: its "…" menu, right here (delete without going in, move, duplicate…).
+      onContextMenu={readonly || !hub.canEdit(item) ? undefined : onRightClick(() => overlays.openSheet((close) => <ItemMenu id={item.id} onClose={close} />))}
     >
       {/* What letting go of a swipe will do, in the space the row uncovers. */}
       {intoOngoing ? (
@@ -249,7 +253,7 @@ export const ItemRow = memo(function ItemRow({
         </span>
         {(showList && list) || req || vis || due || item.repeat || steps.total || twin || tags.length || ongoing ? (
           <span className="row__meta">
-            {twin ? <TwinTag twin={twin} /> : null}
+            {twin ? <TwinTag twin={twin} more={hub.copies(item).length - 1} /> : null}
             {showList && list && !listLink ? (
               <span className="meta">
                 <ListBullet list={list} size="xs" />
@@ -342,7 +346,7 @@ export function SortableItemRow(p: Omit<ItemRowProps, 'liRef' | 'liStyle' | 'liC
 }
 
 /** "Also on Home shopping": the same thing lives there too; tap to go to it. */
-function TwinTag({ twin }: { twin: Item }) {
+function TwinTag({ twin, more }: { twin: Item; /** How many places besides that one. */ more: number }) {
   const hub = useHub();
   const list = hub.list(twin.listId);
   if (!list) return null;
@@ -357,6 +361,7 @@ function TwinTag({ twin }: { twin: Item }) {
     >
       <Icon name={G.linked} className="icon--xs" />
       <span dir="auto">{list.name}</span>
+      {more > 0 ? <span className="num">+{more}</span> : null}
     </button>
   );
 }

@@ -491,7 +491,7 @@ describe('one thing, two places', () => {
     guy.toggle(sub);
     expect(guy.item(shop)!.done).toBe(false);
     // Taking it off the shopping list leaves no copy behind.
-    const undo = guy.removeTwin(sub);
+    const undo = guy.removeCopy(shop);
     expect(guy.item(shop)).toBeUndefined();
     expect(guy.linked(guy.item(sub))).toBeUndefined();
     undo();
@@ -554,6 +554,46 @@ describe('also in another folder, when it is already done', () => {
   });
 });
 
+describe('one thing in more than two places', () => {
+  it('ticks, renames and goes in all of them; taken out of one, the rest stay linked; the last is on its own', async () => {
+    const guy = await person('guy');
+    guy.upsertMember('guy', { name: 'Guy', color: 'sky', createdAt: 1 });
+    seedHousehold(guy, ['todo', 'chores', 'shopping']);
+    const id = (name: string) => guy.lists().find((l) => l.name === name)!.id;
+    const a = guy.addItem(id('To do'), { title: 'Fix the tap' });
+    const b = guy.alsoIn(a, id('Chores'))!;
+    const host = guy.addItem(id('To do'), { title: 'Saturday' });
+    const c = guy.alsoIn(a, id('To do'), host)!;
+    expect(guy.copies(guy.item(a)).map((x) => x.id).sort()).toEqual([b, c].sort());
+    expect(guy.copies(guy.item(c)).map((x) => x.id).sort()).toEqual([a, b].sort());
+    // Not twice in the same place.
+    expect(guy.alsoIn(b, id('To do'), host)).toBeNull();
+    expect(guy.alsoIn(c, id('Chores'))).toBeNull();
+    // One tick, one name, everywhere.
+    const undo = guy.toggle(c);
+    expect([a, b, c].map((x) => guy.item(x)!.done)).toEqual([true, true, true]);
+    undo();
+    expect([a, b, c].map((x) => guy.item(x)!.done)).toEqual([false, false, false]);
+    guy.updateItem(b, { title: 'Fix the kitchen tap' });
+    expect([a, b, c].map((x) => guy.item(x)!.title)).toEqual(['Fix the kitchen tap', 'Fix the kitchen tap', 'Fix the kitchen tap']);
+    // Out of one place: the other two are still one thing.
+    const back = guy.removeCopy(b);
+    expect(guy.item(b)).toBeUndefined();
+    expect(guy.copies(guy.item(a)).map((x) => x.id)).toEqual([c]);
+    back();
+    expect(guy.copies(guy.item(a)).map((x) => x.id).sort()).toEqual([b, c].sort());
+    guy.removeCopy(b);
+    guy.removeCopy(c);
+    expect(guy.copies(guy.item(a))).toEqual([]);
+    expect(guy.item(a)).toMatchObject({ linkId: null, linkKey: null });
+    // And deleting takes all of it.
+    const d = guy.alsoIn(a, id('Chores'))!;
+    const e = guy.alsoIn(a, id('To do'), host)!;
+    guy.delete(d);
+    expect([a, d, e].map((x) => guy.item(x))).toEqual([undefined, undefined, undefined]);
+  });
+});
+
 describe('a duplicate, somewhere else', () => {
   it('goes where it is sent with its subtasks, and next to the original when nowhere is said', async () => {
     const guy = await person('guy');
@@ -598,7 +638,7 @@ describe('remove from here', () => {
     const chores = guy.lists().find((l) => l.name === 'Chores')!.id;
     const a = guy.addItem(todo, { title: 'Paint the door' });
     const b = guy.alsoIn(a, chores)!;
-    guy.removeTwin(b);
+    guy.removeCopy(a);
     expect(guy.item(a)).toBeUndefined();
     expect(guy.item(b)).toBeDefined();
     expect(guy.linked(guy.item(b))).toBeUndefined();

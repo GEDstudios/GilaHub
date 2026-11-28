@@ -89,9 +89,10 @@ Hub.prototype.toggle = function (this: Hub, id: string, opts: { withChildren?: b
     const fields = this.tickFields(item, done, now, logs);
     touched.push([id, { done: item.done, doneAt: item.doneAt ?? null, doneBy: item.doneBy ?? null, logId: item.logId ?? null }]);
     this.store.mutate('item', id, fields);
-    // The same thing elsewhere goes with it (bought on Shopping = done on the chore, and back).
-    const twin = this.linked(item);
-    if (twin && !twin.repeat && twin.done !== done) {
+    // The same thing elsewhere goes with it (bought on Shopping = done on the chore, and back),
+    // in every place it lives.
+    for (const twin of this.copies(item)) {
+      if (twin.repeat || twin.done === done) continue;
       const tf = this.tickFields(twin, done, now, logs);
       touched.push([twin.id, { done: twin.done, doneAt: twin.doneAt ?? null, doneBy: twin.doneBy ?? null, logId: twin.logId ?? null, archived: twin.archived ?? false }]);
       this.store.mutate('item', twin.id, tf);

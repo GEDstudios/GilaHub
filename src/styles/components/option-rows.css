@@ -159,3 +159,36 @@
   color: var(--text);
   box-shadow: var(--lift-1);
 }
+
+/* A row to tap, with one more thing to do at its end (a place to go to, and take it out of). */
+.optrow__split {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.optrow__split > .optrow {
+  flex: 1;
+  min-width: 0;
+}
+
+.optrow__split > .glyphbtn {
+  flex: none;
+  margin-right: 10px;
+}
+
+.optrow__split + .optrow__split::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50px;
+  right: 0;
+  height: 1px;
+  background: rgb(10 10 4 / 0.06);
+}
+
+/* "And in…": the places it could also live, under the ones it does. */
+.sheet .also__more {
+  margin: 20px 2px 8px;
+}
+

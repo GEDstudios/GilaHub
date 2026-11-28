@@ -1,7 +1,7 @@
 import { PathCrumbs } from '../components/PathCrumbs';
 import { addPhotoTo, Photos } from '../components/Photos';
 import { useBackGuard } from '../ui/backGuard';
-import { PlaceTree } from '../components/PlaceTree';
+import { AlsoSheet, alsoLabel, ItemMenu } from '../components/ItemMenu';
 import { STOCK_START, StockCount, StockSteppers, stockTone, useStockSet } from '../components/StockCount';
 import { isStocked } from '../../core/model';
 import { useAlsoShop } from '../alsoShop';
@@ -13,150 +13,23 @@ import { Children } from '../components/Children';
 import { InlineEditor, useSummary } from '../components/InlineEditor';
 import { notifyAsked, setUpReminders } from '../notify';
 import { freshAgain, putOff, useLater, useTick } from '../tick';
-import { ActionSheet } from '../components/pickers';
 import { QuickAddSheet } from '../components/QuickAddSheet';
 import { useAddAction } from '../addAction';
 import { TagMark, TagPicker, tagsLabel } from '../components/Tags';
 import { useHub, useRt } from '../context';
 import { back, navigate } from '../router';
 import { isHighlight, setHighlight } from '../highlights';
-import { movedTo } from '../components/TemplateAsk';
 import { usePrefs } from '../usePrefs';
 import { allowedVis, itemVisChoice, setItemVis } from '../privacy';
 import { Icon } from '../ui/Icon';
-import { Sheet, useOverlays } from '../ui/overlays';
+import { useOverlays } from '../ui/overlays';
 import { SyncBadge } from '../components/SyncBadge';
-import { Avatar, Band, Check, Choices, Empty, IconButton, lineVars, ListBullet, Section, StarButton, ThanksButton, TextButton, Button, GlyphButton } from '../ui/primitives';
+import { Avatar, Band, Check, Empty, IconButton, lineVars, Section, StarButton, ThanksButton, Button, GlyphButton } from '../ui/primitives';
 import { RequestActions } from '../components/RowTags';
 import { AutoTitle } from '../ui/AutoTitle';
 import type { Draft } from '../draft';
 import { G } from '../ui/glyphs';
 import { haptic } from '../ui/haptics';
-
-/** A task's "…": where it lives (move it, or have it somewhere else too), then duplicate and delete. */
-function ItemMenu({ id, onClose, onGone, onMove, onCopy, also }: { id: string; onClose: () => void; onGone: () => void; onMove: () => void; onCopy: () => void; also: { label: string; open: () => void } }) {
-  const hub = useHub();
-  const { toast } = useOverlays();
-  const item = hub.item(id);
-  if (!item) return null;
-  return (
-    <ActionSheet
-      title="More"
-      onClose={onClose}
-      actions={[
-        { icon: G.move, title: 'Move to…', run: onMove },
-        { icon: G.linked, title: also.label, run: also.open },
-        {
-          icon: G.move,
-          title: 'Make it its own task',
-          sub: `Out from under “${hub.item(item.parentId)?.title ?? 'its task'}”, in ${hub.list(item.listId)?.name ?? 'its folder'}`,
-          hidden: !item.parentId,
-          run: () => {
-            const was = { listId: item.listId, parentId: item.parentId ?? null };
-            hub.move(id, { listId: item.listId, parentId: null });
-            toast(`“${item.title}” is its own task`, { undo: () => hub.move(id, was) });
-          },
-        },
-        {
-          icon: G.copy,
-          title: 'Duplicate…',
-          run: onCopy,
-        },
-        {
-          icon: G.delete,
-          title: 'Delete',
-          danger: true,
-          run: () => {
-            const undo = hub.delete(id);
-            onGone();
-            toast(`Deleted “${item.title}”`, { undo });
-          },
-        },
-      ]}
-    />
-  );
-}
-
-/**
- * Where it lives, open from its path: the folders (and their tasks and subtasks, opened down
- * to where it is now). Tap a new place, then say yes to "Move to …?". Undo is on the toast.
- * `copy`: the same question for a duplicate. It starts on where the task is, so "Duplicate" is
- * one tap for a copy right next to it; another place can be picked first.
- */
-function MoveSheet({ id, from, copy, onClose }: { id: string; from: string | null; copy?: boolean; onClose: () => void }) {
-  const hub = useHub();
-  const overlays = useOverlays();
-  const item = hub.item(id);
-  const [to, setTo] = useState<{ listId: string; parentId: string | null } | null>(() => (copy && item ? { listId: item.listId, parentId: item.parentId ?? null } : null));
-  if (!item) return null;
-  // Opened from the start: the folders down to where it is, then its tasks.
-  const fromName = from ? (hub.list(from)?.name ?? hub.item(from)?.title) : null;
-  const name = (p: { listId: string; parentId: string | null }) => {
-    const l = hub.list(p.listId)?.name ?? '';
-    const parent = p.parentId ? hub.item(p.parentId)?.title : null;
-    return parent ? `“${parent}” in ${l}` : l;
-  };
-  const go = () => {
-    if (!to) return;
-    const was = { listId: item.listId, parentId: item.parentId ?? null };
-    if (copy) {
-      const nid = hub.duplicate(id, to);
-      onClose();
-      if (!nid) return;
-      const here = to.listId === was.listId && to.parentId === was.parentId;
-      navigate({ name: 'item', id: nid }, { replace: true });
-      overlays.toast(here ? 'Duplicated' : `Duplicated to ${name(to)}`, {
-        undo: () => {
-          hub.delete(nid);
-          navigate({ name: 'item', id }, { replace: true });
-        },
-      });
-      return;
-    }
-    hub.move(id, to);
-    onClose();
-    movedTo(hub, overlays, id, was.listId, to.parentId ? was.listId : to.listId, `Moved to ${name(to)}`, () => hub.move(id, was));
-  };
-  return (
-    <Sheet onClose={onClose} title={copy ? 'Where the copy goes' : 'Where it lives'}>
-      {!copy && from && fromName ? (
-        <p className="editlink move__open">
-          <TextButton
-            iconAfter={G.continue}
-            onClick={() => {
-              onClose();
-              navigate(hub.list(from) ? { name: 'list', id: from } : { name: 'item', id: from });
-            }}
-          >
-            Open {fromName}
-          </TextButton>
-        </p>
-      ) : null}
-      <PlaceTree
-        tasks
-        excludeItem={id}
-        // A copy can go right where the task is (picked from the start); a move can't.
-        {...(copy ? { value: to } : { current: { listId: item.listId, parentId: item.parentId ?? null } })}
-        offer={(l) => !l.owner || l.owner === hub.meId || l.visibility === 'visible'}
-        onPick={(p) => p && setTo(p)}
-      />
-      {to ? (
-        <div className="moveask" role="alertdialog" aria-label={`${copy ? 'Duplicate in' : 'Move to'} ${name(to)}?`}>
-          <p dir="auto">
-            {copy ? 'A copy in' : 'Move to'} <strong>{name(to)}</strong>?
-          </p>
-          <Choices
-            row
-            choices={[
-              { label: 'Cancel', quiet: true, run: copy ? onClose : () => setTo(null) },
-              { label: copy ? 'Duplicate' : 'Move', run: go },
-            ]}
-          />
-        </div>
-      ) : null}
-    </Sheet>
-  );
-}
 
 /**
  * Stock on a task: Have · Buy at · Urgent, each − n +. At or under "Buy at" it's one of its
@@ -330,7 +203,6 @@ export function ItemScreen({ id }: { id: string }) {
 
   const list = hub.list(item.listId);
   const ancestors = hub.ancestors(item);
-  const movePath = (from: string | null) => openSheet((close) => <MoveSheet id={id} from={from} onClose={close} />);
   const editable = hub.canEdit(item);
   const vis = hub.visibilityOf(item);
   const partner = hub.partner();
@@ -353,72 +225,9 @@ export function ItemScreen({ id }: { id: string }) {
   upToRef.current = () => back(upTo);
   const steps = hub.childrenOf(id);
 
-  // One thing, two places: "Also in Home shopping" (tap to go there, or stop), or "Also in…".
-  const twin = hub.linked(item);
-  const twinList = twin ? hub.list(twin.listId) : undefined;
-  const alsoLabel = twin && twinList ? `Also in ${(twin.parentId && hub.item(twin.parentId)?.title) || twinList.name}` : 'Also in…';
-  const alsoPanel = (close: () => void) =>
-    twin && twinList ? (
-      <div className="tokens">
-        <button
-          type="button"
-          className="token"
-          onClick={() => navigate({ name: 'item', id: twin.parentId ?? twin.id })}
-        >
-          <ListBullet list={twinList} size="xs" />
-          <span dir="auto">Go to {twinList.name}</span>
-        </button>
-        <button
-          type="button"
-          className="token"
-          onClick={() => {
-            const where = (twin.parentId && hub.item(twin.parentId)?.title) || twinList.name;
-            const undo = hub.removeTwin(id);
-            close();
-            toast(`Taken out of ${where}`, { undo });
-          }}
-        >
-          <Icon name={G.close} className="token__x" />
-          <span dir="auto">Remove from {(twin.parentId && hub.item(twin.parentId)?.title) || twinList.name}</span>
-        </button>
-        <button
-          type="button"
-          className="token"
-          onClick={() => {
-            // Out of here: this copy goes, the one in the other place stays (and opens).
-            const here = (item.parentId && hub.item(item.parentId)?.title) || list?.name || 'here';
-            const undo = hub.removeTwin(twin.id);
-            close();
-            navigate({ name: 'item', id: twin.id }, { replace: true });
-            toast(`Taken out of ${here}`, { undo });
-          }}
-        >
-          <Icon name={G.close} className="token__x" />
-          <span dir="auto">Remove from {(item.parentId && hub.item(item.parentId)?.title) || list?.name || 'here'}</span>
-        </button>
-      </div>
-    ) : (
-      <PlaceTree
-        tasks
-        excludeItem={id}
-        onPick={(p) => {
-          if (!p) return;
-          const { listId: lid, parentId } = p;
-          const other = hub.alsoIn(id, lid, parentId);
-          const it = other ? hub.item(other) : undefined;
-          const where = parentId ? hub.item(parentId)?.title : hub.list(lid)?.name;
-          if (it) toast(`${it.title} is in ${where ?? 'there'} too`);
-          close();
-        }}
-      />
-    );
-
-  const openAlso = () =>
-    openSheet((close) => (
-      <Sheet onClose={close} title={alsoLabel}>
-        {alsoPanel(close)}
-      </Sheet>
-    ));
+  // One thing, several places: "Also in Home shopping" (a tap lists them, to go there or stop).
+  const copies = hub.copies(item);
+  const openAlso = () => openSheet((close) => <AlsoSheet id={id} onClose={close} />);
 
   // Its photos (a chip adds one; they show above the notes).
   const photoN = hub.photosOf(`item:${id}`).length;
@@ -504,7 +313,7 @@ export function ItemScreen({ id }: { id: string }) {
               <IconButton
                 icon={G.more}
                 label="More"
-                onClick={() => openSheet((close) => <ItemMenu id={id} onClose={close} onGone={() => back(upTo)} onMove={() => movePath(null)} onCopy={() => openSheet((close) => <MoveSheet id={id} from={null} copy onClose={close} />)} also={{ label: alsoLabel, open: openAlso }} />)}
+                onClick={() => openSheet((close) => <ItemMenu id={id} onClose={close} />)}
               />
               <SyncBadge page />
             </>
@@ -515,7 +324,7 @@ export function ItemScreen({ id }: { id: string }) {
         crumbs={
           // Where it lives, from the top: every step goes there. In two places, it says the other one.
           <PathCrumbs
-            also={editable && twinList ? { label: alsoLabel, onClick: openAlso } : undefined}
+            also={editable && copies.length ? { label: alsoLabel(hub, item), onClick: openAlso } : undefined}
             steps={[
               { key: 'projects', label: 'Folders', go: () => navigate({ name: 'lists' }) },
               ...[...(list ? hub.listPath(list.id) : []), ...(list ? [list] : [])].map((l) => ({

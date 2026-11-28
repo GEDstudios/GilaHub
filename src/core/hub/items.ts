@@ -107,19 +107,18 @@ Hub.prototype.addItem = function (this: Hub, listId: string, input: NewItem): st
 Hub.prototype.updateItem = function (this: Hub, id: string, fields: Partial<Item>): Undo {
   const before = this.item(id);
   if (fields.urgent && !before?.urgent) fields = { ...fields, urgentBy: this.meId };
-  // Renamed: its twin in a task folder follows (a shopping twin keeps its shopping name).
-  const twin = this.linked(before);
-  // Renamed: its twin follows when it reads the same ("doorknob" stays, under "Buy a doorknob").
-  const twinFollows = !!twin && !!fields.title && twin.title === before!.title;
+  // Renamed: its copies elsewhere follow when they read the same ("doorknob" stays, under "Buy a
+  // doorknob").
+  const follow = fields.title ? this.copies(before).filter((c) => c.title === before!.title) : [];
   const prev: Record<string, unknown> = {};
   if (before) for (const k of Object.keys(fields)) prev[k] = (before as unknown as Record<string, unknown>)[k] ?? null;
   this.store.batch(() => {
-    if (twinFollows) this.store.mutate('item', twin!.id, { title: fields.title });
+    for (const c of follow) this.store.mutate('item', c.id, { title: fields.title });
     this.store.mutate('item', id, fields);
   });
   return () =>
     this.store.batch(() => {
-      if (twinFollows) this.store.mutate('item', twin!.id, { title: before!.title });
+      for (const c of follow) this.store.mutate('item', c.id, { title: before!.title });
       this.store.mutate('item', id, prev as Partial<Item>);
     });
 };
@@ -167,8 +166,8 @@ Hub.prototype.reorderIn = function (this: Hub, seq: readonly string[], id: strin
 
 Hub.prototype.delete = function (this: Hub, id: string): Undo {
   const ids = [id, ...this.descendants(id).map((d) => d.id)];
-  // It's one thing in two places: deleting it takes it from both (Undo brings both back).
-  const twins = ids.map((i) => this.linked(this.item(i))).filter((t): t is Item => !!t);
+  // It's one thing in several places: deleting it takes it from all of them (Undo brings them back).
+  const twins = ids.flatMap((i) => this.copies(this.item(i)));
   const all = [...ids, ...twins.flatMap((t) => [t.id, ...this.descendants(t.id).map((d) => d.id)])];
   this.store.batch(() => {
     for (const i of all) this.store.mutate('item', i, { deleted: true });

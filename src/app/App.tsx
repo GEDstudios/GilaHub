@@ -4,6 +4,7 @@ import { IdeaTag } from './components/Ideas';
 import { NotesLayer } from './components/Notes';
 import { Arrivals } from './components/Arrivals';
 import { SearchLayer } from './components/SearchLayer';
+import { provideFolderMenu } from './menus';
 import { openSearch } from './search';
 import { pendingDraft, QuickAddSheet } from './components/QuickAddSheet';
 import { TabBar } from './components/TabBar';
@@ -11,7 +12,7 @@ import { RuntimeProvider, useHub } from './context';
 import { usePrefs } from './usePrefs';
 import { currentPath, navigate, useRoute } from './router';
 import { ItemScreen } from './screens/ItemScreen';
-import { FolderScreen } from './screens/FolderScreen';
+import { FolderMenu, FolderScreen } from './screens/FolderScreen';
 import { Folders } from './screens/Folders';
 import { Onboarding } from './screens/Onboarding';
 import { Settings } from './screens/Settings';
@@ -63,6 +64,11 @@ function Shell() {
   // Something was being written in New when the app reloaded: open it again, as it was.
   const hub = useHub();
   const { openSheet } = useOverlays();
+  // A right click on a folder's card, anywhere, opens the menu its page has (menus.ts).
+  useEffect(() => {
+    provideFolderMenu((listId) => openSheet((close) => <FolderMenu listId={listId} onClose={close} />));
+    return () => provideFolderMenu(null);
+  }, [openSheet]);
   useEffect(() => {
     const draft = pendingDraft(hub);
     if (draft) openSheet((close) => <QuickAddSheet onClose={close} restore={draft} />);

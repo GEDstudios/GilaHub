@@ -205,6 +205,8 @@ export interface Item {
    * "doorknob" on Home shopping): each points at the other, and ticking one ticks both.
    */
   linkId?: string | null;
+  /** One thing in several places: every copy carries the same key (the first one's id). Two copies also point at each other with `linkId`, as before there could be more. */
+  linkKey?: string | null;
   createdAt: number;
   createdBy: string;
   deleted?: boolean;
