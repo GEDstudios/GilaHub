@@ -88,7 +88,7 @@ export function Folders() {
           lean={folderLean}
           label={(id) => hub.list(id)?.name ?? ''}
           outside={outside}
-          hint={!arranging && lists.length > 1 ? <PullHint rest="folder" /> : undefined}
+          hint={!arranging && lists.length > 1 ? <PullHint rest /> : undefined}
           renderOverlay={(id, { outside }) => {
             const l = hub.list(id);
             // Rested on a folder: small, going in. Over the bar: the tab it'll be.

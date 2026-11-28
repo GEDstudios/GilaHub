@@ -225,6 +225,11 @@ li.row:has(> .dropgap) {
   animation: fade-in var(--dur-base) var(--ease) 320ms both;
 }
 
+/* "Hold to nest" is there at once: by the time a hand has moved, it has stopped being useful. */
+.lift__hint:has(.pullhint--rest) {
+  animation: none;
+}
+
 .pullhint {
   display: inline-flex;
   align-items: center;

@@ -777,7 +777,7 @@ function SubFolders({ list }: { list: List }) {
         lean={folderLean}
         label={(id) => hub.list(id)?.name ?? ''}
         outside={outside}
-        hint={subs.length > 1 ? <PullHint rest="folder" /> : undefined}
+        hint={subs.length > 1 ? <PullHint rest /> : undefined}
         renderOverlay={(id, { outside: away }) => {
           const l = hub.list(id);
           // Over the path: small, going in. Over the bar: the tab it'll be.
