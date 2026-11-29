@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { LINE_COLORS, type LineColor } from '../../core/model';
+import { LINE_COLORS, THING_COLORS, type LineColor } from '../../core/model';
 import { replay } from '../ui/flip';
 import { haptic } from '../ui/haptics';
 import { Sheet } from '../ui/overlays';
@@ -55,13 +55,26 @@ export function OptRow({
   );
 }
 
+/**
+ * A task's or a subtask's colour: every colour a thing can be, white first in mind: on a task
+ * white is "none of its own" (its row plain, its card its folder's), so it's what shows picked
+ * until one is, and picking it takes the colour off.
+ */
+export function TaskSwatches({ value, onChange }: { value: LineColor | null | undefined; onChange: (c: LineColor | null) => void }) {
+  return <Swatches colors={THING_COLORS} value={value ?? 'white'} onChange={(c) => onChange(c === 'white' ? null : c)} />;
+}
+
 /** One thing a "…" menu can do. It runs after the sheet closes. */
 type Action = { icon: IconName; title: string; sub?: ReactNode; danger?: boolean; hidden?: boolean; run: () => void };
 
-/** A "…" menu: a sheet of actions, each one row; tapping one closes the sheet and does it. */
-export function ActionSheet({ title, actions, onClose }: { title: string; actions: Action[]; onClose: () => void }) {
+/**
+ * A "…" menu: a sheet of actions, each one row; tapping one closes the sheet and does it.
+ * `head`: something to pick from above the rows (a task's colour).
+ */
+export function ActionSheet({ title, actions, onClose, head }: { title: string; actions: Action[]; onClose: () => void; head?: ReactNode }) {
   return (
     <Sheet onClose={onClose} title={title}>
+      {head ? <div className="sheet__pick">{head}</div> : null}
       <div className="group">
         {actions
           .filter((a) => !a.hidden)
@@ -105,13 +118,24 @@ export function SwitchRow({ icon, title, sub, on, onChange, label, panel }: { ic
 }
 
 /**
- * Six colors, as round dots. A `taken` color (my person's) shows their initial and can't be
+ * Colors, as round dots: a person's six, or with `colors` every one a folder, a task or a
+ * subtask can be (THING_COLORS). A `taken` color (my person's) shows their initial and can't be
  * picked: a tap shakes it.
  */
-export function Swatches({ value, onChange, taken }: { value: LineColor; onChange: (c: LineColor) => void; taken?: Array<{ color: LineColor; name: string; initial: string }> }) {
+export function Swatches({
+  value,
+  onChange,
+  taken,
+  colors = LINE_COLORS,
+}: {
+  value: LineColor;
+  onChange: (c: LineColor) => void;
+  taken?: Array<{ color: LineColor; name: string; initial: string }>;
+  colors?: LineColor[];
+}) {
   return (
     <div className="swatches swatches--big" role="radiogroup" aria-label="Color">
-      {LINE_COLORS.map((c) => {
+      {colors.map((c) => {
         const owner = c !== value ? taken?.find((t) => t.color === c) : undefined;
         return (
           <button

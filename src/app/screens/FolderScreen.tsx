@@ -2,7 +2,7 @@ import { PlaceTree } from '../components/PlaceTree';
 import { PathCrumbs, folderPath } from '../components/PathCrumbs';
 import { openSearch } from '../search';
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import type { Item, List, TaskTemplate } from '../../core/model';
+import { THING_COLORS, type Item, type List, type TaskTemplate } from '../../core/model';
 import { Lens, useFilter } from '../components/Filter';
 import { useAddAction } from '../addAction';
 import { ListVisOptions } from '../components/FolderFields';
@@ -409,7 +409,7 @@ function FolderHero({ list, sub }: { list: List; sub: ReactNode }) {
       </div>
       {open === 'color' ? (
         <div className="panel hero__pick">
-          <Swatches value={list.color} onChange={(color) => hub.updateList(list.id, { color })} />
+          <Swatches colors={THING_COLORS} value={list.color} onChange={(color) => hub.updateList(list.id, { color })} />
         </div>
       ) : null}
       {open === 'vis' ? (

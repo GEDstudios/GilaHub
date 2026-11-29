@@ -5,7 +5,13 @@ import { Icon, type IconName } from './Icon';
 import { G } from './glyphs';
 
 export const lineVars = (c: LineColor | undefined): CSSProperties =>
-  ({ '--c': c ? `var(--${c})` : 'var(--tile-2)', '--c-soft': c ? `var(--${c}-soft)` : 'var(--tile)' }) as CSSProperties;
+  ({
+    '--c': c ? `var(--${c})` : 'var(--tile-2)',
+    '--c-soft': c ? `var(--${c}-soft)` : 'var(--tile)',
+    // White on the near-white page: a card of it gets a hairline, and its round buttons (white
+    // glass on every other colour) go gray, or neither would show.
+    ...(c === 'white' ? { '--c-edge': 'var(--line)', '--card-btn': 'var(--tile)', '--card-btn-hover': 'var(--tile-2)' } : {}),
+  }) as CSSProperties;
 
 /** A person's icon light (--me-light, --them): their color, with lemon standing in for ink. */
 export const lightVar = (c: LineColor): string => `var(--${c === 'ink' ? 'lemon' : c})`;

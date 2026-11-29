@@ -13,6 +13,7 @@ import { Icon } from '../ui/Icon';
 import { Sheet, useOverlays } from '../ui/overlays';
 import { useBackGuard } from '../ui/backGuard';
 import { lineVars, Button, GlyphButton, useNudge } from '../ui/primitives';
+import { TaskSwatches } from './pickers';
 import { setHighlight } from '../highlights';
 import { pickPhoto } from './Photos';
 import { STOCK_START, StockSteppers, type StockLevels } from './StockCount';
@@ -23,7 +24,7 @@ import { listChip, tagChip, useCompose, type ComposeSeed } from './QuickAdd';
 import type { Field } from '../draft';
 import { G } from '../ui/glyphs';
 import type { Hub } from '../../core/hub';
-import { isStocked } from '../../core/model';
+import { isStocked, type LineColor } from '../../core/model';
 
 /**
  * A thing half-written in New is kept on this device while the sheet is open, so a reload (an
@@ -39,6 +40,8 @@ interface More {
   stock: StockLevels | null;
   ongoing: boolean;
   star: boolean;
+  /** Its own colour (unset: none). */
+  color?: LineColor | null;
 }
 const NO_MORE: More = { note: '', stock: null, ongoing: false, star: false };
 
@@ -271,6 +274,7 @@ function Composer({
               // (Counted and with enough in, it isn't a task: the hub leaves it out of Ongoing.)
               if (more.ongoing && !c.parent) hub.setOngoing(id, true);
               if (more.star) setHighlight(id, true);
+              if (more.color) hub.updateItem(id, { color: more.color });
             }
           : undefined,
     });
@@ -361,6 +365,14 @@ function Composer({
         ]),
     { key: 'star', label: more.star ? 'In Highlights' : 'Highlight', icon: G.highlight, set: more.star, late: true, toggle: () => setMore((m) => ({ ...m, star: !m.star })) },
     {
+      key: 'color',
+      label: 'Color',
+      lead: <span className="echip__dot" style={lineVars(more.color ?? 'white')} />,
+      set: !!more.color,
+      late: true,
+      panel: () => <TaskSwatches value={more.color} onChange={(color) => setMore((m) => ({ ...m, color }))} />,
+    },
+    {
       key: 'photo',
       label: photos.length > 1 ? `${photos.length} photos` : 'Photo',
       icon: G.photo,
@@ -397,7 +409,7 @@ function Composer({
         }
       }}
     >
-      <div className={`ccard ccard--lg composer__card ${nudged && !title ? 'is-nudged' : ''}`} style={lineVars(dest?.color)}>
+      <div className={`ccard ccard--lg composer__card ${nudged && !title ? 'is-nudged' : ''}`} style={lineVars(more.color ?? dest?.color)}>
         <span className="ccard__top">
           <textarea
             ref={field}

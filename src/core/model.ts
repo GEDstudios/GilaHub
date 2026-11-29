@@ -11,10 +11,20 @@ export type Table = 'member' | 'list' | 'item' | 'log' | 'memory' | 'store' | 's
 export type Scope = 'h' | `p:${string}`;
 
 /** Palette ids — the Tasky color system (see docs/02-BRAND.md). */
-export type LineColor = 'lemon' | 'pink' | 'lilac' | 'sky' | 'mint' | 'amber' | 'orange' | 'ink';
+export type LineColor = 'lemon' | 'pink' | 'lilac' | 'sky' | 'mint' | 'amber' | 'peach' | 'sage' | 'powder' | 'gray' | 'white' | 'orange' | 'ink';
 
-/** The colors offered in pickers. 'orange' and 'ink' stay valid for older data. */
+/**
+ * The six the app began with. A person's colour is one of these (it lights their icons and
+ * fills their name tag, so it has to show), and a new folder starts on one. 'orange' and 'ink'
+ * stay valid for older data.
+ */
 export const LINE_COLORS: LineColor[] = ['lemon', 'pink', 'lilac', 'sky', 'mint', 'amber'];
+
+/** Five quiet ones: three pastels, gray and white. With the six, what a folder, a task or a subtask can be. */
+export const QUIET_COLORS: LineColor[] = ['peach', 'sage', 'powder', 'gray', 'white'];
+
+/** Every colour a folder, a task or a subtask can be given. */
+export const THING_COLORS: LineColor[] = [...LINE_COLORS, ...QUIET_COLORS];
 
 export interface Member {
   id: string;
@@ -164,6 +174,8 @@ export interface Item {
   private?: boolean;
   /** Urgent / important flag. */
   urgent?: boolean;
+  /** Its own colour: its row, and its card on its page. Unset: as it comes (its row plain, its card its folder's). */
+  color?: LineColor | null;
   /** Who last turned urgent on (the other one's Shopping flashes it). */
   urgentBy?: string | null;
   /** Shopping: who brought it back onto the list, and when (a re-added staple; a first add is createdBy/createdAt). */

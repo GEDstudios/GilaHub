@@ -113,12 +113,6 @@
   gap: 4px;
 }
 
-/* (Each subtask is a gray tile of its own here: no well under them. A subtask's own, inside its
-   tile, do get one: row-swipe.css.) */
-.rows--cards > .row > .rows--sub {
-  background: transparent;
-}
-
 .rows--cards .rows--sub .row,
 .rows--cards .rows--sub .row:hover,
 .main .rows--cards .rows--sub .row {
@@ -178,6 +172,29 @@
 
   .rows--cards .rows--sub .row__more {
     display: none;
+  }
+}
+
+/* The › that goes into a card's task: in its top corner, last. The three dots, and whatever else
+   the corner shows, step aside for it. */
+.rows--cards > .row > .row__open {
+  position: absolute;
+  top: 6px;
+  right: 4px;
+  margin: 0;
+}
+
+.rows--cards > .row:has(> .row__open) > .row__trail {
+  margin-right: 24px;
+}
+
+@media (pointer: coarse) {
+  .rows--cards > .row:has(> .row__open) > .row__more {
+    right: 28px;
+  }
+
+  .rows--cards > .row:has(> .row__open):has(> .row__more) > .row__trail {
+    margin-right: 48px;
   }
 }
 

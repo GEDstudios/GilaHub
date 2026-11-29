@@ -157,8 +157,8 @@ li.row.is-lit {
 }
 
 /*
- * A subtask under its task (unfolded there, or on its task's page) is renamed where it is: a tap
- * on the row puts the cursor in its name, and the › at its end goes in.
+ * A task or a subtask is renamed where it is: a tap on its row puts the cursor in its name, and
+ * the › at its end goes in. (Not among what a search found: there a tap goes to it.)
  */
 .row--rename .row__title {
   cursor: text;
@@ -217,6 +217,50 @@ li.row.is-lit {
 
 .row__open .icon {
   --s: 16;
+}
+
+/*
+ * A task or a subtask with a colour of its own: its row is that colour. The colour is a layer of
+ * the row's own, under what's in it (ItemRow, .row__tint), so nothing a list does to a row's
+ * background (under the mouse, pressed, in a drag, on a computer's flat lists) takes it away.
+ * Its subtasks, unfolded in it, sit on it too, unless they have one of their own.
+ */
+.row--colored {
+  isolation: isolate;
+}
+
+.row__tint {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--row);
+  pointer-events: none;
+  transition: filter var(--dur-quick) var(--ease);
+}
+
+/* Pressed, or the one the arrows are on: a shade deeper (its own shade, not the list's gray). */
+.row--colored.row--tap:active:not(:has(.row--nested:active)) > .row__tint,
+li.row--colored.is-lit > .row__tint {
+  filter: brightness(0.95);
+}
+
+@media (hover: hover) {
+  html:not(.is-dragging) .row--colored.row--tap:hover:not(:has(.row--nested:hover)) > .row__tint {
+    filter: brightness(0.96);
+  }
+
+  .row--colored .row__open:hover {
+    background: var(--card-btn);
+  }
+}
+
+/* On a colour the grays go to ink, thinned: they read on every one of them. */
+.row--colored .row__meta,
+.row--colored .row__more,
+.row--colored .row__open,
+.row--colored.is-done .row__title {
+  color: rgb(10 10 4 / 0.72);
 }
 
 .row.is-done .row__title {

@@ -66,9 +66,9 @@ interface ItemRowProps {
   dragProps?: Record<string, unknown>;
   /** A subtask unfolded under its task: no swipe; held, it can be dragged anywhere in the list. */
   nested?: boolean;
-  /** A subtask on its task's page. There, as unfolded under its task, a tap writes its name in place and › goes in. */
-  sub?: boolean;
-  /** Its folder's name goes to the folder (off where a tap anywhere should open the task: Today). */
+  /** Among what a search found: a tap goes to it (everywhere else a tap writes its name, and › goes in). */
+  tapOpens?: boolean;
+  /** Its folder's name goes to the folder (off on Today: there it's only words). */
   listLink?: boolean;
   /** In the Ongoing card: swipe it left to take it out (no "Ongoing" mark: it's where it says). */
   inTray?: boolean;
@@ -88,7 +88,7 @@ export const ItemRow = memo(function ItemRow({
   liClass,
   dragProps,
   nested,
-  sub,
+  tapOpens,
   listLink = true,
   inTray,
 }: ItemRowProps) {
@@ -234,9 +234,9 @@ export const ItemRow = memo(function ItemRow({
   const photo = hub.photosOf(`item:${item.id}`)[0];
   const thumb = photo ? hub.shotOf('photo', photo.id) : null;
 
-  // A subtask under its task is renamed where it is: a tap puts the cursor in its name, right
-  // where the finger was. Going in is the › at its end, or a second tap straight after the first.
-  const rename = (nested || sub) && !readonly;
+  // A task or a subtask is renamed where it is: a tap puts the cursor in its name, right where
+  // the finger was. Going in is the › at its end, or a second tap straight after the first.
+  const rename = !tapOpens && !readonly;
   const [caret, setCaret] = useState<number | null>(null);
   const titleEl = useRef<HTMLSpanElement>(null);
   const tapped = useRef(0);
@@ -262,14 +262,17 @@ export const ItemRow = memo(function ItemRow({
   return (
     <li
       ref={setRefs}
-      style={liStyle}
+      style={item.color ? ({ ...liStyle, '--row': `var(--${item.color})` } as CSSProperties) : liStyle}
       {...dragProps}
       data-settle={item.id}
       data-id={item.id}
-      className={`row row--tap ${item.done ? 'is-done' : ''} ${item.submittedAt && !item.done ? 'is-pending' : ''} ${readonly ? 'row--readonly' : ''} ${fresh ? 'row--fresh row--flash' : flash ? 'row--flash' : ''} ${settling ? 'is-settling' : ''} ${unfolded ? 'row--unfolded' : ''} ${nested ? 'row--nested' : ''} ${rename ? 'row--rename' : ''} ${caret !== null ? 'is-writing' : ''} ${liClass ?? ''}`}
+      className={`row row--tap ${item.done ? 'is-done' : ''} ${item.submittedAt && !item.done ? 'is-pending' : ''} ${readonly ? 'row--readonly' : ''} ${fresh ? 'row--fresh row--flash' : flash ? 'row--flash' : ''} ${settling ? 'is-settling' : ''} ${unfolded ? 'row--unfolded' : ''} ${nested ? 'row--nested' : ''} ${rename ? 'row--rename' : ''} ${caret !== null ? 'is-writing' : ''} ${item.color ? 'row--colored' : ''} ${liClass ?? ''}`}
       onClick={onRow}
       onContextMenu={menu ? onRightClick(menu) : undefined}
     >
+      {/* Its own colour, behind everything in it (a layer of its own: whatever the list does to a
+          row's background, under the mouse or in a drag, its colour stays). */}
+      {item.color ? <span className="row__tint" aria-hidden="true" /> : null}
       {/* What letting go of a swipe will do, in the space the row uncovers. */}
       {intoOngoing ? (
         <span className="row__swipe row__swipe--right" aria-hidden="true">

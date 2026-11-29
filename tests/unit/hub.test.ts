@@ -594,6 +594,29 @@ describe('one thing in more than two places', () => {
   });
 });
 
+describe('a colour of its own', () => {
+  it('is on a task or a subtask when given, comes off again, and goes along with a duplicate', async () => {
+    const { guy, hila } = await couple();
+    const todo = listNamed(guy, 'To do').id;
+    const plain = guy.addItem(todo, { title: 'Plain' });
+    // None given: the field isn't there at all (its row is plain, its card its folder's).
+    expect('color' in guy.item(plain)!).toBe(false);
+    const a = guy.addItem(todo, { title: 'Party', color: 'peach' });
+    const kid = guy.addItem(todo, { title: 'Cake', parentId: a });
+    const undo = guy.updateItem(kid, { color: 'sage' });
+    await sync(guy, hila);
+    expect(hila.item(a)!.color).toBe('peach');
+    expect(hila.item(kid)!.color).toBe('sage');
+    const copy = guy.duplicate(a)!;
+    expect(guy.item(copy)!.color).toBe('peach');
+    expect(guy.childrenOf(copy).map((k) => k.color)).toEqual(['sage']);
+    undo();
+    expect(guy.item(kid)!.color ?? null).toBe(null);
+    guy.updateItem(a, { color: null });
+    expect(guy.item(a)!.color).toBe(null);
+  });
+});
+
 describe('a duplicate, somewhere else', () => {
   it('goes where it is sent with its subtasks, and next to the original when nowhere is said', async () => {
     const guy = await person('guy');

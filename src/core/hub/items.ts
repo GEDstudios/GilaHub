@@ -78,6 +78,8 @@ Hub.prototype.addItem = function (this: Hub, listId: string, input: NewItem): st
     turn: input.assignee === 'turns' ? this.meId : null,
     urgent: input.urgent ?? false,
     urgentBy: input.urgent ? this.meId : null,
+    // (Only when it has one: a task with none carries no such field at all.)
+    ...(input.color ? { color: input.color } : {}),
     tags: [...new Set(input.tags ?? this.suggestTags(input.title, listId).auto)].filter((t) => this.ensureTag(t)),
     // Added to someone's "Mine" folder: it's still theirs — unless I say whose it is.
     owner:
@@ -192,6 +194,7 @@ Hub.prototype.duplicate = function (this: Hub, id: string, to?: { listId: string
       repeat: src.repeat,
       assignee: src.assignee,
       urgent: src.urgent,
+      color: src.color,
       visibility: this.visibilityOf(src),
     });
     for (const c of this.childrenOf(src.id)) copy(c, nid);

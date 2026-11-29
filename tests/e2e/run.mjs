@@ -344,7 +344,7 @@ try {
     await guy.goto(`${url}/lists`);
     await guy.locator('.foldercard__name', { hasText: /^To do$/ }).click();
     await addVia(guy, ['Ring for Hila 💍', 'Book dinner friday']);
-    await guy.locator('.row__title', { hasText: 'Ring for Hila' }).click();
+    await guy.locator('li.row', { hasText: 'Ring for Hila' }).locator(':scope > .row__open').click();
     await guy.locator('.echip', { hasText: 'Ours' }).click();
     await guy.getByRole('radio', { name: /^private/i }).click();
     await shot(guy, '08-private-item');
@@ -1023,7 +1023,7 @@ try {
     await shot(guy, '12a-subtask-pick');
     await guy.locator('.composer__input').press('Enter');
     await guy.locator('.composer').waitFor({ state: 'detached', timeout: 5000 });
-    await guy.locator('li.row', { hasText: 'Passport' }).locator('.row__title').click();
+    await guy.locator('li.row', { hasText: 'Passport' }).locator(':scope > .row__open').click();
     await guy.locator('li.row', { hasText: 'Visa photos' }).waitFor({ timeout: 3000 });
     await addVia(guy, ['Check the expiry']);
     // (A subtask's name is written in where it is: its › is what goes in.)
@@ -1039,7 +1039,7 @@ try {
     // Still on Next trip. Into Packing, then its task.
     await guy.locator('.foldercard__name', { hasText: /^Packing$/ }).click();
     await guy.getByRole('heading', { name: 'Packing', level: 1 }).waitFor({ timeout: 5000 });
-    await guy.locator('li.row', { hasText: 'Passport' }).locator('.row__title').click();
+    await guy.locator('li.row', { hasText: 'Passport' }).locator(':scope > .row__open').click();
     await guy.locator('.hero--item').waitFor({ timeout: 5000 });
     const path = () => guy.locator('.crumbs--path .crumbs__go').allInnerTexts().then((t) => t.join(' ').replace(/\s+/g, ' ').trim());
     // The path is only a path: nothing in it but its steps.
@@ -1270,7 +1270,7 @@ try {
     await guy.getByRole('heading', { name: 'Chores', level: 1 }).waitFor();
     await addVia(guy, ['Dish soap']);
     // Count it (2 to start, buy at 1): stocked up it isn't a task, so no Ongoing; at 1 it is.
-    await guy.locator('li.row .row__title', { hasText: 'Dish soap' }).click();
+    await guy.locator('li.row', { hasText: 'Dish soap' }).locator(':scope > .row__open').click();
     await guy.locator('.echip--expand').click();
     await guy.locator('.echip', { hasText: 'Stock' }).click();
     await guy.getByRole('button', { name: 'Have: one less' }).waitFor({ timeout: 3000 });
@@ -1331,7 +1331,7 @@ try {
     await guy.locator('.composer .echip', { hasText: /^Highlight/ }).click();
     await guy.locator('.composer__add').click();
     await guy.locator('.composer').waitFor({ state: 'detached', timeout: 5000 });
-    await guy.locator('.row__title', { hasText: 'Now it has a name' }).first().click();
+    await guy.locator('li.row', { hasText: 'Now it has a name' }).first().locator(':scope > .row__open').click();
     await guy.locator('textarea.notes').waitFor({ timeout: 5000 });
     if ((await guy.locator('textarea.notes').inputValue()) !== 'And a note from the start') throw new Error('the note written in New is not on the task');
     if (!(await guy.getByRole('button', { name: 'In your Highlights' }).count())) throw new Error('the star set in New is not on the task');
@@ -1424,7 +1424,7 @@ try {
     await guy.getByRole('heading', { name: 'To do', level: 1 }).waitFor({ timeout: 5000 });
     const folder = guy.url();
     await addVia(guy, ['Plan the party']);
-    await guy.locator('.row__title', { hasText: 'Plan the party' }).first().click();
+    await guy.locator('li.row', { hasText: 'Plan the party' }).first().locator(':scope > .row__open').click();
     for (const kid of ['Invite people', 'Write the list', 'Ask for addresses']) {
       const add = guy.getByPlaceholder('Add a subtask').first();
       await add.fill(kid);
@@ -1480,7 +1480,7 @@ try {
     if (await row('Write the list').count()) throw new Error('folding a subtask left its own in sight');
   });
 
-  await check('A subtask is renamed where it is: a tap writes its name (Enter keeps it, Undo and Esc put it back); its ›, or a second tap, goes in', async () => {
+  await check('A task or a subtask is renamed where it is: a tap writes its name (Enter keeps it, Undo and Esc put it back); its ›, or a second tap, goes in', async () => {
     const row = (t) => guy.locator('li.row', { has: guy.locator(':scope > .row__body .row__title', { hasText: t }) });
     const name = (t) => row(t).first().locator(':scope > .row__body .row__title');
     const here = guy.url();
@@ -1505,7 +1505,7 @@ try {
     await guy.keyboard.press('Escape');
     await guy.waitForTimeout(300);
     if ((await guy.locator('.row__title', { hasText: 'zzz' }).count()) || guy.url() !== here) throw new Error('Esc did not put the name back and stay');
-    // The task itself still opens on a tap; a subtask by its ›, keeping what was being written.
+    // Its › goes in, keeping what was being written.
     await guy.waitForTimeout(500);
     await name('Invite people').tap();
     await guy.keyboard.press('End');
@@ -1515,9 +1515,14 @@ try {
     if ((await guy.locator('.hero__titleinput').inputValue()) !== 'Invite people!') throw new Error('the › lost what was being written');
     await guy.locator('.hero__titleinput').fill('Invite people');
     await guy.locator('.hero__titleinput').press('Enter');
-    // On a task's own page its subtasks are written the same way; two taps go in.
+    // A task is written the same way (and on its page, so are its subtasks); two taps go in.
     await guy.goto(here);
     await name('Plan the party').tap();
+    await guy.waitForTimeout(250);
+    if (guy.url() !== here || !(await guy.evaluate(() => document.activeElement?.matches('.row__titleinput')))) throw new Error('a tap on a task did not write its name');
+    await guy.keyboard.press('Escape');
+    await guy.waitForTimeout(500);
+    await row('Plan the party').first().locator(':scope > .row__open').tap();
     await guy.waitForURL((u) => u.href !== here, { timeout: 5000 });
     const page = guy.url();
     const box = await name('Invite people').boundingBox();
@@ -1531,6 +1536,52 @@ try {
     await guy.touchscreen.tap(box.x + 20, box.y + box.height / 2);
     await guy.waitForURL((u) => u.href !== page, { timeout: 5000 });
     if ((await guy.locator('.hero__titleinput').inputValue()) !== 'Invite people') throw new Error('two taps on a subtask did not go into it');
+  });
+
+  await check('A colour of its own: a task and a subtask are coloured from their "…" menus; its card takes it; white takes it off; Hila sees it', async () => {
+    // (Still on Invite people's page, after two taps on it.)
+    await guy.goBack();
+    await guy.locator('.hero--item').waitFor({ timeout: 5000 });
+    const row = (p, t) => p.locator('li.row', { has: p.locator(':scope > .row__body .row__title', { hasText: t }) }).first();
+    const tint = (p, t) => row(p, t).evaluate((e) => { const l = e.querySelector(':scope > .row__tint'); return l ? getComputedStyle(l).backgroundColor : null; });
+    const pick = async (t, c) => {
+      await row(guy, t).locator(':scope > .row__more').click();
+      await guy.locator(`.sheet .swatch[aria-label="${c}"]`).click();
+      await guy.waitForTimeout(500);
+    };
+    // A subtask, from its row on its task's page.
+    await pick('Invite people', 'sage');
+    if ((await tint(guy, 'Invite people')) !== 'rgb(207, 230, 195)') throw new Error(`the subtask’s row is ${await tint(guy, 'Invite people')}, not sage`);
+    await guy.getByText('Color: sage').waitFor({ timeout: 3000 });
+    // The task, from the Color chip on its page: its card takes it.
+    const more = guy.locator('.echip--expand');
+    if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
+    await guy.locator('.echip', { hasText: 'Color' }).click();
+    await guy.locator('.panel .swatch[aria-label="peach"]').click();
+    await guy.waitForTimeout(300);
+    const card = await guy.locator('.hero--item').evaluate((e) => getComputedStyle(e).backgroundColor);
+    if (card !== 'rgb(255, 210, 191)') throw new Error(`the task’s card is ${card}, not peach`);
+    await shot(guy, '38b-colours-page');
+    await guy.keyboard.press('Escape');
+    // In its folder: the task's row is peach, and its subtask, unfolded in it, sage.
+    await guy.locator('.crumbs__go', { hasText: 'To do' }).click();
+    await guy.getByRole('heading', { name: 'To do', level: 1 }).waitFor({ timeout: 5000 });
+    if ((await tint(guy, 'Plan the party')) !== 'rgb(255, 210, 191)' || (await tint(guy, 'Invite people')) !== 'rgb(207, 230, 195)') throw new Error('in the folder the rows lost their colours');
+    await shot(guy, '38c-colours');
+    // My person sees them.
+    await hila.goto(guy.url());
+    await waitFor(async () => (await tint(hila, 'Plan the party')) === 'rgb(255, 210, 191)', 15000, 'Hila seeing the colour');
+    // White: none of its own again; Undo brings it back.
+    await pick('Plan the party', 'white');
+    if ((await tint(guy, 'Plan the party')) !== null) throw new Error('white did not take the colour off');
+    await guy.locator('.toast__action--undo').first().click();
+    await guy.waitForTimeout(500);
+    if ((await tint(guy, 'Plan the party')) !== 'rgb(255, 210, 191)') throw new Error('Undo did not bring the colour back');
+    // A folder can be any of the eleven; a person, one of the six.
+    await guy.locator('.hero').click({ position: { x: 150, y: 150 } });
+    const n = await guy.locator('.hero__pick .swatch').count();
+    if (n !== 11) throw new Error(`a folder is offered ${n} colours, not 11`);
+    await guy.keyboard.press('Escape');
   });
 
   let recoveryCode = null;

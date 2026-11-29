@@ -6,7 +6,7 @@ import { back, currentPath, href, navigate } from '../router';
 import { G } from '../ui/glyphs';
 import { Sheet, useOverlays } from '../ui/overlays';
 import { Choices, GlyphButton, TextButton } from '../ui/primitives';
-import { ActionSheet, OptRow } from './pickers';
+import { ActionSheet, OptRow, TaskSwatches } from './pickers';
 import { PlaceTree } from './PlaceTree';
 import { movedTo } from './TemplateAsk';
 
@@ -37,6 +37,16 @@ export function ItemMenu({ id, onClose }: { id: string; onClose: () => void }) {
     <ActionSheet
       title={item.title || 'More'}
       onClose={onClose}
+      // Its colour, first: a task or a subtask is coloured from its row, without going in.
+      head={
+        <TaskSwatches
+          value={item.color}
+          onChange={(color) => {
+            onClose();
+            toast(color ? `Color: ${color}` : 'No color of its own', { ms: 2200, undo: hub.updateItem(id, { color }) });
+          }}
+        />
+      }
       actions={[
         { icon: G.move, title: 'Move to…', run: () => openSheet((close) => <MoveSheet id={id} from={null} onClose={close} />) },
         { icon: G.linked, title: alsoLabel(hub, item), run: () => openSheet((close) => <AlsoSheet id={id} onClose={close} />) },

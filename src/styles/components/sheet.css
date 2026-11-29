@@ -126,6 +126,12 @@
   color: var(--text-2);
 }
 
+/* Something to pick from above a "…" menu's rows (a task's colour). */
+.sheet__pick {
+  margin: 0 0 var(--space-3);
+  padding: 0 2px;
+}
+
 .sheet__lede + .choices {
   margin-top: 0;
 }

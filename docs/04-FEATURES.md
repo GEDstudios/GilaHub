@@ -43,22 +43,27 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   Done. Its "…" menu holds the rare things: photo, task template, show tasks from other folders,
   move.
 - A task page: its path, its card (title, tick, star, photo), chips that open in place (date
-  with time, repeat, notify; urgent; who; who sees it; Ongoing; stock; tags), a note, photos,
+  with time, repeat, notify; urgent; who; who sees it; Ongoing; stock; tags; its colour), a note, photos,
   subtasks. Its "…" menu: move, also in other places (one thing in as many folders or tasks as
   wanted: ticked or renamed in one, it is in all, from the moment it's put there; each can be
   taken out of), duplicate (it asks where the copy goes: right here, another folder, or under
   another task), delete.
 - **Subtasks** nest without limit; a task shows n/m and unfolds its open ones in a list, and each
   of those unfolds its own the same way, as deep as they go (a level stays folded until opened).
-  Unfolded, they sit in a well a shade darker than their task (each level down, a shade more), so
-  tasks and subtasks tell apart at a glance. A subtask under its task (unfolded there, or on its
-  task's page) is renamed where it is: a tap puts the cursor in its name, right where the finger
-  was; Enter keeps it (with Undo), Esc puts it back. The › at its end goes in, and so does a
-  second tap straight after the first.
+- **Renaming where it is**: a tap on a task or a subtask, in any list, puts the cursor in its
+  name, right where the finger was; Enter keeps it (with Undo), Esc puts it back. The › at its
+  end goes in, and so does a second tap straight after the first. (Among what a search found, a
+  tap goes to it.)
+- **Colours**: a folder, a task or a subtask can be any of eleven: the six, three pastels
+  (peach, sage, powder), gray and white. A task's or subtask's colour is its row wherever it
+  shows, and its card on its page; white means none of its own (a plain row, its folder's card).
+  It's picked from its "…" menu (so without going in), from the Color chip on its page, or while
+  it's written. People keep the six.
 - **Adding** understands plain words in English and basic Hebrew (dates, times, repeats,
   `@name`, `#tag`, urgent) and shows what it understood as lit chips. Everything a task can have
   can be set while it's written: its folder, tags, date, who, who sees it, urgent, a note and
-  subtasks, and behind an arrow a count to keep stocked, Ongoing, a place in Highlights, photos.
+  subtasks, and behind an arrow a count to keep stocked, Ongoing, a place in Highlights, a
+  colour, photos.
   Enter on a subtask leaves the cursor there for the next. No duplicates: a thing
   already there says so; one ticked off comes back.
 - **Tags** with icons, mine to manage in Settings; a folder viewed by tag groups by them (a

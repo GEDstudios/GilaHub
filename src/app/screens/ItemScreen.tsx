@@ -11,6 +11,7 @@ import { addDays, humanDate, relativeAgo, today as todayStr } from '../../core/d
 import { isFlexible } from '../../smart/recurrence';
 import { Children } from '../components/Children';
 import { InlineEditor, useSummary } from '../components/InlineEditor';
+import { TaskSwatches } from '../components/pickers';
 import { notifyAsked, setUpReminders } from '../notify';
 import { freshAgain, putOff, useLater, useTick } from '../tick';
 import { QuickAddSheet } from '../components/QuickAddSheet';
@@ -150,7 +151,7 @@ export function ItemScreen({ id }: { id: string }) {
   }, [hub, id]);
 
   // What it was when I opened it: Back asks before leaving with changes (keep them, or put it back).
-  const tracked = ['title', 'notes', 'due', 'dueTime', 'repeat', 'remind', 'nag', 'assignee', 'urgent', 'private', 'owner', 'tags', 'needsOk'] as const;
+  const tracked = ['title', 'notes', 'due', 'dueTime', 'repeat', 'remind', 'nag', 'assignee', 'urgent', 'color', 'private', 'owner', 'tags', 'needsOk'] as const;
   const snapOf = (it: typeof item) => (it ? Object.fromEntries(tracked.map((k) => [k, it[k] ?? null])) : null);
   const [snap] = useState(() => snapOf(item));
   // The name being typed counts too (it's only saved once the field lets go).
@@ -183,7 +184,7 @@ export function ItemScreen({ id }: { id: string }) {
     },
   });
 
-  // Start here: "Tap me to open me" is done by opening it (ticked as you leave, after reading).
+  // Start here: "Open me" is done by opening it (ticked as you leave, after reading).
   useEffect(
     () => () => {
       const it = hub.item(id);
@@ -344,7 +345,7 @@ export function ItemScreen({ id }: { id: string }) {
           />
         }
       >
-        <div className={`hero hero--item ${item.done ? 'is-done' : ''}`} style={lineVars(list?.color)}>
+        <div className={`hero hero--item ${item.done ? 'is-done' : ''}`} style={lineVars(item.color ?? list?.color)}>
           <div className="hero__top">
             <AutoTitle value={item.title} onSave={(t) => hub.updateItem(id, { title: t })} readOnly={!editable} onDraft={setTitleDraft} />
             {item.stock != null ? <StockCount item={item} readonly={!editable} /> : <Check on={item.done} onToggle={onToggle} label={item.done ? 'Mark not done' : 'Mark done'} />}
@@ -416,6 +417,14 @@ export function ItemScreen({ id }: { id: string }) {
                   ]
                 : []),
               tagsChip,
+              // Its own colour: its row wherever it shows, and this card (white: none of its own).
+              {
+                key: 'color',
+                label: 'Color',
+                lead: <span className="echip__dot" style={lineVars(item.color ?? 'white')} />,
+                set: !!item.color,
+                panel: () => <TaskSwatches value={item.color} onChange={(color) => hub.updateItem(id, { color })} />,
+              },
             ]}
             more
             later={['who']}

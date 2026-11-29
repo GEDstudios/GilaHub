@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { usePanel } from '../ui/layers';
-import type { LineColor, Visibility } from '../../core/model';
+import { THING_COLORS, type LineColor, type Visibility } from '../../core/model';
 import { useHub } from '../context';
 import { listDefaultVis, visHint, visLabel, VIS_ICON, type VisChoice } from '../privacy';
 import { haptic } from '../ui/haptics';
@@ -67,7 +67,7 @@ export function FolderFields({ value, onChange }: { value: FolderLook; onChange:
         <EChip label="Color" lead={<span className="echip__dot" style={lineVars(value.color)} />} set open={open === 'color'} onToggle={() => toggle('color')} />
         {open === 'color' ? (
           <Panel>
-            <Swatches value={value.color} onChange={(color) => onChange({ color })} />
+            <Swatches colors={THING_COLORS} value={value.color} onChange={(color) => onChange({ color })} />
           </Panel>
         ) : null}
         <EChip label={visLabel(vis, hub.partner()?.name)} icon={VIS_ICON[vis]} set={value.visibility !== 'shared'} open={open === 'vis'} onToggle={() => toggle('vis')} />

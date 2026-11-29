@@ -117,7 +117,7 @@ function Layer() {
     its.length ? (
       <ul className="rows">
         {its.map((i, n) => (
-          <ItemRow key={i.id} item={i} showList liClass={from + n === lit ? 'is-lit' : undefined} />
+          <ItemRow key={i.id} item={i} showList tapOpens liClass={from + n === lit ? 'is-lit' : undefined} />
         ))}
       </ul>
     ) : null;

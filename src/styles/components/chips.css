@@ -472,6 +472,8 @@
   height: 36px;
   border-radius: 50%;
   background: var(--c);
+  /* (A faint rim of its own hue: white and the pastels still show on a white panel.) */
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 84%, var(--ink));
   transition:
     transform var(--dur-base) var(--spring),
     box-shadow var(--dur-quick) var(--ease);
@@ -483,6 +485,7 @@
 
 .swatch.is-on {
   box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--c) 84%, var(--ink)),
     0 0 0 2.5px var(--bg),
     0 0 0 4px var(--text);
 }
