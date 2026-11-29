@@ -20,8 +20,9 @@ import { watchers } from '../ui/watchers';
  * did it, left a note, a push landed). It drops in from the top as the thing itself, small:
  *   a task          its card in its folder's colour, with its real tick and one "later"
  *                   (an hour on, or tomorrow): done or put off right there, nothing to open;
- *   from my person  the same card in their colour, saying what they did ("Hila asks"), with the
- *                   one thing I'd answer: I'm on it (asks), the tick as my OK (did it);
+ *   from my person  the same card in their colour, saying what they did ("Hila asks", "Hila
+ *                   added", "Hila did it"), with the one thing I'd answer: I'm on it (asks), the
+ *                   tick as my OK (did it), the tick itself (added);
  *   a note          a small sticky, as it will be on its page;
  *   anything else   a line on ink (they're on a folder now, a few things at once).
  * Each kind has its own few notes (sounds.ts). Tap it to go there; flick it up, or let it be,
@@ -50,7 +51,7 @@ let seq = 1;
 const { tell: emit, watch } = watchers();
 
 /** The few notes each kind arrives with. */
-const VOICE: Partial<Record<NonNullable<Arrival['kind']>, SoundKind>> = { ask: 'ask', did: 'did', back: 'back', note: 'note', onit: 'onit', urgent: 'urgent' };
+const VOICE: Partial<Record<NonNullable<Arrival['kind']>, SoundKind>> = { ask: 'ask', did: 'did', back: 'back', note: 'note', onit: 'onit', urgent: 'urgent', added: 'added' };
 const voiceOf = (a: Arrival): SoundKind => (a.kind && VOICE[a.kind]) || (a.title.startsWith('⚡') ? 'urgent' : 'notify');
 
 export function announce(a: Arrival): void {
@@ -70,7 +71,7 @@ function dismiss(id: number) {
 /** "/i/abc" → "abc": a thing to do. */
 const itemOf = (url?: string) => (url ? /^\/i\/([A-Za-z0-9]+)$/.exec(url)?.[1] : undefined);
 
-const MARK: Partial<Record<NonNullable<Arrival['kind']>, IconName>> = { onit: G.ongoing, urgent: G.urgent, brief: G.today };
+const MARK: Partial<Record<NonNullable<Arrival['kind']>, IconName>> = { onit: G.ongoing, urgent: G.urgent, brief: G.today, added: G.add, did: G.done };
 
 /** How long it stays when left alone, and how far up a flick sends it away. */
 const STAY_MS = 7000;
@@ -150,11 +151,11 @@ function Card({ a, more }: { a: Shown; more: number }) {
   const extra = more ? <span className="arrival__more num">+{more}</span> : null;
 
   // A task, as itself: its card, its tick, and the one thing I'd do about it.
-  if (item && (kind === 'reminder' || kind === 'ask' || kind === 'did' || kind === 'back')) {
+  if (item && (kind === 'reminder' || kind === 'ask' || kind === 'did' || kind === 'back' || kind === 'added')) {
     const mine = kind === 'reminder';
     const list = hub.list(item.listId);
     const canTick = !item.done && hub.canEdit(item);
-    const who = mine ? null : from ? (kind === 'ask' ? `${from.name} asks` : kind === 'back' ? `${from.name}: not yet` : `${from.name} did it${a.ok && !item.done ? ' · OK?' : ''}`) : a.title;
+    const who = mine ? null : from ? (kind === 'ask' ? `${from.name} asks` : kind === 'added' ? `${from.name} added` : kind === 'back' ? `${from.name}: not yet` : `${from.name} did it${a.ok && !item.done ? ' · OK?' : ''}`) : a.title;
     const onIt = kind === 'ask' && canTick && !item.parentId && !isStocked(item) && !item.ongoingAt;
     return (
       <div className={`arrival arrival--task ${leaving ? 'is-leaving' : ''} ${item.done ? 'is-done' : ''}`} role="alert" style={{ ...lineVars(mine ? list?.color : (from?.color ?? list?.color)), ...lifted }} {...drag}>

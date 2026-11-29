@@ -11,6 +11,7 @@ import { authToken, keyring, loadSession, readableScopes } from '../core/session
 import { Store } from '../core/store';
 import { SyncClient } from '../core/sync';
 import { afterTick } from '../app/notify';
+import { Activity } from '../app/activity';
 import { ReminderSync } from '../app/reminders';
 import type { Runtime } from '../app/runtime';
 
@@ -33,6 +34,9 @@ export async function act(kind: Act, itemId: string, opts: { send?: boolean; fac
   if (!item) return null;
   let did = false;
   let said = '';
+  const rt: Runtime = { persistence, session, store, hub, sync: null, relay: true, ensureSync: async () => {}, onRelay: () => () => {} };
+  // What I tick off here, my person hears of, as from the app (said below, once it's sent).
+  const activity = new Activity(rt).start();
   if ((kind === 'done' || kind === 'ok') && !item.done && hub.canEdit(item)) {
     hub.toggle(itemId);
     did = true;
@@ -47,11 +51,14 @@ export async function act(kind: Act, itemId: string, opts: { send?: boolean; fac
     did = !!hub.item(itemId)?.ongoingAt;
     said = 'On it';
   }
+  activity.stop();
   await store.settled();
-  if (!did || opts.send === false) return { title: item.title, did, said };
+  if (!did || opts.send === false) {
+    activity.clear();
+    return { title: item.title, did, said };
+  }
 
   // Send it now, if the relay is there; if not, the app sends it next time it opens.
-  const rt: Runtime = { persistence, session, store, hub, sync: null, relay: true, ensureSync: async () => {}, onRelay: () => () => {} };
   try {
     const sync = new SyncClient(store, persistence, {
       apiBase: session.apiBase,
@@ -66,6 +73,7 @@ export async function act(kind: Act, itemId: string, opts: { send?: boolean; fac
     await until(() => store.outboxSize() === 0, 8000);
     // Done something they asked for: they hear about it, as from the app.
     if (kind === 'done' || kind === 'ok') afterTick(rt, hub, itemId);
+    await activity.flush();
     await new ReminderSync(rt).run();
     sync.stop();
   } catch {

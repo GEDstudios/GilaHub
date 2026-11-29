@@ -2,6 +2,7 @@ import { tourDone, tourList, tourWatch } from '../tour';
 import { updateReady } from '../update';
 import { useEffect } from 'react';
 import { afterTick } from '../notify';
+import { watchActivity } from '../activity';
 import { putOff } from '../tick';
 import { announce, sawItHappen, useArrivalWatch, type Arrival } from './Arrivals';
 import { openSearch } from '../search';
@@ -31,6 +32,8 @@ export function Duties() {
   const route = useRoute();
   const me = hub.me();
   useArrivalWatch(hub);
+  // What I add and tick off here, told to my person.
+  useEffect(() => watchActivity(rt), [rt]);
 
   // Start here: tick off what the data shows was done; when it's all done, bow out.
   useEffect(() => {

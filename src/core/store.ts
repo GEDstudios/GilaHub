@@ -7,6 +7,7 @@ const TABLES: Table[] = ['member', 'list', 'item', 'log', 'memory', 'store', 'se
 
 type Views = { [T in Table]: Map<string, TableTypes[T]> };
 type Listener = () => void;
+type WriteListener = (t: Table, id: string, before: Record<string, unknown>, after: Record<string, unknown>, fresh: boolean) => void;
 
 const recKey = (t: Table, id: string) => `${t}/${id}`;
 
@@ -34,6 +35,8 @@ export class Store {
     outboxRemove: [],
   };
   private depth = 0;
+  private writeWatchers = new Set<WriteListener>();
+  private hush = 0;
   private notifyQueued = false;
   private flushChain: Promise<void> = Promise.resolve();
   private readable: Set<Scope>;
@@ -97,7 +100,33 @@ export class Store {
    * Told of every local write, with what it changes from and to (field by field; `_s` is the
    * privacy scope) and whether the entity is new. For undo and redo (core/history.ts).
    */
-  onWrite: ((t: Table, id: string, before: Record<string, unknown>, after: Record<string, unknown>, fresh: boolean) => void) | null = null;
+  onWrite: WriteListener | null = null;
+
+  /**
+   * The same telling, for anyone else who needs to know what was just done here (the app tells
+   * my person what I added and ticked off: app/activity.ts). Told before the write shows in
+   * `get` and `all`, so those still give the thing as it was.
+   */
+  watchWrites(fn: WriteListener): () => void {
+    this.writeWatchers.add(fn);
+    return () => this.writeWatchers.delete(fn);
+  }
+
+  /** The app's own upkeep, not something a person did: nobody is told of the writes made in `fn`. */
+  quiet<R>(fn: () => R): R {
+    this.hush++;
+    try {
+      return fn();
+    } finally {
+      this.hush--;
+    }
+  }
+
+  private wrote(t: Table, id: string, before: Record<string, unknown>, after: Record<string, unknown>, fresh: boolean): void {
+    if (this.hush) return;
+    this.onWrite?.(t, id, before, after, fresh);
+    for (const fn of this.writeWatchers) fn(t, id, before, after, fresh);
+  }
 
   /** Raw record (including deleted entities) — for undo and debugging. */
   record(t: Table, id: string): EntityRecord | undefined {
@@ -137,7 +166,7 @@ export class Store {
       rec.v[name] = val;
       rec.c[name] = h;
     }
-    this.onWrite?.(t, id, was, f, fresh);
+    this.wrote(t, id, was, f, fresh);
     const op: Op = { t, id, f, h };
     this.enqueue({ cid: newId(12), s: this.scopeOf(t, id), op });
     this.touch(rec);
@@ -161,7 +190,7 @@ export class Store {
     if (scope === 'h') return;
     const h = this.clock.now();
     const rec: EntityRecord = { t, id, v: { _s: scope }, c: { _s: h } };
-    this.onWrite?.(t, id, {}, { _s: scope }, true);
+    this.wrote(t, id, {}, { _s: scope }, true);
     this.records.set(recKey(t, id), rec);
     this.enqueue({ cid: newId(12), s: scope, op: { t, id, f: { _s: scope }, h } });
     this.touch(rec);
@@ -173,7 +202,7 @@ export class Store {
    * op, so it doesn't matter who runs it or how often, they agree before they've even heard from
    * each other, and anything written after `h` still wins. A field whose clock is already at
    * or past `h` is left alone. Returns whether anything changed. This is upkeep, not something
-   * a person did: `onWrite` isn't told, so it is never an undo step.
+   * a person did: nobody is told (`onWrite`, `watchWrites`), so it is never an undo step.
    */
   amend<T extends Table>(t: T, id: string, fields: Partial<TableTypes[T]> & Record<string, unknown>, h: string): boolean {
     const rec = this.records.get(recKey(t, id));
@@ -200,7 +229,7 @@ export class Store {
     const prev = this.scopeOf(t, id);
     if (prev === next) return;
     const h = this.clock.now();
-    this.onWrite?.(t, id, { _s: prev }, { _s: next }, false);
+    this.wrote(t, id, { _s: prev }, { _s: next }, false);
     rec.v._s = next;
     rec.c._s = h;
     this.enqueue({ cid: newId(12), s: prev, op: { t, id, f: { _s: next }, h } });

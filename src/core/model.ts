@@ -25,6 +25,8 @@ export interface Member {
   shopAlerts?: boolean;
   /** Wants a push when the partner asks for something, or does what I asked (default on). The sender reads it. */
   requestAlerts?: boolean;
+  /** Wants a push when the partner adds something or ticks something off, with its name (default on). The sender reads it. */
+  activityAlerts?: boolean;
   /** My bottom bar, between Today and Folders, in order, no practical limit: 'shop', 'chores', 'search' or 'l:<listId>'. */
   tabs?: string[];
   /** My recovery code's id on the relay (from the code; it can't give the code back), and when it was made. */

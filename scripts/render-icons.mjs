@@ -49,7 +49,7 @@ await png(iconSvg({ scale: 0.78 }), 512, 'maskable-512.png');
 // ---- Each notification kind's small mark for the status bar (sw.js): the app's own glyph for
 // that meaning, alone, as a white shape (Android tints it).
 const glyphSrc = readFileSync(resolve(root, 'src/app/ui/icons.gen.ts'), 'utf8');
-const MARKS = { reminder: 'bell', urgent: 'urgent', ask: 'request', did: 'check', back: 'arrow-back', note: 'note', onit: 'play-circle', brief: 'sun' };
+const MARKS = { reminder: 'bell', urgent: 'urgent', ask: 'request', did: 'check', back: 'arrow-back', note: 'note', onit: 'play-circle', brief: 'sun', added: 'plus' };
 for (const [kind, name] of Object.entries(MARKS)) {
   const m = new RegExp(`'${name}': \\[(?:null|'[^']*'), '([^']*)'\\]`).exec(glyphSrc);
   if (!m) throw new Error(`no glyph ${name}`);

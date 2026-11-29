@@ -186,13 +186,14 @@ function linesOf(g, text, width, max) {
  * The picture a phone shows when the notification is opened out: the thing itself, as it is in
  * the app. A task is its card in its folder's colour (my person's, when it's from them): its
  * tick ring, its name in the serif, and under it its folder's mark with when and where; a line
- * over the name says what my person did ("Hila asks"). A note is a sticky with its words.
+ * over the name says what my person did ("Hila asks", "Hila added to Shopping"). A note is a
+ * sticky with its words.
  * Hebrew reads from the right. Nothing drawable (no canvas, no fonts): no picture, and the
  * notification is as it was.
  */
 async function card(note, fallbackGlyph) {
   const kind = note.kind;
-  const task = itemUrl(note.url) && (kind === 'reminder' || kind === 'ask' || kind === 'did' || kind === 'back' || !kind);
+  const task = itemUrl(note.url) && (kind === 'reminder' || kind === 'ask' || kind === 'did' || kind === 'back' || kind === 'added' || !kind);
   if ((!task && kind !== 'note' && kind !== 'test') || typeof OffscreenCanvas === 'undefined') return null;
   if (!(await loadFonts())) return null;
   const W = 1080;
@@ -207,7 +208,7 @@ async function card(note, fallbackGlyph) {
 
   // From my person, the bold line is who and what, and the task is the text; a reminder (or a
   // test) is named by its own title, with when and where under it.
-  const fromThem = kind === 'ask' || kind === 'did' || kind === 'back' || sticky;
+  const fromThem = kind === 'ask' || kind === 'did' || kind === 'back' || kind === 'added' || sticky;
   const over = fromThem ? `${note.title || ''}${note.ok ? ' · OK?' : ''}` : '';
   const name = (fromThem ? note.body : note.title || '').replace(/^⚡\s*/, '').replace(/ · OK\?$/, '');
   const under = fromThem ? '' : note.body || '';
@@ -365,7 +366,7 @@ async function tile(face, fallback) {
 }
 
 /** Each kind's small mark for the status bar (public/icons/b-*.png). */
-const KINDS = ['reminder', 'urgent', 'ask', 'did', 'back', 'note', 'onit', 'brief'];
+const KINDS = ['reminder', 'urgent', 'ask', 'did', 'back', 'note', 'onit', 'brief', 'added'];
 
 function kindOf(note) {
   if (note.kind === 'urgent' || (note.kind === 'reminder' && (note.title || '').startsWith('⚡'))) return 'urgent';
@@ -378,6 +379,7 @@ function kindOf(note) {
  *   reminder  Done, and later (an hour on if it has a time, else tomorrow)
  *   ask       I'm on it, Done
  *   did       OK, when it waits for mine
+ *   added     nothing: it's news, not a question
  */
 function actionsOf(note) {
   if (!itemUrl(note.url)) return [];
@@ -387,7 +389,7 @@ function actionsOf(note) {
       { action: 'done', title: '✓ Done' },
     ];
   if (note.kind === 'did') return note.ok ? [{ action: 'ok', title: '✓ OK' }] : [];
-  if (note.kind === 'back' || note.kind === 'onit' || note.kind === 'urgent' || note.kind === 'note') return [];
+  if (note.kind === 'back' || note.kind === 'onit' || note.kind === 'urgent' || note.kind === 'note' || note.kind === 'added') return [];
   return [
     { action: 'done', title: '✓ Done' },
     { action: 'later', title: note.later === 'hour' ? 'In an hour' : 'Tomorrow' },
