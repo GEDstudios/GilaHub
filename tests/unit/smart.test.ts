@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addMonths } from '../../src/core/dates';
+import { nearness, slips, slipsAllowed } from '../../src/smart/fuzzy';
 import { itemKey, splitPasted } from '../../src/smart/normalize';
 import { parseQuickAdd, type ParseContext } from '../../src/smart/parse';
 import { describeRule, firstDue, nextDue, shiftForAway, skipDue } from '../../src/smart/recurrence';
@@ -242,5 +243,25 @@ describe('#: a folder or a tag', () => {
     const r = parseQuickAdd('Call the bank #errands #money', { lists, tags });
     expect(r).toMatchObject({ title: 'Call the bank', tagIds: ['t2'], newTags: ['errands'] });
     expect(parseQuickAdd('Room #12', { lists, tags }).newTags).toBeUndefined();
+  });
+});
+
+describe('loose matching (typos in search)', () => {
+  it('counts slips: a letter wrong, missing or extra, or two swapped; the start of a word is enough', () => {
+    expect([3, 4, 7, 8].map(slipsAllowed)).toEqual([0, 1, 1, 2]);
+    expect(slips('tomato', 'tomato')).toBe(0);
+    expect(slips('tomtao', 'tomato')).toBe(1);
+    expect(slips('tomto', 'tomatoes')).toBe(1);
+    expect(slips('chocolte', 'chocolate')).toBe(1);
+    expect(slips('choclte', 'chocolate')).toBe(2);
+    expect(slips('choclte', 'chocolate', 2)).toBe(2);
+    // Too far, or the word too short to be it.
+    expect(slips('window', 'tomato')).toBe(2);
+    expect(slips('tomato', 'to')).toBe(2);
+    // Every typed word must be there, each within what its length is forgiven.
+    expect(nearness(['buy', 'tomtao'], 'buy tomatoes')).toBe(1);
+    expect(nearness(['tomatoes', 'buy'], 'buy tomatoes')).toBe(0);
+    expect(nearness(['bux', 'tomato'], 'buy tomatoes')).toBe(-1);
+    expect(nearness(['tomtao', 'soup'], 'buy tomatoes')).toBe(-1);
   });
 });

@@ -101,14 +101,20 @@ export function flickSpeed(samples: ReadonlyArray<readonly [number, number]>, wi
   return tEnd > t0 ? (pEnd - p0) / (tEnd - t0) : 0;
 }
 
-/** Where a pulled sheet sits: it follows the finger down, and only gives a little upward. */
-export function sheetPull(dy: number): number {
-  return dy >= 0 ? dy : Math.max(dy * 0.18, -24);
+/**
+ * Where a pulled sheet sits: it follows the finger down, and only gives a little upward. One
+ * holding unsaved work (`held`) gives way at half the finger's pace: it won't just go.
+ */
+export function sheetPull(dy: number, held = false): number {
+  return dy >= 0 ? (held ? dy * 0.5 : dy) : Math.max(dy * 0.18, -24);
 }
 
-/** Let go of a pulled sheet: close past 28% of its height (at most 140px), or on a flick down. */
-export function sheetCloses(dy: number, height: number, speed: number): boolean {
-  return dy > Math.min(140, height * 0.28) || (speed > 0.55 && dy > 0);
+/**
+ * Let go of a pulled sheet: close past 28% of its height (at most 140px), or on a flick down.
+ * One holding unsaved work has no flick: only a real pull counts (and then it asks first).
+ */
+export function sheetCloses(dy: number, height: number, speed: number, held = false): boolean {
+  return dy > Math.min(140, height * 0.28) || (!held && speed > 0.55 && dy > 0);
 }
 
 /**

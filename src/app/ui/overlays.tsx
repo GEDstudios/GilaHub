@@ -314,12 +314,33 @@ function useKeyboardNearBottom(): boolean {
 const SheetClosingCtx = createContext(false);
 /** What Esc does to the sheet on top: its own close (the same as its ×), which the sheet tells its host. */
 const SheetEscCtx = createContext<{ current: (() => void) | null } | null>(null);
+/** Unsaved work in the sheet: the question to ask (save, or discard) before a hand closes it. */
+const SheetHeldCtx = createContext<{ current: (() => void) | null } | null>(null);
+
+/**
+ * While `dirty`, the sheet this is in doesn't close by its ×, a pull down or a tap outside:
+ * it asks first (ui/backGuard.tsx, which answers Back and Esc the same way). Nothing on a page.
+ */
+export function useSheetHeld(dirty: boolean, ask: () => void): void {
+  const held = useContext(SheetHeldCtx);
+  const latest = useRef(ask);
+  latest.current = ask;
+  useEffect(() => {
+    if (!held || !dirty) return;
+    const mine = () => latest.current();
+    held.current = mine;
+    return () => {
+      if (held.current === mine) held.current = null;
+    };
+  }, [held, dirty]);
+}
 
 function SheetHost({ render, onClosed }: { render: SheetRender; onClosed: () => void }) {
   const [closing, setClosing] = useState(false);
   const done = useRef(false);
   const step = useRef<{ closed: () => void } | null>(null);
   const esc = useRef<(() => void) | null>(null);
+  const held = useRef<(() => void) | null>(null);
   const finish = useCallback(
     (byBack: boolean) => {
       if (done.current) return;
@@ -337,25 +358,28 @@ function SheetHost({ render, onClosed }: { render: SheetRender; onClosed: () => 
   }, [finish, close]);
   return (
     <SheetEscCtx.Provider value={esc}>
-      <SheetClosingCtx.Provider value={closing}>{render(close)}</SheetClosingCtx.Provider>
+      <SheetHeldCtx.Provider value={held}>
+        <SheetClosingCtx.Provider value={closing}>{render(close)}</SheetClosingCtx.Provider>
+      </SheetHeldCtx.Provider>
     </SheetEscCtx.Provider>
   );
 }
 
 /**
  * Pull a sheet down to close it: from its handle or title any time, or from its body once
- * it's scrolled to the top. The scrim fades with the finger; a short pull springs back.
+ * it's scrolled to the top. The scrim fades with the finger; a short pull springs back. A sheet
+ * holding unsaved work (`held`) drags heavy, and `leave` asks instead of closing (false: it stays).
  */
-function useSheetPull(panel: React.RefObject<HTMLDivElement | null>, scrim: React.RefObject<HTMLDivElement | null>, onClose: () => void) {
+function useSheetPull(panel: React.RefObject<HTMLDivElement | null>, scrim: React.RefObject<HTMLDivElement | null>, leave: () => boolean, held: () => boolean) {
   // A re-render mid-pull (a sync, a sheet's own state) must not drop the gesture.
-  const close = useRef(onClose);
-  close.current = onClose;
+  const latest = useRef({ leave, held });
+  latest.current = { leave, held };
   useEffect(() => {
     const el = panel.current;
     if (!el) return;
-    let s: { x: number; y: number; grip: boolean; on: boolean; dy: number; samples: Array<[number, number]> } | null = null;
-    const paint = (dy: number) => {
-      const y = sheetPull(dy);
+    let s: { x: number; y: number; grip: boolean; on: boolean; held: boolean; dy: number; samples: Array<[number, number]> } | null = null;
+    const paint = (dy: number, held: boolean) => {
+      const y = sheetPull(dy, held);
       el.style.transform = `translateY(${y}px)`;
       if (scrim.current) scrim.current.style.opacity = String(clamp(1 - y / el.offsetHeight, 0, 1));
     };
@@ -366,7 +390,7 @@ function useSheetPull(panel: React.RefObject<HTMLDivElement | null>, scrim: Reac
       // Fields, sliders and sideways strips keep their own gestures.
       if (!grip && target.closest('input, textarea, select, [contenteditable="true"], .tokens--scroll, [data-no-pull]')) return;
       const t = e.touches[0];
-      s = { x: t.clientX, y: t.clientY, grip, on: false, dy: 0, samples: [[e.timeStamp, t.clientY]] };
+      s = { x: t.clientX, y: t.clientY, grip, on: false, held: latest.current.held(), dy: 0, samples: [[e.timeStamp, t.clientY]] };
     };
     const onMove = (e: TouchEvent) => {
       if (!s) return;
@@ -388,14 +412,14 @@ function useSheetPull(panel: React.RefObject<HTMLDivElement | null>, scrim: Reac
       e.preventDefault();
       s.dy = dy;
       s.samples.push([e.timeStamp, t.clientY]);
-      paint(dy);
+      paint(dy, s.held);
     };
     const onEnd = () => {
       const d = s;
       s = null;
       if (!d?.on) return;
       el.classList.remove('is-pulling');
-      if (sheetCloses(d.dy, el.offsetHeight, flickSpeed(d.samples))) return close.current();
+      if (sheetCloses(d.dy, el.offsetHeight, flickSpeed(d.samples), d.held) && latest.current.leave()) return;
       const spring = calm() ? 'none' : `transform 420ms ${EASE.springSoft}`;
       el.style.transition = spring;
       el.style.transform = '';
@@ -439,10 +463,21 @@ export function Sheet({
   const closing = useContext(SheetClosingCtx);
   const panel = useRef<HTMLDivElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
-  useSheetPull(panel, scrim, onClose);
+  // Closed by hand (its ×, a pull down, a tap outside) with unsaved work in it: it asks first,
+  // as Back and Esc do, and stays until the answer.
+  const held = useContext(SheetHeldCtx);
+  const leave = () => {
+    if (held?.current) {
+      held.current();
+      return false;
+    }
+    onClose();
+    return true;
+  };
+  useSheetPull(panel, scrim, leave, () => !!held?.current);
   // Esc closes the sheet on top as its × would (ui/layers.ts).
   const esc = useContext(SheetEscCtx);
-  if (esc) esc.current = onClose;
+  if (esc) esc.current = leave;
 
   // Once per sheet (not per render: typing in it must not move the focus back to the top).
   useEffect(() => {
@@ -459,13 +494,13 @@ export function Sheet({
 
   return createPortal(
     <div className={`sheet ${closing ? 'is-closing' : ''}`} role="dialog" aria-modal="true" aria-label={label ?? (typeof title === 'string' ? title : undefined)}>
-      <div className="sheet__scrim" ref={scrim} onClick={onOutside ?? onClose} />
+      <div className="sheet__scrim" ref={scrim} onClick={onOutside ?? leave} />
       <div className="sheet__panel" ref={panel}>
         <div className="sheet__handle" aria-hidden="true" />
         {/* One header row for every sheet: its title (or nothing), and × at the end of it, so nothing ever sits under the ×. */}
         <div className={`sheet__head ${title ? '' : 'sheet__head--bare'}`}>
           {title ? <h2 className="sheet__title">{title}</h2> : null}
-          <IconButton icon={G.close} label="Close" className="sheet__close" onClick={onClose} />
+          <IconButton icon={G.close} label="Close" className="sheet__close" onClick={leave} />
         </div>
         {children}
       </div>

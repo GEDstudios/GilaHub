@@ -120,6 +120,21 @@ async function swipeRow(p, ctx, row, dx) {
   await p.waitForTimeout(500);
   await cdp.detach();
 }
+/** A finger pulling the sheet on top down by its handle, dy pixels, and letting go. */
+async function pullSheet(p, ctx, dy) {
+  const r = await p.locator('.sheet:not(.is-closing) .sheet__handle').last().boundingBox();
+  const cdp = await ctx.newCDPSession(p);
+  const x = r.x + r.width / 2;
+  const y = r.y + r.height / 2;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
+  for (let i = 1; i <= 12; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + (dy * i) / 12, id: 1 }] });
+    await p.waitForTimeout(16);
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await p.waitForTimeout(500);
+  await cdp.detach();
+}
 /**
  * A finger holding a row (by its title), then moving through `legs` ([dx, dy, pause ms] from where
  * it is), then letting go.
@@ -1082,7 +1097,7 @@ try {
     await guy.locator('.addmenu').waitFor({ state: 'detached', timeout: 2000 });
   });
 
-  await check('Dismissing takes away only what is on top: in New with the calendar open, a tap outside, Esc and Back each close the calendar and leave New; Esc closes one sheet of two, and asks before closing New with words in it; Back closes the + menu, search and an edit mode, not the page', async () => {
+  await check('Dismissing takes away only what is on top: in New with the calendar open, a tap outside, Esc and Back each close the calendar and leave New; Esc closes one sheet of two, and asks before closing New with words in it, as its × and a pull down do; Back closes the + menu, search and an edit mode, not the page', async () => {
     // Somewhere for a stray Back to go, so "Back left the page" would show.
     await guy.goto(`${url}/lists`);
     await guy.locator('nav.tabbar [data-key="today"]').click();
@@ -1129,8 +1144,19 @@ try {
     await ask.waitFor({ state: 'detached', timeout: 3000 });
     await guy.waitForTimeout(400);
     if ((await guy.locator('.sheet:not(.is-closing) .composer').count()) !== 1 || (await guy.locator('.composer__input').inputValue()) !== 'Layer check') throw new Error('Esc on the question did not go back to writing');
-    await guy.keyboard.press('Escape');
+    // By hand it's the same: its × asks, and a pull on the question goes back to writing.
+    await guy.locator('.sheet .sheet__close').first().click();
     await ask.waitFor({ timeout: 3000 });
+    await guy.waitForTimeout(400);
+    await pullSheet(guy, guyCtx, 200);
+    await ask.waitFor({ state: 'detached', timeout: 3000 });
+    if ((await guy.locator('.sheet:not(.is-closing) .composer').count()) !== 1 || (await guy.locator('.composer__input').inputValue()) !== 'Layer check') throw new Error('a pull on the question did not go back to writing');
+    // A pull down on New: a short one is shrugged off, a real pull asks (and the sheet stays).
+    await pullSheet(guy, guyCtx, 50);
+    if ((await ask.count()) || (await guy.locator('.sheet:not(.is-closing) .composer').count()) !== 1) throw new Error('a short pull on New with words in it did something');
+    await pullSheet(guy, guyCtx, 240);
+    await ask.waitFor({ timeout: 3000 });
+    if ((await guy.locator('.composer__input').inputValue()) !== 'Layer check') throw new Error('pulling New down lost the words');
     await guy.getByRole('button', { name: 'Discard' }).click();
     await guy.waitForFunction(() => !document.querySelector('.sheet'), null, { timeout: 3000 });
     await here('discarding New');
@@ -1151,6 +1177,31 @@ try {
     await guy.locator('.home--editing').waitFor({ state: 'detached', timeout: 3000 });
     await here('Back on Edit Today');
     if (await guy.getByText('Layer check').count()) throw new Error('discarding New added the task');
+  });
+
+  await check('Search forgives typos: what is a slip away comes as a close match, after what matches as written, and it can still be created', async () => {
+    await guy.goto(`${url}/`);
+    await guy.getByRole('heading', { level: 1 }).first().waitFor();
+    await addVia(guy, ['Water the ficus']);
+    await guy.locator('[aria-label="Search"]:visible').first().click();
+    const field = guy.locator('.searchlayer input');
+    const near = guy.locator('.searchlayer__near ~ .rows .row__title', { hasText: 'Water the ficus' });
+    await field.fill('ficus');
+    await guy.locator('.searchlayer .row__title', { hasText: 'Water the ficus' }).waitFor({ timeout: 3000 });
+    if (await guy.locator('.searchlayer__near').count()) throw new Error('found as written, yet it shows as a close match');
+    // A letter missing, two swapped, the words the other way round.
+    for (const typo of ['fcus', 'fiucs watre', 'ficus water']) {
+      await field.fill(typo);
+      await near.waitFor({ timeout: 3000 }).catch(() => {
+        throw new Error(`"${typo}" did not find it`);
+      });
+    }
+    await shot(guy, '45b-search-typo');
+    if (!(await guy.locator('.searchlayer__make .token').count())) throw new Error('with only close matches, it can no longer be created');
+    await field.fill('qqzzy');
+    await guy.getByText('Nothing matches “qqzzy”').waitFor({ timeout: 3000 });
+    await guy.goBack();
+    await guy.locator('.searchlayer').waitFor({ state: 'detached', timeout: 3000 });
   });
 
   await check('Add with nothing written: the card says so and takes the cursor; written, it adds', async () => {

@@ -137,6 +137,14 @@ describe('sheet pull', () => {
     expect(sheetCloses(-10, 800, 0.9)).toBe(false);
   });
 
+  it('holding unsaved work, a sheet drags at half the pace and no flick closes it: only a real pull', () => {
+    expect(sheetPull(80, true)).toBe(40);
+    expect(sheetPull(-50, true)).toBeCloseTo(-9);
+    expect(sheetCloses(30, 800, 0.9, true)).toBe(false);
+    expect(sheetCloses(139, 800, 0.9, true)).toBe(false);
+    expect(sheetCloses(141, 800, 0, true)).toBe(true);
+  });
+
   it('measures the flick from the last stretch of the gesture', () => {
     expect(flickSpeed([])).toBe(0);
     expect(flickSpeed([[0, 0]])).toBe(0);

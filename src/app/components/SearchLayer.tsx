@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { nearness } from '../../smart/fuzzy';
 import { fold } from '../../smart/normalize';
 import { hasFilters, parseSearch, runQuery } from '../query';
 import { useHub } from '../context';
@@ -17,7 +18,11 @@ import { G } from '../ui/glyphs';
  * Search in place: a field drops into the top of the screen and the results float over the
  * page you were on (still there, softly veiled). A tap on a result goes there (with a keyboard:
  * the arrows, then Enter); Close, Esc, a tap on the veil or any navigation puts it away.
+ * Typos are forgiven: after what matches as written come the close matches (smart/fuzzy.ts).
  */
+
+/** At most this many close matches: they're a second guess, not the answer. */
+const NEAR_MAX = 8;
 export function SearchLayer() {
   const open = useSearchOpen();
   if (!open) return null;
@@ -56,12 +61,21 @@ function Layer() {
   // "#work urgent this week report": tags, urgency and days are filters; the rest, words.
   const parsed = term ? parseSearch(hub, term) : null;
   const filtered = !!parsed && hasFilters(parsed.query);
-  const items = !term
-    ? []
-    : filtered
-      ? runQuery(hub, { ...parsed!.query, listId: scope?.id ?? parsed!.query.listId }).slice(0, 60)
-      : hub.search(term, scope ? 200 : 30).filter((i) => !scope || hub.isWithin(i.listId, scope.id)).slice(0, 30);
-  const lists = term && !scope && !filtered ? hub.lists().filter((l) => fold(l.name).includes(fold(term))) : [];
+  const find = (near: boolean) =>
+    !term
+      ? []
+      : filtered
+        ? runQuery(hub, { ...parsed!.query, listId: scope?.id ?? parsed!.query.listId }, undefined, near).slice(0, 60)
+        : hub.search(term, scope ? 200 : 30, near).filter((i) => !scope || hub.isWithin(i.listId, scope.id)).slice(0, 30);
+  const items = find(false);
+  const folders = term && !scope && !filtered ? hub.lists() : [];
+  const words = fold(term).split(' ').filter(Boolean);
+  const lists = folders.filter((l) => fold(l.name).includes(fold(term)));
+  // A typo away ("tomtao"), or the words in another order: shown after what matches as written.
+  const nearLists = folders.filter((l) => words.length > 0 && !lists.includes(l) && nearness(words, fold(l.name)) >= 0).slice(0, NEAR_MAX);
+  const nearItems = find(true).slice(0, NEAR_MAX - nearLists.length);
+  const exact = lists.length + items.length;
+  const nearby = nearLists.length + nearItems.length;
   // Ways to narrow, a tap away: urgent, the days, whose, and our tags (the ones used last first).
   const add = (word: string) => {
     setQ((x) => `${x.trim()} ${word}`.trim() + ' ');
@@ -72,8 +86,41 @@ function Layer() {
   const ideas = ['urgent', 'today', 'overdue', 'this week', 'next week', ...(hub.partner() ? ['mine', 'ours'] : [])];
   const keep = () => rememberSearch(term);
 
-  // With the keyboard: ↓ and ↑ walk the results (folders, then tasks), Enter goes to the one lit.
-  const hits: Array<Parameters<typeof navigate>[0]> = [...lists.map((l) => ({ name: 'list' as const, id: l.id })), ...items.map((i) => ({ name: 'item' as const, id: i.id }))];
+  // With the keyboard: ↓ and ↑ walk the results (folders, then tasks; then the close matches the
+  // same way), Enter goes to the one lit.
+  const hits: Array<Parameters<typeof navigate>[0]> = [
+    ...lists.map((l) => ({ name: 'list' as const, id: l.id })),
+    ...items.map((i) => ({ name: 'item' as const, id: i.id })),
+    ...nearLists.map((l) => ({ name: 'list' as const, id: l.id })),
+    ...nearItems.map((i) => ({ name: 'item' as const, id: i.id })),
+  ];
+  /** Folders as rows; `from` is where they sit among the results (for the one the arrows are on). */
+  const folderRows = (ls: typeof lists, from: number) =>
+    ls.length ? (
+      <ul className="rows">
+        {ls.map((l, n) => (
+          <li key={l.id} className={`row row--tap ${from + n === lit ? 'is-lit' : ''}`} onClick={() => navigate({ name: 'list', id: l.id })}>
+            <ListBullet list={l} size="md" />
+            <div className="row__body">
+              <span className="row__title" dir="auto">
+                {l.name}
+              </span>
+              <span className="row__meta">
+                <span className="meta">Folder</span>
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    ) : null;
+  const taskRows = (its: typeof items, from: number) =>
+    its.length ? (
+      <ul className="rows">
+        {its.map((i, n) => (
+          <ItemRow key={i.id} item={i} showList liClass={from + n === lit ? 'is-lit' : undefined} />
+        ))}
+      </ul>
+    ) : null;
   const [at, setAt] = useState(-1);
   useEffect(() => setAt(-1), [q]);
   const lit = Math.min(at, hits.length - 1);
@@ -182,39 +229,24 @@ function Layer() {
 
         {term ? (
           <div className="searchlayer__card" onClickCapture={keep}>
-            {lists.length ? (
-              <ul className="rows">
-                {lists.map((l, n) => (
-                  <li key={l.id} className={`row row--tap ${n === lit ? 'is-lit' : ''}`} onClick={() => navigate({ name: 'list', id: l.id })}>
-                    <ListBullet list={l} size="md" />
-                    <div className="row__body">
-                      <span className="row__title" dir="auto">
-                        {l.name}
-                      </span>
-                      <span className="row__meta">
-                        <span className="meta">Folder</span>
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+            {folderRows(lists, 0)}
+            {taskRows(items, lists.length)}
+            {nearby ? (
+              <>
+                <p className="searchlayer__near">{exact ? 'Close matches' : 'Not found as written. Close matches'}</p>
+                {folderRows(nearLists, exact)}
+                {taskRows(nearItems, exact + nearLists.length)}
+              </>
             ) : null}
-            {items.length ? (
-              <ul className="rows">
-                {items.map((i, n) => (
-                  <ItemRow key={i.id} item={i} showList liClass={lists.length + n === lit ? 'is-lit' : undefined} />
-                ))}
-              </ul>
-            ) : null}
-            {filtered && !items.length ? (
+            {filtered && !exact && !nearby ? (
               <div className="searchlayer__none">
                 <p>Nothing open matches that</p>
               </div>
             ) : null}
-            {!filtered && !items.length && !lists.length ? (
+            {!filtered && !exact ? (
               // Nothing by that name: make it, a task (here, when searching in a folder) or a folder.
               <div className="searchlayer__none">
-                <p>Nothing matches “{term}”</p>
+                {nearby ? null : <p>Nothing matches “{term}”</p>}
                 <div className="searchlayer__make">
                   <button
                     type="button"

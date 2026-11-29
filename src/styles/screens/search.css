@@ -112,6 +112,20 @@
   margin-top: 4px;
 }
 
+/* Before the close matches (a typo away): a quiet line, set in from the edge as the rows are. */
+.searchlayer__near {
+  margin: 0;
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  font-size: var(--type-meta);
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.searchlayer__card .rows + .searchlayer__near {
+  margin-top: 4px;
+  box-shadow: 0 -1px 0 var(--line);
+}
+
 .searchlayer__ideas,
 .searchlayer__recent {
   padding: var(--space-3);

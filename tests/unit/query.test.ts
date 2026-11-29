@@ -37,6 +37,42 @@ describe('Search words and filters', () => {
     expect(titles({ urgent: true, done: true })).toEqual(['Fix the tap']);
   });
 
+  it('forgives typos: the close matches come apart from what matches as written', async () => {
+    const guy = await person('guy');
+    const home = guy.createList({ name: 'Home' });
+    guy.createTag('Groceries');
+    guy.addItem(home, { title: 'Buy tomatoes', urgent: true });
+    guy.addItem(home, { title: 'Call the dentist', notes: 'ask about the retainer' });
+    guy.addItem(home, { title: 'Fix the door' });
+    guy.addItem(home, { title: 'לקנות עגבניות' });
+    const found = (q: string) => guy.search(q).map((i) => i.title);
+    const near = (q: string) => guy.search(q, 40, true).map((i) => i.title);
+    // As written: only what has it. A letter swapped, missing, extra or wrong: a close match.
+    expect(found('tomtao')).toEqual([]);
+    expect(near('tomtao')).toEqual(['Buy tomatoes']);
+    expect(near('dentst')).toEqual(['Call the dentist']);
+    expect(near('denttist')).toEqual(['Call the dentist']);
+    expect(near('dantist')).toEqual(['Call the dentist']);
+    expect(near('עגבנעות')).toEqual(['לקנות עגבניות']);
+    // In the note too, and the words in any order.
+    expect(near('retaner')).toEqual(['Call the dentist']);
+    expect(found('door fix')).toEqual([]);
+    expect(near('door fix')).toEqual(['Fix the door']);
+    // What's found as written isn't also a close match; short words and far ones aren't guessed at.
+    expect(found('dentist')).toEqual(['Call the dentist']);
+    expect(near('dentist')).toEqual([]);
+    expect(near('fox')).toEqual([]);
+    expect(near('window')).toEqual([]);
+    // With filters: the same split. A saved list keeps to what's written (near is asked for).
+    const titles = (q: string, n = false) => runQuery(guy, parseSearch(guy, q).query, today(), n).map((i) => i.title);
+    expect(titles('urgent tomatos')).toEqual([]);
+    expect(titles('urgent tomatos', true)).toEqual(['Buy tomatoes']);
+    expect(titles('urgent tomato', true)).toEqual([]);
+    expect(titles('urgent', true)).toEqual([]);
+    // A tag a typo away.
+    expect(parseSearch(guy, '#grocries').parts.map((p) => p.label)).toEqual(['#Groceries']);
+  });
+
   it('weeks follow my week start', () => {
     // Thu 26 Nov 2026; week from Sunday: this week ends Sat 28, next week is 29 Nov – 5 Dec.
     const it = (due: string) => ({ due }) as never;

@@ -1,6 +1,7 @@
 
 import { isOpen, isStocked, type Item, type List, type ListView } from '../model';
 import { keyBetween } from '../order';
+import { nearness } from '../../smart/fuzzy';
 import { fold, itemKey } from '../../smart/normalize';
 import { Hub, type AddResult, type ItemVisibility, type NewItem } from './base';
 
@@ -49,7 +50,12 @@ declare module './base' {
     /** Add a thing by name, as written, never twice (Hub.add). */
     addShopping(listId: string, raw: string, extra?: { urgent?: boolean; visibility?: ItemVisibility; owner?: string | null; tags?: string[] | null }): AddResult;
 
-search(query: string, limit?: number): Item[];
+    /**
+     * Find by what's written: the title (its start first, then a word's start, then anywhere),
+     * then the note; done ones last. `near`: instead, the ones that only nearly have it, a typo
+     * away ("tomtao") or with the words in another order, the closest first.
+     */
+    search(query: string, limit?: number, near?: boolean): Item[];
   }
 }
 
@@ -163,9 +169,10 @@ Hub.prototype.addShopping = function (this: Hub, listId: string, raw: string, ex
   return this.add(listId, { title: raw.trim(), urgent: extra.urgent, visibility: extra.visibility, owner: extra.owner, tags: extra.tags ?? undefined });
 };
 
-Hub.prototype.search = function (this: Hub, query: string, limit = 40): Item[] {
+Hub.prototype.search = function (this: Hub, query: string, limit = 40, near = false): Item[] {
   const q = fold(query);
   if (!q) return [];
+  const words = q.split(' ');
   const lists = new Set(this.lists().map((l) => l.id));
   const hits: Array<{ it: Item; rank: number }> = [];
   for (const it of this.store.all('item')) {
@@ -176,7 +183,14 @@ Hub.prototype.search = function (this: Hub, query: string, limit = 40): Item[] {
     else if (t.split(' ').some((w) => w.startsWith(q))) rank = 1;
     else if (t.includes(q)) rank = 2;
     else if (it.notes && fold(it.notes).includes(q)) rank = 3;
-    if (rank >= 0) hits.push({ it, rank: rank + (it.done ? 4 : 0) });
+    if (near) {
+      // Not the ones found as written. By how many slips it took; in the title before the note.
+      if (rank >= 0) continue;
+      const inTitle = nearness(words, t);
+      const slips = inTitle >= 0 || !it.notes ? inTitle : nearness(words, `${t} ${fold(it.notes)}`);
+      if (slips >= 0) rank = slips * 2 + (inTitle >= 0 ? 0 : 1);
+    }
+    if (rank >= 0) hits.push({ it, rank: rank + (it.done ? 100 : 0) });
   }
   hits.sort((a, b) => a.rank - b.rank || (b.it.createdAt ?? 0) - (a.it.createdAt ?? 0));
   return hits.slice(0, limit).map((h) => h.it);

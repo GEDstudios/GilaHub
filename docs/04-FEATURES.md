@@ -20,13 +20,17 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   the cursor (a new folder's too).
 - **Search**: everything I can see, with words that narrow it (#tag, urgent, overdue, today,
   this week, mine, ours, done). Can create what it didn't find. A search can be saved onto Today.
-  With a keyboard, the arrows walk the results and Enter goes to the one lit.
+  With a keyboard, the arrows walk the results and Enter goes to the one lit. Typos are
+  forgiven: what's a slip away ("tomtao", "dentst"), or has the words in another order, comes
+  after what matches as written, as close matches; a #tag a slip away is still read.
 - **A right click** on a task, a subtask or a folder's card opens its "…" menu right there:
   delete, move, duplicate and the rest, without going in. On a phone, three dots at the row's end
   (or the card's corner) do the same.
 - **Closing things**: Back, Esc or a tap outside closes only what's on top (an open option before
   the sheet it's in, one sheet of two, the + menu, search, Edit Today), never the page under it. A
-  sheet with something written asks before Back or Esc closes it: save, or discard.
+  sheet with something written is never thrown away by a slip of the hand: Back, Esc, its ×, a
+  pull down or a tap outside asks first (save, or discard), and it drags heavy under the finger,
+  shrugging off a flick. (New keeps what's written when tapped outside: it's added.)
 - **Settings** from anywhere: my avatar is in every page's header (on a computer, in the top bar).
 - **On a computer**: a top bar, wider pages, undo/redo, and the keyboard for most things (`?`
   lists them, and so does Settings): new task or folder, search, the arrows through a page's

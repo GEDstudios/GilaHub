@@ -1,6 +1,7 @@
 import type { Hub } from '../core/hub';
 import { addDays, today as todayStr, weekday } from '../core/dates';
 import type { Item } from '../core/model';
+import { nearness, slips, slipsAllowed } from '../smart/fuzzy';
 import { fold } from '../smart/normalize';
 import { getPrefs, weekStart } from './prefs';
 import { isMineSide } from './privacy';
@@ -56,10 +57,15 @@ export function dueMatches(item: Item, w: DueWindow, ref = todayStr(), start: 0 
   return d >= addDays(a, 7) && d <= addDays(b, 7);
 }
 
-/** The tasks it lets through (top-level and subtasks alike), the open ones first, the newest first. */
-export function runQuery(hub: Hub, q: TaskQuery, ref = todayStr()): Item[] {
+/**
+ * The tasks it lets through (top-level and subtasks alike), the open ones first, the newest first.
+ * `near`: instead, the ones whose words are only nearly there, a typo away (search shows them
+ * after the rest; a list saved onto Today keeps to what's written).
+ */
+export function runQuery(hub: Hub, q: TaskQuery, ref = todayStr(), near = false): Item[] {
   const lists = new Set((q.listId ? hub.treeIds(q.listId) : hub.lists().map((l) => l.id)));
   const words = q.text ? fold(q.text).split(/\s+/).filter(Boolean) : [];
+  if (near && !words.length) return [];
   const start = weekStart(getPrefs());
   const out: Item[] = [];
   for (const it of hub.store.all('item')) {
@@ -76,7 +82,8 @@ export function runQuery(hub: Hub, q: TaskQuery, ref = todayStr()): Item[] {
     }
     if (words.length) {
       const hay = fold(`${it.title} ${it.notes ?? ''}`);
-      if (!words.every((w) => hay.includes(w))) continue;
+      const has = words.every((w) => hay.includes(w));
+      if (near ? has || nearness(words, hay) < 0 : !has) continue;
     }
     out.push(it);
   }
@@ -100,7 +107,7 @@ const KEYWORDS: Array<{ re: RegExp; set: (q: TaskQuery) => void; label: string }
 ];
 
 /**
- * What was typed in search, read: "#name" a tag (its start is enough), the words urgent,
+ * What was typed in search, read: "#name" a tag (its start is enough, typos forgiven), the words urgent,
  * overdue, today, tomorrow, this week, next week, no date, mine, ours and done, and the rest
  * words to find. Returns the query and the parts it understood (to show as chips).
  */
@@ -116,7 +123,11 @@ export function parseSearch(hub: Hub, raw: string): { query: TaskQuery; parts: A
       // Spaces don't matter (#fruitandveg, #fruit&veg for "Fruit & Veg"); the start is enough.
       const flat = (x: string) => fold(x).replace(/\s+/g, '');
       const name = flat(t.slice(1));
-      const tag = hub.tags().find((x) => flat(x.name) === name) ?? hub.tags().find((x) => flat(x.name).startsWith(name));
+      // Else a typo away (#grocries).
+      const tag =
+        hub.tags().find((x) => flat(x.name) === name) ??
+        hub.tags().find((x) => flat(x.name).startsWith(name)) ??
+        hub.tags().find((x) => slips(name, flat(x.name)) <= slipsAllowed(name.length));
       if (tag) {
         query.tags = [...(query.tags ?? []), tag.id];
         parts.push({ token: tok, label: `#${tag.name}`, kind: 'tag' });
