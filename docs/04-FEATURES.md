@@ -90,6 +90,10 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
 - **On it**: while something I put in Ongoing is open and I'm on that folder, my person's Today
   says so, the folder's tab and my name tag carry a live dot, and their phone hears it once.
   What they add as urgent there reaches me at once.
+- **What we each did**: what my person adds, and what they tick off, reaches my phone with its
+  name ("Hila added to Shopping · Milk", "Hila did it · Call the plumber"). Several in a row
+  arrive as one ("Hila added 3 to Shopping"); taken back with Undo right away, nothing is said.
+  Never an Only me thing.
 - **Sticky notes** left for my person on any screen (words, a photo, a drawing); they peel them
   off, or keep them.
 - **Thanks** (♡) on what my person did; **done together this week** as one shared number.
@@ -102,12 +106,13 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   done" (every hour, every day, or every so many minutes, hours or days), through my own relay,
   sealed end to end. Asked for only when the first one is set.
 - **In the app**, what arrives is the thing itself: a task's card with its tick and a clock for
-  later; my person's ask in their colour with "I'm on it"; a note as a sticky. Each kind has its
-  own short sound.
+  later; my person's ask in their colour with "I'm on it"; what they added or did, as its card in
+  their colour; a note as a sticky. Each kind has its own short sound.
 - **On the phone**: the task's folder icon on its colour (my person's initial on theirs), the
   buttons that fit (Done · In an hour / Tomorrow · I'm on it · OK), and its card when opened
   out. Reminders due together arrive as one ("3 things today").
-- Request alerts and on-it alerts can each be turned off. An app-icon count where supported.
+- Request alerts, on-it alerts and added-and-done alerts can each be turned off. An app-icon
+  count where supported.
 - Settings says what became of the last one on this device (showed, never arrived, turned away),
   and can send a test.
 

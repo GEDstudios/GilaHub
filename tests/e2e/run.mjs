@@ -95,6 +95,21 @@ async function addVia(p, lines) {
     await p.waitForTimeout(250);
   }
 }
+/** Whose phone this is (their member id, from the session it keeps). */
+const memberOf = (p) =>
+  p.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const r = indexedDB.open('gila-hub');
+        r.onerror = () => reject(r.error);
+        r.onsuccess = () => {
+          const get = r.result.transaction('meta', 'readonly').objectStore('meta').get('session');
+          get.onsuccess = () => resolve(get.result?.memberId ?? null);
+          get.onerror = () => reject(get.error);
+        };
+      }),
+  );
+
 /** On Today, what my person asked waits in its colour card (Us): open it (if it's there and shut). */
 async function openAsks(p) {
   const card = p.locator('.wcard[data-card="asks"]:not(.is-open) .wcard__face');
@@ -299,7 +314,8 @@ try {
     // Nothing swiped in yet: milk was ticked off plainly, so no card.
     if (await hila.locator('.ongoing').count()) throw new Error('an Ongoing card before anything went in');
     // Being on it tells her person: a push goes out, and his Today says where she is.
-    const pushed = hila.waitForRequest((r) => /\/api\/h\/[^/]+\/notify$/.test(r.url()), { timeout: 8000 });
+    // (Its own push: not the one that tells him what she just ticked off.)
+    const pushed = hila.waitForRequest((r) => /\/api\/h\/[^/]+\/notify$/.test(r.url()) && r.postDataJSON()?.topic === 'onit', { timeout: 8000 });
     await swipeRow(hila, hilaCtx, tomato(hila), 150);
     await hila.locator('.ongoing li.row', { hasText: 'עגבניות' }).waitFor({ timeout: 3000 });
     await pushed;
@@ -620,6 +636,8 @@ try {
     await hila.getByText('You and Guy · together since').waitFor({ timeout: 5000 });
     const alerts = hila.getByRole('switch', { name: 'Request alerts' });
     if ((await alerts.getAttribute('aria-checked')) !== 'true') throw new Error('request alerts should start on');
+    // What Guy adds and ticks off reaches her too, unless she says not to.
+    if ((await hila.getByRole('switch', { name: 'Added and done alerts' }).getAttribute('aria-checked')) !== 'true') throw new Error('added-and-done alerts should start on');
     await hila.waitForTimeout(400);
     await hila.screenshot({ path: resolve(shots, '23-settings-hila-full.png'), fullPage: true });
     await alerts.click();
@@ -909,6 +927,45 @@ try {
     await card.waitFor({ state: 'detached', timeout: 3000 });
     // She does: the row says whose it is.
     await hila.locator('li.row', { hasText: 'Descale the kettle' }).getByText('Guy’s on it').waitFor({ timeout: 10000 });
+  });
+
+  await check('What we each did: Hila adds a task and ticks it off, a sealed push goes to Guy for each; arriving while he looks, it is her card saying so', async () => {
+    await guy.goto(`${url}/`);
+    await guy.locator('.arrival').waitFor({ state: 'detached', timeout: 9000 }).catch(() => {});
+    await hila.goto(`${url}/lists`);
+    await hila.locator('.foldercard__name', { hasText: /^To do$/ }).click();
+    // It goes once she's been still a moment (so an Undo unsays it, and a few go as one).
+    const actPush = () => hila.waitForRequest((r) => /\/api\/h\/[^/]+\/notify$/.test(r.url()) && String(r.postDataJSON()?.topic).startsWith('act-'), { timeout: 15000 });
+    let pushed = actPush();
+    await addVia(hila, ['Book the vet']);
+    const row = hila.locator('li.row', { has: hila.locator('.row__title', { hasText: 'Book the vet' }) }).first();
+    const id = await row.getAttribute('data-id');
+    let body = (await pushed).postDataJSON();
+    // To Guy alone, about that task, and nothing the relay can read.
+    if (body.members.length !== 1 || body.topic !== `act-${id}`) throw new Error(`pushed to ${body.members} as ${body.topic}`);
+    if (/vet/i.test(body.payload) || JSON.parse(body.payload).k !== 'h') throw new Error('the push is not sealed');
+    // As his phone's worker hands it to the open app: her card, the task's own tick.
+    const from = body.members[0] === (await memberOf(guy)) ? await memberOf(hila) : null;
+    if (!from) throw new Error('the push was not for Guy');
+    const arrive = (note) => guy.evaluate((n) => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'push', note: n, notes: [n] } })), note);
+    await arrive({ kind: 'added', title: 'Hila added to To do', body: 'Book the vet', url: `/i/${id}`, from });
+    const card = guy.locator('.arrival--task');
+    await card.waitFor({ timeout: 5000 });
+    await waitFor(async () => /Hila added[\s\S]*Book the vet/.test(await card.innerText()), 10000, 'her card to say what she added');
+    await card.getByRole('checkbox', { name: /Book the vet/ }).waitFor({ timeout: 2000 });
+    await guy.waitForTimeout(600);
+    await shot(guy, '34b-arrival-added');
+    await card.waitFor({ state: 'detached', timeout: 9000 });
+    // Ticked off: he hears that too.
+    pushed = actPush();
+    await row.getByRole('checkbox').click();
+    body = (await pushed).postDataJSON();
+    if (body.topic !== `act-${id}`) throw new Error(`pushed as ${body.topic}`);
+    await arrive({ kind: 'did', title: 'Hila did it', body: 'Book the vet', url: `/i/${id}`, from });
+    await waitFor(async () => /Hila did it[\s\S]*Book the vet/.test(await card.innerText()), 10000, 'her card to say she did it');
+    await waitFor(async () => (await card.getByRole('checkbox', { name: /Book the vet/ }).getAttribute('aria-checked')) === 'true', 10000, 'the card to show it ticked');
+    await guy.waitForTimeout(600);
+    await shot(guy, '34c-arrival-did');
   });
 
   await check('Notes stay out of the way while Today is being edited', async () => {

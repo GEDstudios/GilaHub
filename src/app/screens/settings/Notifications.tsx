@@ -135,6 +135,14 @@ export function Notifications({ me, partner }: { me: Member; partner: Member | u
               onChange={(on) => hub.upsertMember(me.id, { shopAlerts: on })}
               label="On-it alerts"
             />
+            <SwitchRow
+              icon={G.add}
+              title={`When ${partner.name} adds something, or ticks one off`}
+              sub="With what it is"
+              on={me.activityAlerts !== false}
+              onChange={(on) => hub.upsertMember(me.id, { activityAlerts: on })}
+              label="Added and done alerts"
+            />
           </>
         ) : null}
         {/* Android launchers don't show a web app's count (it shows a dot for notifications

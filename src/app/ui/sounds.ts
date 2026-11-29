@@ -29,7 +29,7 @@
  */
 import { getPrefs } from '../prefs';
 
-export type SoundKind = 'select' | 'tick' | 'lift' | 'drop' | 'success' | 'warn' | 'add' | 'notify' | 'urgent' | 'ask' | 'did' | 'back' | 'note' | 'onit';
+export type SoundKind = 'select' | 'tick' | 'lift' | 'drop' | 'success' | 'warn' | 'add' | 'notify' | 'urgent' | 'ask' | 'did' | 'back' | 'note' | 'onit' | 'added';
 
 let ctx: AudioContext | null = null;
 let out: AudioNode | null = null;
@@ -235,6 +235,12 @@ export function playSound(kind: SoundKind): void {
       case 'onit':
         pop(a, t, 300, 380, 0.1, 0.2);
         pop(a, t + 0.16, 340, 450, 0.14, 0.18);
+        break;
+      // My person added something: the two rising pops of my own Add, and a small bell after.
+      case 'added':
+        pop(a, t, 560, 860, 0.08, 0.15);
+        pop(a, t + 0.065, 760, 1180, 0.11, 0.14);
+        bell(a, t + 0.16, A5, 0.6, 0.09);
         break;
     }
   } catch {

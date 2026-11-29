@@ -128,11 +128,5 @@ function same(a: unknown, b: unknown): boolean {
 
 /** The app's own upkeep (a folder made for me, things filed away on their own): not something to undo. */
 export function quietly<T>(store: Store, fn: () => T): T {
-  const was = store.onWrite;
-  store.onWrite = null;
-  try {
-    return fn();
-  } finally {
-    store.onWrite = was;
-  }
+  return store.quiet(fn);
 }
