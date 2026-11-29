@@ -48,7 +48,7 @@ export type TickLogs = { made: string[]; dropped: string[] };
  * The Hub: everything we do, as writes to the store, with every privacy rule in one place. This
  * file holds the class and its core (people, folders, the tree of things); each subject adds its
  * own methods from a file next to it (privacy, requests, items, tick, twins, stock, adding, tags,
- * notes, ideas, photos, backup, migrations). Import it from `core/hub`, never from here.
+ * notes, ideas, photos, backup, rewind, migrations). Import it from `core/hub`, never from here.
  */
 export class Hub {
   constructor(

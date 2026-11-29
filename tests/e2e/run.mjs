@@ -1,11 +1,13 @@
 // End-to-end: two people, two browsers, one local relay (wrangler dev).
 // Pairs Guy and Hila, checks live sync both ways, smart routing, that
-// "Only me" items never reach the partner, and the shared Ideas list. Saves screenshots for review.
+// "Only me" items never reach the partner, and the shared Ideas list; then going back in time and
+// the off-site copy (put into a second, empty relay). Saves screenshots for review.
 //
 // Usage: npm run e2e            (builds, starts `wrangler dev`, runs, stops)
 //        E2E_URL=http://… npm run e2e   (use an already running relay)
-import { spawn, execSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { spawn, execSync, execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1420,6 +1422,7 @@ try {
     if (await row('Write the list').count()) throw new Error('folding a subtask left its own in sight');
   });
 
+  let recoveryCode = null;
   await check('Recovery: Guy makes a code; a brand-new phone comes back as Guy, private things and all', async () => {
     await guy.goto(`${url}/settings`);
     await guy.locator('.optrow', { hasText: 'Recovery code' }).click();
@@ -1428,6 +1431,7 @@ try {
     await codeEl.waitFor({ timeout: 15000 });
     const code = (await codeEl.innerText()).trim();
     if (!/^[2-9A-Z]{5}(-[2-9A-Z]{5}){3}$/.test(code)) throw new Error(`odd code: ${code}`);
+    recoveryCode = code;
     await shot(guy, '40-recovery-code');
     await guy.getByRole('switch', { name: 'I’ve saved it' }).click();
     await guy.getByRole('button', { name: 'Done', exact: true }).click();
@@ -1458,6 +1462,118 @@ try {
       await other.close();
     } finally {
       await freshCtx.close();
+    }
+  });
+
+  // ---------- Going back in time, and the off-site copy
+  await check('Go back in time: a task deleted since comes back, on both phones; what was added since stays', async () => {
+    await guy.goto(`${url}/lists`);
+    await guy.locator('.foldercard__name', { hasText: /^To do$/ }).click();
+    await addVia(guy, ['Keep me safe']);
+    await guy.locator('.row__title', { hasText: 'Keep me safe' }).waitFor({ timeout: 5000 });
+    const folder = guy.url();
+    await guy.waitForTimeout(1500);
+    const then = Date.now();
+    await guy.waitForTimeout(1500);
+    await guy.locator('li.row', { hasText: 'Keep me safe' }).first().locator(':scope > .row__more').click();
+    await guy.locator('.sheet').getByRole('button', { name: /^Delete/ }).click();
+    await guy.locator('.row__title', { hasText: 'Keep me safe' }).waitFor({ state: 'detached', timeout: 5000 });
+    await addVia(guy, ['Added after']);
+    await waitFor(() => guy.locator('.syncdot--synced').count(), 20000, 'guy synced');
+    await guy.goto(`${url}/settings`);
+    await guy.locator('.optrow', { hasText: 'Go back in time' }).click();
+    await guy.getByLabel('Go back to').fill(new Date(then - new Date(then).getTimezoneOffset() * 60_000).toISOString().slice(0, 19));
+    await guy.getByRole('button', { name: 'See what’s different' }).click();
+    await guy.getByText(/Gone since: 1 task\./).waitFor({ timeout: 20000 });
+    await guy.locator('.sheet .hint', { hasText: 'Keep me safe' }).waitFor({ timeout: 3000 });
+    await shot(guy, '43-rewind');
+    await guy.getByRole('button', { name: 'Bring back what’s gone' }).click();
+    await guy.getByText(/1 thing is back as on/).waitFor({ timeout: 5000 });
+    await guy.goto(folder);
+    await guy.locator('.row__title', { hasText: 'Keep me safe' }).waitFor({ timeout: 5000 });
+    await guy.locator('.row__title', { hasText: 'Added after' }).waitFor({ timeout: 5000 });
+    // Hila gets it back too (it was shared).
+    await hila.goto(`${url}/lists`);
+    await hila.locator('.foldercard__name', { hasText: /^To do$/ }).click();
+    await hila.locator('.row__title', { hasText: 'Keep me safe' }).waitFor({ timeout: 15000 });
+  });
+
+  await check('Off-site copy: its key reads the sealed log and nothing else; the copy opens with a recovery code, with no hub', async () => {
+    const dir = mkdtempSync(resolve(tmpdir(), 'gila-copy-'));
+    const node = (args, env = {}) => execFileSync('node', args, { cwd: root, env: { ...process.env, ...env }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    try {
+      await guy.goto(`${url}/settings`);
+      await guy.locator('.optrow', { hasText: 'Off-site copy' }).click();
+      await guy.getByRole('button', { name: 'Turn it on' }).click();
+      await guy.locator('.copy__value').nth(2).waitFor({ timeout: 10000 });
+      const [hub, household, token] = await guy.locator('.copy__value').allInnerTexts();
+      await shot(guy, '44-copy');
+      await guy.getByRole('button', { name: 'Done', exact: true }).click();
+      const env = { GILA_HUB_URL: hub, GILA_HOUSEHOLD_ID: household, GILA_BACKUP_TOKEN: token };
+      if (!/^✓ \d+ new, \d+ in all, 1 recovery copy/.test(node(['scripts/backup.mjs', 'pull', dir], env))) throw new Error('the first pull took nothing');
+      if (!/^✓ 0 new/.test(node(['scripts/backup.mjs', 'pull', dir], env))) throw new Error('a second pull took the same things again');
+      node(['scripts/backup.mjs', 'check', dir]);
+      // The key is for the sealed log alone, and a wrong one gets nothing.
+      const api = (path, t) => fetch(`${url}/api/h/${household}/${path}`, { headers: { authorization: `Bearer ${t}` } });
+      if ((await api('stats', token)).status !== 401) throw new Error('the copy’s key opens more than the log');
+      if ((await api('export', 'x'.repeat(43))).status !== 401) throw new Error('a wrong key reads the log');
+      // Nothing in the copy is readable as it is.
+      if (/Ring for Hila|Keep me safe/.test(readFileSync(resolve(dir, 'ops/000000.jsonl'), 'utf8'))) throw new Error('the copy holds readable words');
+      // The line in Settings says it ran.
+      await guy.reload();
+      await guy.locator('.optrow', { hasText: 'Off-site copy' }).getByText(/^Last copy: /).waitFor({ timeout: 8000 });
+      // With Guy's code and no hub at all: his things, his private ones too.
+      const out = resolve(dir, 'opened.json');
+      node(['scripts/backup-open.mjs', dir, out], { GILA_RECOVERY_CODE: recoveryCode });
+      const titles = JSON.parse(readFileSync(out, 'utf8')).data.item.map((i) => i.title);
+      for (const t of ['Ring for Hila', 'Keep me safe']) if (!titles.some((title) => title.includes(t))) throw new Error(`the opened copy lacks "${t}"`);
+
+      // The hub is lost: a new one (another relay, empty), the copy put into it, a new phone, the code.
+      if (server) {
+        const port = PORT + 1;
+        const state = mkdtempSync(resolve(tmpdir(), 'gila-hub2-'));
+        const second = spawn('npx', ['wrangler', 'dev', '--port', String(port), '--ip', '127.0.0.1', '--inspector-port', String(port + 1000), '--persist-to', state, '--show-interactive-dev-session=false'], {
+          cwd: root,
+          env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' },
+          stdio: 'ignore',
+          detached: true,
+        });
+        const newHub = `http://127.0.0.1:${port}`;
+        const freshCtx = await browser.newContext(phone);
+        try {
+          await waitFor(async () => (await fetch(`${newHub}/api/health`)).ok, 90000, 'the second relay');
+          node(['scripts/backup.mjs', 'restore', dir, newHub]);
+          const fresh = await freshCtx.newPage();
+          await fresh.goto(newHub);
+          await fresh.getByRole('button', { name: 'Recover my account' }).click();
+          await fresh.getByRole('textbox', { name: 'Recovery code' }).fill(recoveryCode);
+          await fresh.getByRole('button', { name: 'Recover', exact: true }).click();
+          await fresh.getByRole('heading', { name: /Guy!/, level: 1 }).waitFor({ timeout: 20000 });
+          await fresh.goto(`${newHub}/lists`);
+          await fresh.locator('.foldercard__name', { hasText: /^To do$/ }).click();
+          await fresh.locator('.row__title', { hasText: 'Ring for Hila' }).waitFor({ timeout: 20000 });
+          await fresh.locator('.row__title', { hasText: 'Keep me safe' }).waitFor({ timeout: 5000 });
+          await shot(fresh, '45-new-hub');
+          // A hub in use never takes a copy over what it holds.
+          let refused = false;
+          try {
+            node(['scripts/backup.mjs', 'restore', dir, newHub]);
+          } catch (e) {
+            refused = /already in use/.test(String(e.stderr));
+          }
+          if (!refused) throw new Error('a copy was put over a hub in use');
+        } finally {
+          await freshCtx.close();
+          try {
+            process.kill(-second.pid, 'SIGTERM');
+          } catch {
+            second.kill('SIGTERM');
+          }
+          rmSync(state, { recursive: true, force: true });
+        }
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 

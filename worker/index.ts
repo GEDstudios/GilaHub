@@ -1,7 +1,8 @@
 /**
  * Gila Hub relay — one free Cloudflare Worker:
  *   /api/health               liveness (the app uses it to detect a relay)
- *   /api/h/:household/*       per-household Durable Object (sync, push, reminders, invites)
+ *   /api/h/:household/*       per-household Durable Object (sync, push, reminders, invites,
+ *                             the sealed log for looking back and for the off-site copy)
  *   /api/invite/:id           claim a pairing invite (one-time)
  *   /api/recovery/:id         fetch a recovery copy (sealed with the person's recovery code)
  *   everything else           the PWA (static assets, SPA fallback)

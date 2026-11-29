@@ -59,6 +59,7 @@ You'll get an address like `https://gila-hub.<you>.workers.dev`.
 - **"Only me" is real.** Private items use a personal key that never reaches your partner's devices.
 - **No accounts, no analytics, no third parties.** Fonts are self-hosted, and the only server is yours.
 - **Your data is yours.** Export and import JSON from Settings.
+- **Hard to lose.** Go back in time to before a mistake; a nightly sealed copy outside the hub brings everything back if the hub itself is lost. See [Not losing it](docs/08-BACKUP.md), and set the copy up once you've deployed.
 
 ## Docs
 
@@ -66,7 +67,8 @@ You'll get an address like `https://gila-hub.<you>.workers.dev`.
 2. [Design system](docs/03-DESIGN-SYSTEM.md): every screen, component, scale and motion rule.
 3. [Architecture](docs/05-ARCHITECTURE.md): layers, local-first sync, encryption scopes, pairing, push.
 4. [Today](docs/07-HOME.md): why the home page is the way it is.
-5. Background: [Research](docs/01-RESEARCH.md), [Brand](docs/02-BRAND.md), [Plan](docs/06-PLAN.md).
+5. [Not losing it](docs/08-BACKUP.md): recovery codes, going back in time, the off-site copy, and what to do if the hub is gone.
+6. Background: [Research](docs/01-RESEARCH.md), [Brand](docs/02-BRAND.md), [Plan](docs/06-PLAN.md).
 
 ## Develop
 

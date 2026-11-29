@@ -1,0 +1,55 @@
+# The nightly off-site copy of your Gila Hub. This file goes in a PRIVATE repository of yours, at
+# .github/workflows/backup.yml (docs/08-BACKUP.md in the Gila Hub repository has the steps).
+#
+# Every night it asks your hub for what it has had since the night before, still sealed, and
+# commits it here under copy/. Nothing in it can be read without a recovery code.
+#
+# Three repository secrets (Settings → Secrets and variables → Actions), all shown in the app
+# under Settings → Your data → Off-site copy:
+#   GILA_HUB_URL · GILA_HOUSEHOLD_ID · GILA_BACKUP_TOKEN
+name: Nightly copy
+
+on:
+  schedule:
+    - cron: '23 2 * * *'
+  workflow_dispatch:
+
+# It writes the copy into this repository, and nothing else.
+permissions:
+  contents: write
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The script that fetches the copy lives with the app. Yours is somewhere else, or private?
+      # Change `repository` (and give a token that can read it).
+      - uses: actions/checkout@v4
+        with:
+          repository: GEDstudios/GilaHub
+          path: .gila-hub
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch what's new
+        run: node .gila-hub/scripts/backup.mjs pull copy
+        env:
+          GILA_HUB_URL: ${{ secrets.GILA_HUB_URL }}
+          GILA_HOUSEHOLD_ID: ${{ secrets.GILA_HOUSEHOLD_ID }}
+          GILA_BACKUP_TOKEN: ${{ secrets.GILA_BACKUP_TOKEN }}
+      - name: Keep it
+        run: |
+          git add copy
+          if git diff --cached --quiet; then
+            echo "Nothing new tonight." >> "$GITHUB_STEP_SUMMARY"
+          else
+            git -c user.name="Gila Hub copy" -c user.email="copy@users.noreply.github.com" commit -q -m "Copy of $(date -u +%F)"
+            git push -q
+            echo "Copied." >> "$GITHUB_STEP_SUMMARY"
+          fi

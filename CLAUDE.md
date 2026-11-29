@@ -14,6 +14,7 @@ npm run typecheck
 npm run e2e          # builds, starts the relay, two paired browsers; ~4 min
 npm run icons        # public/icons (app icon, each notification kind's status-bar mark)
 npm run glyphs       # src/app/ui/icons.gen.ts from scripts/build-glyphs.mjs
+npm run backup:pull  # the off-site copy: pull / check / restore / open (docs/08-BACKUP.md)
 ```
 
 Pushing to `main` deploys (`.github/workflows/deploy.yml`). Run unit tests, typecheck and e2e first.
@@ -62,6 +63,11 @@ Look at it in a real browser; unit tests don't see layout or gestures.
 - Rows slide while a drag reorders them: `outline.ts` reads where rows *rest*, not where they're drawn.
 - A row in the hand is the drag's; the swipe (`ui/swipe.ts`) must stand down.
 - "Is this page old?" is answered by the server's build, not the worker's (`pageState`, `update.ts`).
+- The relay's log only grows, and three things lean on that: going back in time (`core/replay.ts`),
+  the off-site copy (`scripts/backup.mjs`), and a phone refilling a hub that lost its log
+  (`epoch`, `Store.reseed`). Never compact or rewrite `ops`. `scripts/backup.mjs` runs in the
+  nightly job with nothing installed: Node's own modules only.
+- One op may be 64 KB sealed. A thing sent whole (a scope move, a reseed) goes through `inParts`.
 - A push payload must stay under 3000 characters; reminders due together are bundled (`worker/bundle.ts`).
 - Apple's push service answers 400 to a `Topic` it doesn't like, and the push is lost: topics are
   digests (`topicOf`, `worker/webpush.ts`), and a refused one is retried without.

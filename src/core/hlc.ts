@@ -22,6 +22,11 @@ function decodeHlc(ts: string): HlcState & { node: string } {
   return { ms: parseInt(ms, 36), c: parseInt(c, 36), node: node ?? '' };
 }
 
+/** When a timestamp was written, by its writer's clock (ms). */
+export function hlcTime(ts: string): number {
+  return parseInt(ts.slice(0, ts.indexOf(':')), 36);
+}
+
 export class Clock {
   private state: HlcState;
 

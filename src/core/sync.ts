@@ -24,7 +24,7 @@ export interface Presence {
 }
 
 type ServerMsg =
-  | { type: 'ops'; ops: Array<{ seq: number; k: Scope; c: string }>; cursor: number; more?: boolean }
+  | { type: 'ops'; ops: Array<{ seq: number; k: Scope; c: string }>; cursor: number; more?: boolean; epoch?: string | null }
   | { type: 'ack'; acks: Array<[string, number]>; cursor: number }
   | { type: 'presence'; list: Presence[] }
   | { type: 'error'; error: string };
@@ -61,6 +61,12 @@ export class SyncClient {
   private sealing = false;
   /** Messages are handled strictly in arrival order (decryption is async). */
   private inbox: Promise<void> = Promise.resolve();
+  /** Which log the relay holds (it says so with each page): null until this device has heard. */
+  private epoch: string | null = null;
+  /** The relay's log isn't the one this device knew: once caught up with it, send all I hold. */
+  private reseed = false;
+  /** Bumped per connection: a message from one that's been dropped is never handled. */
+  private gen = 0;
   private caughtUp!: () => void;
   private readonly firstBacklog = new Promise<void>((done) => (this.caughtUp = done));
 
@@ -99,6 +105,8 @@ export class SyncClient {
   async start(): Promise<void> {
     this.stopped = false;
     this.cursor = (await this.persistence.getMeta<number>('cursor')) ?? 0;
+    this.epoch = (await this.persistence.getMeta<string>('epoch')) ?? null;
+    this.reseed = (await this.persistence.getMeta<boolean>('reseed')) ?? false;
     this.unsubOutbox = this.store.onOutbox(() => void this.flush());
     this.connect();
   }
@@ -144,6 +152,7 @@ export class SyncClient {
       return;
     }
     this.ws = ws;
+    const gen = ++this.gen;
     ws.onopen = () => {
       this.attempts = 0;
       this.send({ type: 'hello', dev: this.cfg.deviceId, member: this.cfg.memberId, cursor: this.cursor });
@@ -156,7 +165,7 @@ export class SyncClient {
       } catch {
         return;
       }
-      this.inbox = this.inbox.then(() => this.handle(msg)).catch((err) => console.warn('[gila] sync message', err));
+      this.inbox = this.inbox.then(() => (gen === this.gen ? this.handle(msg) : undefined)).catch((err) => console.warn('[gila] sync message', err));
     };
     ws.onclose = () => {
       if (this.ws === ws) this.ws = null;
@@ -184,6 +193,23 @@ export class SyncClient {
   private async handle(msg: ServerMsg): Promise<void> {
     switch (msg.type) {
       case 'ops': {
+        if (msg.epoch && msg.epoch !== this.epoch) {
+          const first = this.epoch === null;
+          this.epoch = msg.epoch;
+          if (first) await this.persistence.commit({ meta: { epoch: msg.epoch } });
+          else {
+            // Not the log this device knew: the hub was lost and set up again, or put back from a
+            // copy. Its numbering means nothing to my cursor, and it may lack what I hold: read it
+            // from the start (on a new connection, so nothing of this one lands after), then send
+            // everything (below, once caught up). Kept on disk first: closing the app now loses nothing.
+            this.cursor = 0;
+            this.reseed = true;
+            await this.persistence.commit({ meta: { epoch: msg.epoch, cursor: 0, reseed: true } });
+            this.gen++;
+            this.ws?.close();
+            return;
+          }
+        }
         const ops: Op[] = [];
         for (const o of msg.ops) {
           const key = this.cfg.keyring[o.k];
@@ -201,6 +227,12 @@ export class SyncClient {
         } else {
           if (!this.ready) {
             this.ready = true;
+            if (this.reseed) {
+              this.store.reseed();
+              await this.store.settled();
+              await this.persistence.commit({ meta: { reseed: undefined } });
+              this.reseed = false;
+            }
             this.caughtUp();
             void this.flush();
           }

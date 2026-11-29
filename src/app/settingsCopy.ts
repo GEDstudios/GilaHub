@@ -54,3 +54,51 @@ export function backupSub(lastBackupAt: number | null, now = Date.now()): string
 export function needsBackup(lastBackupAt: number | null, now = Date.now()): boolean {
   return !lastBackupAt || now - lastBackupAt > 7 * 86_400_000;
 }
+
+/** The off-site copy, as the hub knows it: is a key set, and when everything was last read with it. */
+export interface CopyState {
+  on: boolean;
+  last: { at: number; seq: number } | null;
+  /** How far the hub's log has got. */
+  seq: number;
+}
+
+/** It's on, there is something it hasn't taken, and it has taken nothing for three days (it runs nightly). */
+export function copyLate(s: CopyState | null, now = Date.now()): boolean {
+  return !!s?.on && !!s.last && s.seq > s.last.seq && now - s.last.at > 3 * 86_400_000;
+}
+
+/** The line under "Off-site copy". */
+export function copySub(s: CopyState | null, now = Date.now()): string {
+  if (!s?.on) return 'A nightly copy, kept away from your hub';
+  if (!s.last) return 'On. Nothing copied yet.';
+  if (copyLate(s, now)) return `Nothing copied since ${SHORT(new Date(s.last.at))}. Have a look.`;
+  return `Last copy: ${relativeAgo(s.last.at, now)}`;
+}
+
+const KINDS: Array<[string, string, string]> = [
+  ['item', 'task', 'tasks'],
+  ['list', 'folder', 'folders'],
+  ['note', 'note', 'notes'],
+  ['photo', 'photo', 'photos'],
+  ['tag', 'tag', 'tags'],
+  ['idea', 'idea', 'ideas'],
+];
+
+/** "12 tasks, 1 folder and 2 notes": what a list of things is, counted by kind. What isn't a thing of its own (a tick in the history) isn't counted. */
+export function countWords(entries: Array<{ t: string }>): string {
+  const parts = KINDS.map(([t, one, many]) => {
+    const n = entries.filter((e) => e.t === t).length;
+    return n ? `${n} ${n === 1 ? one : many}` : '';
+  }).filter(Boolean);
+  if (!parts.length) return entries.length ? 'some history' : 'nothing';
+  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+}
+
+/** A few of their names, then how many more: "Passport · Gutters · and 9 more". */
+export function someNames(entries: Array<{ t: string; name: string }>, max = 5): string {
+  const named = entries.filter((e) => (e.t === 'item' || e.t === 'list' || e.t === 'note') && e.name.trim());
+  const shown = named.slice(0, max).map((e) => (e.name.length > 40 ? `${e.name.slice(0, 39)}…` : e.name));
+  const more = named.length - shown.length;
+  return [...shown, ...(more > 0 ? [`and ${more} more`] : [])].join(' · ');
+}

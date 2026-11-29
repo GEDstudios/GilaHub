@@ -10,6 +10,33 @@ type Listener = () => void;
 
 const recKey = (t: Table, id: string) => `${t}/${id}`;
 
+/** About as much of a thing as goes in one op: the relay turns away a bigger one (64 KB, sealed). */
+const PART_BYTES = 36_000;
+const utf8 = new TextEncoder();
+
+/**
+ * A thing's fields in groups small enough to send. Most things are one group; one with a photo
+ * or a drawing in it (kept in pieces for this very reason) is bigger whole than the relay takes.
+ */
+export function inParts(fields: Record<string, unknown>): Array<Record<string, unknown>> {
+  const parts: Array<Record<string, unknown>> = [];
+  let cur: Record<string, unknown> = {};
+  let size = 0;
+  for (const [k, v] of Object.entries(fields)) {
+    // Its value, its name, and its clock when it travels with one.
+    const s = utf8.encode(JSON.stringify(v) ?? 'null').length + 2 * k.length + 48;
+    if (size && size + s > PART_BYTES) {
+      parts.push(cur);
+      cur = {};
+      size = 0;
+    }
+    cur[k] = v;
+    size += s;
+  }
+  if (size || !parts.length) parts.push(cur);
+  return parts;
+}
+
 /**
  * The local replica.
  *
@@ -204,8 +231,46 @@ export class Store {
     rec.v._s = next;
     rec.c._s = h;
     this.enqueue({ cid: newId(12), s: prev, op: { t, id, f: { _s: next }, h } });
-    this.enqueue({ cid: newId(12), s: next, op: { t, id, f: { ...rec.v }, h, fc: { ...rec.c } } });
+    this.whole(rec, next, h);
     this.touch(rec);
+  }
+
+  /**
+   * Queue a thing as it stands, whole, under `scope`: every field with the clock it already has
+   * (so it is no newer than it was), in as many ops as its size takes, each saying its scope.
+   */
+  private whole(rec: EntityRecord, scope: Scope, h: string): void {
+    const { _s, ...rest } = rec.v;
+    for (const part of inParts(rest)) {
+      const f = _s === undefined ? part : { _s, ...part };
+      const fc: Record<string, string> = {};
+      for (const k of Object.keys(f)) if (rec.c[k]) fc[k] = rec.c[k];
+      this.enqueue({ cid: newId(12), s: scope, op: { t: rec.t, id: rec.id, f, h, fc } });
+    }
+  }
+
+  /**
+   * Queue everything this device holds, as it stands, to be sent again: for a relay that lost its
+   * log (set up anew, or put back from an older copy). Each thing goes whole, under its own scope
+   * (`whole`), so nothing here is newer than it was and whoever receives it merges it like any
+   * other write. A thing I may not read (my person made it "Only
+   * me") goes as the note that it left, where that was said: to the household. Returns how many.
+   */
+  reseed(): number {
+    let n = 0;
+    this.batch(() => {
+      for (const rec of this.records.values()) {
+        const scope = ((rec.v._s as Scope | undefined) ?? 'h') as Scope;
+        if (this.canRead(scope)) {
+          if (!Object.keys(rec.v).length) continue;
+          this.whole(rec, scope, this.clock.now());
+        } else if (rec.c._s) {
+          this.enqueue({ cid: newId(12), s: 'h', op: { t: rec.t, id: rec.id, f: { _s: rec.v._s }, h: rec.c._s } });
+        } else continue;
+        n++;
+      }
+    });
+    return n;
   }
 
   // ---------- remote writes ----------

@@ -83,6 +83,10 @@ export const G = {
   /** "Hold to pick it up" hints. */
   holdHint: 'hand-pointing',
   recent: 'history',
+  /** Going back to how things were. */
+  rewind: 'rewind',
+  /** The nightly copy kept away from the hub. */
+  copyAway: 'cloud-up',
 
   // controls
   back: 'arrow-back',

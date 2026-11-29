@@ -127,6 +127,7 @@ export async function startRuntime(persistence: Persistence, session: Session): 
         hub.stockInPlace();
         if (!caughtUp) await persistence.commit({ meta: { caughtUp: true } });
         settle();
+        void noteRecovery(rt);
       });
       for (const fn of relayListeners) fn();
       void registerPush(rt);
@@ -135,6 +136,21 @@ export async function startRuntime(persistence: Persistence, session: Session): 
   await saveSession(persistence, session);
   void rt.ensureSync();
   return rt;
+}
+
+/**
+ * The hub keeps track of which recovery copies are this household's, so the off-site copy can
+ * take them along. One made before it kept track is named to it once (per device, per code).
+ */
+async function noteRecovery(rt: Runtime): Promise<void> {
+  const rid = rt.hub.me()?.recoveryId;
+  if (!rid || (await rt.persistence.getMeta<string>('recoveryNoted')) === rid) return;
+  try {
+    await api(rt.session, 'recnote', { method: 'POST', body: JSON.stringify({ rid }) });
+    await rt.persistence.commit({ meta: { recoveryNoted: rid } });
+  } catch {
+    /* offline, or a hub from before this: next time */
+  }
 }
 
 // ---------------------------------------------------------------- push

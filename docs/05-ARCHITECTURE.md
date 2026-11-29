@@ -19,6 +19,9 @@
         │     push subscriptions, encrypted reminder queue, alarm        │
         │  Durable Object "Invites": short-lived encrypted invites       │
         └─────────────────────────────────────────────────────────────────┘
+              │ every night, still sealed (a read-only key)
+              ▼
+   A private GitHub repository of ours: the off-site copy (08 · Not losing it)
               │ Web Push (VAPID, RFC 8291 encrypted)
               ▼
    Apple / Google / Mozilla push services → service worker decrypts → notification
@@ -100,11 +103,35 @@ server → {type:"ops", ops:[…], cursor}                      // everyone else
 client ↔ {type:"presence", state:"on:<folderId>"|null}      // ephemeral: who is on what, never stored
 ```
 
+Beside the socket, over HTTP: `GET export?after=` pages the sealed log itself (the app, for going
+back in time: its own scopes; the off-site copy, with its own read-only key: every scope),
+`POST backup` sets or takes away that key, and `POST import` puts a copy into a hub that holds
+nothing yet.
+
 - The relay only sends a device the scopes it may read (`h` + its member's personal scope).
 - Pages are small (≤ 250 ops) to stay well inside the free plan's 10 ms CPU per invocation.
 - WebSocket Hibernation keeps the Durable Object asleep between messages, so idle connections cost nothing.
 - **Is this page an old build?** (`pageState` and `watchForUpdates`, update.ts) The server decides, not the worker: the worker's script names its build (`BUILD` in sw.js), and the page fetches it fresh. The newest page is never told to refresh, even while its worker is a visit behind (the worker is nudged, and Settings says notifications are still on the older build); an old page is offered Refresh once the worker that serves it is the new build. Offline, a worker that doesn't know the page's code means the page is old.
 - **Caught up** (`SyncClient.whenCaughtUp`): `start` returns while the backlog is still on its way. Whatever must not act on a half-filled store waits for the last page: a new device binding its preferences, making its private To-Do and the migrations that tidy older data. A device that has been caught up before doesn't wait, so it works offline.
+- **Which log is this?** Every page of `ops` names the relay's log (`epoch`: when this hub first
+  let the household in, or took a copy back). A device that meets another log than the one it
+  knew starts over on a new connection (cursor 0) and, once caught up, sends everything it holds
+  (`Store.reseed`): each thing whole under its own scope, in as many ops as its size takes
+  (`inParts`: a photo is bigger whole than one op may be), every field with the clock it already
+  had, so nothing gets newer than it was. A wiped hub is filled again by any phone that
+  outlived it; one put back from last night's copy gets today topped up.
+- **The past is in the log** ([`core/replay.ts`](../src/core/replay.ts)): the relay only ever
+  adds. `storeAt` opens the log into a store that is saved nowhere, keeping of each change what
+  had been written by the moment asked for (`clip`: field by field, by each field's own clock; a
+  move between scopes made later is left out whole). `Hub.rewindPlan` sets that store against
+  now (gone, changed) and `Hub.rewind` writes it back as ordinary new writes, so it syncs and
+  can be undone: never `member` or `settings`, never what I can't read now, and each thing sealed
+  again the way its privacy, as put back, says. The same reading, given a recovery code and the
+  off-site copy's files instead of a hub, is [`core/offline.ts`](../src/core/offline.ts).
+- **The off-site copy** ([08 · Not losing it](08-BACKUP.md)): `scripts/backup.mjs pull` appends
+  the sealed log to files, with the hash that lets our devices in and our recovery copies (the
+  relay keeps track of which are this household's: `recs`); `restore` puts them into an empty
+  hub. Its key is a second, read-only one (`kv.backup` holds its hash).
 - **Backups** carry every table (`BACKUP_TABLES`, `Hub.exportBackup`), and a restore seals each row the way its privacy says: private tasks and their photos, and a person's own preferences, under the personal key.
 
 ## Reminders & push
@@ -139,5 +166,5 @@ This gives you `https://gila-hub.<you>.workers.dev`. Open it on each device and 
 - **Unit (Vitest)**: store convergence and privacy transitions, HLC, order keys, crypto, invite derivation, recurrence rules (early/late/collapse), quick-add parser (EN/HE), quantity parser, categorizer, buy-again.
 - **Rules the code keeps** (also Vitest): every stylesheet stays on the token scales (`tokens.test.ts`), and the layers above import only inward (`architecture.test.ts`).
 - **Web Push**: RFC 8291 Appendix A test vector.
-- **End-to-end (Playwright)**: two browser contexts (Guy & Hila) against `wrangler dev`. They pair, add items, see live sync, and confirm "Only me" items never reach the partner.
+- **End-to-end (Playwright)**: two browser contexts (Guy & Hila) against `wrangler dev`. They pair, add items, see live sync, and confirm "Only me" items never reach the partner. Near the end: a deleted task is brought back from the past, the off-site copy is taken and opened with no hub, and put into a second, empty relay where a new phone recovers.
 - **Visual**: the end-to-end run saves screenshots at phone and desktop widths.

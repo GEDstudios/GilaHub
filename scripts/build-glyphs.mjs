@@ -39,6 +39,7 @@ const MAP = {
   moon: ['moon', 'duo'], hand: ['hand', 'duo'], pin: ['push-pin', 'duo'], urgent: ['lightning', 'duo'],
   layout: ['layout', 'duo'], sliders: ['sliders-horizontal', 'duo'], inbox: ['tray', 'duo'], stack: ['rows', 'duo'],
   request: ['hand-waving', 'duo'], cards: ['cards', 'duo'], history: ['clock-counter-clockwise', 'duo'],
+  rewind: ['rewind', 'duo'], 'cloud-up': ['cloud-arrow-up', 'duo'],
   'bell-ringing': ['bell-ringing', 'duo'], eraser: ['eraser', 'duo'], key: ['key', 'duo'], speaker: ['speaker-high', 'duo'],
   vibrate: ['vibrate', 'duo'], browser: ['browser', 'duo'], task: ['check-circle', 'duo'], shows: ['stack-plus', 'duo'],
   // our own: a task's subtask (an elbow down into a row), drawn on the same grid

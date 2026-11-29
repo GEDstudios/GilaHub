@@ -1,14 +1,16 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { OptRow } from '../../components/pickers';
 import { useHub, useRt } from '../../context';
 import { usePrefs } from '../../usePrefs';
-import { backupSub } from '../../settingsCopy';
+import { backupSub, copySub, type CopyState } from '../../settingsCopy';
 import { Sheet, useOverlays } from '../../ui/overlays';
 import { Section } from '../../ui/primitives';
 import { G } from '../../ui/glyphs';
 import { downloadBackup } from './backup';
 import { ResetSheet } from './ResetSheet';
 import { RecoverySheet } from './RecoverySheet';
+import { RewindSheet } from './RewindSheet';
+import { CopySheet, copyState } from './CopySheet';
 
 export function YourData() {
   const hub = useHub();
@@ -17,6 +19,18 @@ export function YourData() {
   const prefs = usePrefs();
   const { openSheet, toast } = useOverlays();
   const file = useRef<HTMLInputElement>(null);
+  // The off-site copy, as the hub knows it (asked once the hub is there).
+  const [copy, setCopy] = useState<CopyState | null>(null);
+  useEffect(() => {
+    let live = true;
+    const ask = () => void copyState(rt).then((s) => live && setCopy(s));
+    ask();
+    const off = rt.onRelay(ask);
+    return () => {
+      live = false;
+      off();
+    };
+  }, [rt]);
 
   const restore = async (f: File) => {
     try {
@@ -71,6 +85,14 @@ export function YourData() {
         />
         <OptRow icon={G.download} title="Download a backup" sub={backupSub(prefs.lastBackupAt)} chev onClick={() => downloadBackup(rt, toast)} />
         <OptRow icon={G.upload} title="Restore from a backup" sub="Adds what’s missing. Never deletes." chev onClick={() => file.current?.click()} />
+        <OptRow icon={G.rewind} title="Go back in time" sub="Bring back what was deleted or changed" chev onClick={() => openSheet((close) => <RewindSheet onClose={close} />)} />
+        <OptRow
+          icon={G.copyAway}
+          title="Off-site copy"
+          sub={copySub(copy)}
+          chev
+          onClick={() => openSheet((close) => <CopySheet state={copy} onClose={close} onChange={setCopy} />)}
+        />
       </div>
       <div className="group group--danger">
         <OptRow

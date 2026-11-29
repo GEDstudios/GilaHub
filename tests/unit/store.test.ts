@@ -211,3 +211,39 @@ describe('Hybrid logical clock', () => {
     expect(c.now() > remote).toBe(true);
   });
 });
+
+describe('a thing sent whole fits what the relay takes', () => {
+  /** A photo's worth: three pieces of 28,000 characters (Hub.setShot), on one record. */
+  async function withPhoto() {
+    const guy = await replica('dev-guy', 'guy');
+    guy.mutate('photo', 'ph', { on: 'item:x', by: 'guy' });
+    for (let i = 0; i < 3; i++) guy.mutate('photo', 'ph', { [`shot${i}`]: `v:${'A'.repeat(28_000)}` });
+    guy.mutate('photo', 'ph', { shotN: 3, shotV: 'v' });
+    guy.ack(guy.pendingOutbox().map((e) => e.cid));
+    return guy;
+  }
+  /** Sealing adds a third (base64) and a little; the relay takes 64 KB. */
+  const fits = (s: Store) => s.pendingOutbox().every((e) => (JSON.stringify(e.op).length * 4) / 3 + 64 < 64 * 1024);
+
+  it('moving it to "Only me" re-sends it in pieces, and it arrives whole on my other device', async () => {
+    const guy = await withPhoto();
+    guy.setScope('photo', 'ph', 'p:guy');
+    expect(guy.pendingOutbox().length).toBeGreaterThan(2);
+    expect(fits(guy)).toBe(true);
+    const laptop = await replica('dev-guy-2', 'guy');
+    deliver(guy, laptop);
+    expect(laptop.get('photo', 'ph')).toEqual(guy.get('photo', 'ph'));
+    expect(laptop.scopeOf('photo', 'ph')).toBe('p:guy');
+  });
+
+  it('so does sending everything again (reseed), with every field as old as it was', async () => {
+    const guy = await withPhoto();
+    const clocks = { ...guy.record('photo', 'ph')!.c };
+    guy.reseed();
+    expect(fits(guy)).toBe(true);
+    const fresh = await replica('dev-new', 'guy');
+    deliver(guy, fresh);
+    expect(fresh.get('photo', 'ph')).toEqual(guy.get('photo', 'ph'));
+    expect(fresh.record('photo', 'ph')!.c).toEqual(clocks);
+  });
+});

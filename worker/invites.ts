@@ -47,6 +47,15 @@ export class Invites extends DurableObject {
       if (old && old !== keep[1]) this.sql.exec('DELETE FROM recovery WHERE rid = ?', old);
       return Response.json({ ok: true });
     }
+    // A household's own recovery copies, for its off-site copy (asked by its Durable Object only:
+    // the worker routes nothing here from outside).
+    if (url.pathname === '/recovery/list' && req.method === 'POST') {
+      const { rids } = (await req.json()) as { rids: string[] };
+      const rows = (Array.isArray(rids) ? rids : [])
+        .slice(0, 64)
+        .flatMap((rid) => this.sql.exec<{ rid: string; blob: string; at: number }>('SELECT rid, blob, at FROM recovery WHERE rid = ?', String(rid)).toArray());
+      return Response.json({ rows });
+    }
     const fetchRec = url.pathname.match(/^\/api\/recovery\/([A-Za-z0-9_-]{16,64})$/);
     if (fetchRec && req.method === 'GET') {
       const row = this.sql.exec<{ blob: string }>('SELECT blob FROM recovery WHERE rid = ?', fetchRec[1]).toArray()[0];

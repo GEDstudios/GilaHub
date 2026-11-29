@@ -16,6 +16,10 @@
     "e2e": "node tests/e2e/run.mjs",
     "icons": "node scripts/render-icons.mjs",
     "glyphs": "node scripts/build-glyphs.mjs",
+    "backup:pull": "node scripts/backup.mjs pull",
+    "backup:check": "node scripts/backup.mjs check",
+    "backup:restore": "node scripts/backup.mjs restore",
+    "backup:open": "node scripts/backup-open.mjs",
     "deploy": "vite build && wrangler deploy"
   },
   "engines": {

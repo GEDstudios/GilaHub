@@ -105,3 +105,54 @@ describe('sync: knowing when everything has arrived', () => {
     expect(store.outboxSize()).toBe(0);
   });
 });
+
+describe('sync: a relay that is not the one this device knew', () => {
+  const page = (o: Record<string, unknown>) => FakeWS.last.onmessage?.({ data: JSON.stringify({ type: 'ops', ops: [], ...o }) });
+  const until = async (ok: () => boolean) => {
+    for (let i = 0; i < 40 && !ok(); i++) await tick();
+  };
+
+  it('the first log it hears of is simply its log', async () => {
+    const { persistence, store } = await setup();
+    store.mutate('item', 'mine', { title: 'Call the plumber', listId: 'L' });
+    page({ cursor: 4, epoch: 'e1' });
+    await until(() => persistence.meta.get('cursor') === 4);
+    expect(persistence.meta.get('epoch')).toBe('e1');
+    expect(persistence.meta.get('reseed')).toBeUndefined();
+    // Only the one write goes out.
+    expect(FakeWS.last.sent.filter((m) => m.type === 'push')).toHaveLength(1);
+  });
+
+  it('another log: it reads that one from the start on a new connection, then sends everything it holds', async () => {
+    const { persistence, store, deliver } = await setup();
+    page({ cursor: 0, epoch: 'e1' });
+    deliver(5);
+    await until(() => persistence.meta.get('cursor') === 5);
+    const before = FakeWS.last;
+
+    // The hub was lost and set up again: its log is new, and short.
+    page({ cursor: 1, epoch: 'e2' });
+    await until(() => persistence.meta.get('reseed') === true);
+    expect(persistence.meta.get('cursor')).toBe(0);
+    expect(before.readyState).toBe(3);
+    // Anything more from the dropped connection is not handled.
+    before.onmessage?.({ data: JSON.stringify({ type: 'ops', ops: [], cursor: 99, epoch: 'e2' }) });
+    for (let i = 0; i < 5; i++) await tick();
+    expect(persistence.meta.get('cursor')).toBe(0);
+
+    // It reconnects (as after any drop) and says where it is: at the start.
+    before.onclose?.();
+    await new Promise((r) => setTimeout(r, 900));
+    expect(FakeWS.last).not.toBe(before);
+    FakeWS.last.onopen?.();
+    expect(FakeWS.last.sent[0]).toMatchObject({ type: 'hello', cursor: 0 });
+    page({ cursor: 1, epoch: 'e2' });
+    await until(() => FakeWS.last.sent.some((m) => m.type === 'push'));
+    const pushed = FakeWS.last.sent.filter((m) => m.type === 'push') as unknown as Array<{ ops: unknown[] }>;
+    // What Hila had sent (it lives only on this phone now) goes back to the hub.
+    expect(pushed[0].ops).toHaveLength(1);
+    expect(store.get('item', 'req1')?.title).toBe('Water the balcony plants');
+    await until(() => !persistence.meta.has('reseed'));
+    expect(persistence.meta.get('epoch')).toBe('e2');
+  });
+});

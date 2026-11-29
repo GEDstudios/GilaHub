@@ -18,6 +18,12 @@ interface Attachment {
 
 const PAGE = 250;
 const MAX_OP_BYTES = 64 * 1024;
+/** A page of the whole log (export): as many rows as fit in about this much. */
+const EXPORT_BYTES = 1_500_000;
+const EXPORT_ROWS = 1000;
+/** Recovery copies one household may have kept track of (two people, a few codes each over time). */
+const MAX_RECS = 32;
+const RID = /^[A-Za-z0-9_-]{16,64}$/;
 const enc = new TextEncoder();
 
 async function sha256(s: string): Promise<string> {
@@ -59,6 +65,7 @@ export class Household extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS subs (dev TEXT PRIMARY KEY, member TEXT NOT NULL, sub TEXT NOT NULL, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS reminders (id TEXT PRIMARY KEY, at INTEGER NOT NULL, members TEXT NOT NULL, payload TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS reminders_at ON reminders(at);
+      CREATE TABLE IF NOT EXISTS recs (rid TEXT PRIMARY KEY, at INTEGER NOT NULL);
     `);
     // What a phone's app understands (2: several notes in one push, bundle.ts). Added later:
     // phones from before it are 1 until their app says otherwise.
@@ -84,6 +91,8 @@ export class Household extends DurableObject<Env> {
     if (!token || token.length < 20 || token.length > 200) return false;
     const hash = await sha256(token);
     const stored = this.kv('auth');
+    // A copy is being put back (`restore`): nobody is let in, and nobody claims it, until it's whole.
+    if (!stored && this.kv('importing')) return false;
     if (!stored) {
       this.setKv('auth', hash);
       this.setKv('created', String(Date.now()));
@@ -104,6 +113,9 @@ export class Household extends DurableObject<Env> {
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const action = url.pathname.split('/').slice(4).join('/'); // /api/h/:id/<action>
+    if (action === 'import') return this.restore(req);
+    // The off-site copy reads with a key of its own, which can do nothing else.
+    if (action === 'export' && req.method === 'GET' && (await this.copier(req))) return this.export(url, true);
     if (!(await this.authorize(req))) return json({ error: 'unauthorized' }, 401);
     if (!this.kv('origin')) this.setKv('origin', url.origin);
 
@@ -184,11 +196,42 @@ export class Household extends DurableObject<Env> {
     // Keep (or replace) a member's recovery copy. Only a device of this household can.
     if (action === 'recovery' && req.method === 'POST') {
       const body = (await req.json()) as { rid: string; blob: string; old?: string | null };
-      if (!/^[A-Za-z0-9_-]{16,64}$/.test(body.rid ?? '') || !body.blob || body.blob.length > 8000) return json({ error: 'bad recovery' }, 400);
-      const old = body.old && /^[A-Za-z0-9_-]{16,64}$/.test(body.old) ? `?old=${body.old}` : '';
+      if (!RID.test(body.rid ?? '') || !body.blob || body.blob.length > 8000) return json({ error: 'bad recovery' }, 400);
+      const old = body.old && RID.test(body.old) ? `?old=${body.old}` : '';
       const stub = this.env.INVITES.get(this.env.INVITES.idFromName('invites'));
-      return stub.fetch(new Request(`https://invites/recovery/put/${body.rid}${old}`, { method: 'PUT', body: body.blob }));
+      const res = await stub.fetch(new Request(`https://invites/recovery/put/${body.rid}${old}`, { method: 'PUT', body: body.blob }));
+      if (res.ok) {
+        this.noteRecovery(body.rid);
+        if (old) this.sql.exec('DELETE FROM recs WHERE rid = ?', body.old);
+      }
+      return res;
     }
+
+    // A recovery copy made before the hub kept track of whose is whose: the app says so once.
+    if (action === 'recnote' && req.method === 'POST') {
+      const body = (await req.json()) as { rid: string };
+      if (!RID.test(body.rid ?? '')) return json({ error: 'bad recovery' }, 400);
+      this.noteRecovery(body.rid);
+      return json({ ok: true });
+    }
+
+    // The off-site copy: its key (set, replaced or taken away), and when it last read everything.
+    if (action === 'backup' && req.method === 'POST') {
+      const body = (await req.json()) as { token: string | null };
+      if (body.token === null) {
+        this.sql.exec("DELETE FROM kv WHERE k = 'backup' OR k = 'backup:last'");
+        return json({ ok: true, on: false });
+      }
+      if (typeof body.token !== 'string' || body.token.length < 20 || body.token.length > 200) return json({ error: 'bad token' }, 400);
+      this.setKv('backup', await sha256(body.token));
+      return json({ ok: true, on: true });
+    }
+    if (action === 'backup' && req.method === 'GET') {
+      return json({ on: !!this.kv('backup'), last: JSON.parse(this.kv('backup:last') ?? 'null'), seq: this.maxSeq() });
+    }
+
+    // The sealed log, a page at a time: for looking back in time (the app, its own scopes).
+    if (action === 'export' && req.method === 'GET') return this.export(url, false);
 
     if (action === 'stats' && req.method === 'GET') {
       const ops = this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM ops').toArray()[0]?.n ?? 0;
@@ -197,6 +240,121 @@ export class Household extends DurableObject<Env> {
     }
 
     return json({ error: 'not found' }, 404);
+  }
+
+  // ---------- the off-site copy ----------
+
+  /** Is this the off-site copy's own key? */
+  private async copier(req: Request): Promise<boolean> {
+    const token = tokenOf(req);
+    const stored = this.kv('backup');
+    return !!token && !!stored && token.length >= 20 && token.length <= 200 && (await sha256(token)) === stored;
+  }
+
+  private noteRecovery(rid: string): void {
+    const n = this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM recs').toArray()[0]?.n ?? 0;
+    if (n >= MAX_RECS) this.sql.exec('DELETE FROM recs WHERE rid = (SELECT rid FROM recs ORDER BY at LIMIT 1)');
+    this.sql.exec('INSERT INTO recs (rid, at) VALUES (?, ?) ON CONFLICT(rid) DO NOTHING', rid, Date.now());
+  }
+
+  /**
+   * A page of the log after `after`, still sealed. For the app (`member`: the scopes that device
+   * reads), and for the off-site copy (`whole`): every scope, with what a new hub needs to stand
+   * in for this one (the hash that lets our devices in, our recovery copies). None of it can be
+   * read without our keys, which never come here.
+   */
+  private async export(url: URL, whole: boolean): Promise<Response> {
+    const after = Number(url.searchParams.get('after')) || 0;
+    const member = whole ? null : (url.searchParams.get('member') ?? '').slice(0, 64);
+    const rows: Array<{ seq: number; cid: string; dev: string; k: string; c: string; at: number }> = [];
+    let bytes = 0;
+    let more = false;
+    const cursor = whole
+      ? this.sql.exec<(typeof rows)[number]>('SELECT seq, cid, dev, k, c, at FROM ops WHERE seq > ? ORDER BY seq', after)
+      : this.sql.exec<(typeof rows)[number]>("SELECT seq, cid, dev, k, c, at FROM ops WHERE seq > ? AND (k = 'h' OR k = ?) ORDER BY seq", after, `p:${member}`);
+    for (const row of cursor) {
+      if (rows.length >= EXPORT_ROWS || (rows.length && bytes + row.c.length > EXPORT_BYTES)) {
+        more = true;
+        break;
+      }
+      rows.push(row);
+      bytes += row.c.length;
+    }
+    const next = rows.length ? rows[rows.length - 1].seq : after;
+    // `seq`: how far the log goes in all (a copy that is further along than that is of another log).
+    const out: Record<string, unknown> = { ops: rows, cursor: next, more, epoch: this.kv('created'), seq: this.maxSeq() };
+    if (whole && !more) {
+      out.auth = this.kv('auth');
+      out.recovery = await this.recoveries();
+      this.setKv('backup:last', JSON.stringify({ at: Date.now(), seq: this.maxSeq() }));
+    }
+    return json(out);
+  }
+
+  /** Our recovery copies (each sealed with its person's code), from where they're kept. */
+  private async recoveries(): Promise<Array<{ rid: string; blob: string; at: number }>> {
+    const rids = this.sql
+      .exec<{ rid: string }>('SELECT rid FROM recs')
+      .toArray()
+      .map((r) => r.rid);
+    if (!rids.length) return [];
+    const stub = this.env.INVITES.get(this.env.INVITES.idFromName('invites'));
+    const res = await stub.fetch(new Request('https://invites/recovery/list', { method: 'POST', body: JSON.stringify({ rids }) }));
+    return res.ok ? ((await res.json()) as { rows: Array<{ rid: string; blob: string; at: number }> }).rows : [];
+  }
+
+  /**
+   * Put a copy back into a hub that holds nothing yet (`npm run backup:restore`): begin, the log
+   * in pieces, end. Until `end` nobody is let in; after it, the household's own devices are, by
+   * the same hash as before. A hub somebody already uses is never written this way.
+   */
+  private async restore(req: Request): Promise<Response> {
+    if (req.method !== 'POST') return json({ error: 'not found' }, 404);
+    if (this.kv('auth')) return json({ error: 'in use' }, 409);
+    const token = tokenOf(req);
+    if (!token || token.length < 20 || token.length > 200) return json({ error: 'unauthorized' }, 401);
+    const hash = await sha256(token);
+    const body = (await req.json()) as {
+      step: 'begin' | 'ops' | 'end';
+      ops?: Array<{ seq: number; cid: string; dev: string; k: string; c: string; at: number }>;
+      auth?: string;
+      count?: number;
+      recovery?: Array<{ rid: string; blob: string }>;
+    };
+    if (body.step === 'begin') {
+      this.sql.exec('DELETE FROM ops');
+      this.setKv('importing', hash);
+      return json({ ok: true });
+    }
+    if (this.kv('importing') !== hash) return json({ error: 'unauthorized' }, 401);
+    if (body.step === 'ops') {
+      for (const o of body.ops ?? []) {
+        if (!Number.isInteger(o.seq) || o.seq < 1 || typeof o.cid !== 'string' || typeof o.dev !== 'string' || typeof o.c !== 'string' || o.c.length > MAX_OP_BYTES) continue;
+        if (o.k !== 'h' && !/^p:[A-Za-z0-9]{1,64}$/.test(o.k)) continue;
+        this.sql.exec('INSERT OR IGNORE INTO ops (seq, cid, dev, k, c, at) VALUES (?, ?, ?, ?, ?, ?)', o.seq, o.cid, o.dev, o.k, o.c, Number(o.at) || Date.now());
+      }
+      return json({ ok: true, have: this.count() });
+    }
+    if (body.step === 'end') {
+      if (!/^[0-9a-f]{64}$/.test(body.auth ?? '')) return json({ error: 'bad auth' }, 400);
+      if (body.count !== this.count()) return json({ error: 'incomplete', have: this.count() }, 409);
+      const stub = this.env.INVITES.get(this.env.INVITES.idFromName('invites'));
+      for (const r of (body.recovery ?? []).slice(0, MAX_RECS)) {
+        if (!RID.test(r.rid ?? '') || typeof r.blob !== 'string' || r.blob.length > 8000) continue;
+        const res = await stub.fetch(new Request(`https://invites/recovery/put/${r.rid}`, { method: 'PUT', body: r.blob }));
+        if (res.ok) this.noteRecovery(r.rid);
+      }
+      this.setKv('auth', body.auth!);
+      // A new log as far as devices can tell (`epoch`): one that outlived the old hub sends what it holds.
+      this.setKv('created', String(Date.now()));
+      this.sql.exec("DELETE FROM kv WHERE k = 'importing'");
+      return json({ ok: true, ops: this.count() });
+    }
+    return json({ error: 'bad step' }, 400);
+  }
+
+  private count(): number {
+    return this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM ops').toArray()[0]?.n ?? 0;
   }
 
   // ---------- WebSocket sync ----------
@@ -230,7 +388,9 @@ export class Household extends DurableObject<Env> {
     const more = rows.length === PAGE;
     const next = more ? rows[rows.length - 1].seq : Math.max(cursor, this.maxSeq());
     if (!more && !a.ready) ws.serializeAttachment({ ...a, ready: true });
-    this.send(ws, { type: 'ops', ops: rows, cursor: next, more });
+    // `epoch`: which log this is. A device that knew another one (the hub was lost and set up
+    // again, or put back from a copy) starts over and sends what it holds.
+    this.send(ws, { type: 'ops', ops: rows, cursor: next, more, epoch: this.kv('created') });
   }
 
   private presenceList() {

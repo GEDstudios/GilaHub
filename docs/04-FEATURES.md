@@ -117,6 +117,12 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   other. Honest sync status on my card in Settings.
 - **Devices**: add my own with a code. A **recovery code** brings me back on a brand-new phone.
 - **Backup** to a file and restore (adds what's missing, never deletes). Reset this device.
+- **Go back in time**: pick a moment, see what has gone or changed since, and bring back what's
+  gone, or put it all back as it was. What was added since stays; there's an Undo.
+- **Off-site copy**: every night a private repository of ours takes everything the hub holds,
+  still sealed. With it and our recovery codes a lost hub is set up again, or the copy is opened
+  with no hub at all. Settings says when it last ran. A phone that outlives the hub's storage
+  fills it again by itself. How: [08 · Not losing it](08-BACKUP.md).
 - **Updates**: a toast when a newer version is ready; Check for updates in Settings.
 - Settings also holds: name and colour, sounds, 12/24-hour clock, week start, when day-only
   reminders come.

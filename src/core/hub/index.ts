@@ -16,3 +16,4 @@ export * from './notes';
 export * from './ideas';
 export * from './photos';
 export * from './backup';
+export * from './rewind';
