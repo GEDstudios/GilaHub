@@ -119,8 +119,11 @@ describe('sync: a relay that is not the one this device knew', () => {
     await until(() => persistence.meta.get('cursor') === 4);
     expect(persistence.meta.get('epoch')).toBe('e1');
     expect(persistence.meta.get('reseed')).toBeUndefined();
-    // Only the one write goes out.
-    expect(FakeWS.last.sent.filter((m) => m.type === 'push')).toHaveLength(1);
+    // Only the one write goes out (sealing it takes a moment).
+    await until(() => FakeWS.last.sent.some((m) => m.type === 'push'));
+    const pushed = FakeWS.last.sent.filter((m) => m.type === 'push') as unknown as Array<{ ops: unknown[] }>;
+    expect(pushed).toHaveLength(1);
+    expect(pushed[0].ops).toHaveLength(1);
   });
 
   it('another log: it reads that one from the start on a new connection, then sends everything it holds', async () => {

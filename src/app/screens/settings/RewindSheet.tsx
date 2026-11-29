@@ -3,6 +3,7 @@ import { useHub, useRt } from '../../context';
 import type { RewindPlan } from '../../../core/hub';
 import { storeAt } from '../../../core/replay';
 import type { Store } from '../../../core/store';
+import { told } from '../../activity';
 import { countWords, someNames } from '../../settingsCopy';
 import { Sheet, useOverlays } from '../../ui/overlays';
 import { Button, Choices } from '../../ui/primitives';
@@ -44,8 +45,23 @@ export function RewindSheet({ onClose }: { onClose: () => void }) {
   const go = (what: 'gone' | 'all') => {
     if (!found) return;
     const { n, undo } = hub.rewind(found.past, what);
+    // Things put back are not things I just added or did: my person isn't told so (activity.ts).
+    const hush = () => {
+      for (const e of [...found.plan.gone, ...found.plan.changed]) if (e.t === 'item') told(hub, e.id);
+    };
+    hush();
     onClose();
-    toast(n ? `${n} ${n === 1 ? 'thing is' : 'things are'} back as on ${said(found.at)}` : 'Nothing to put back', n ? { undo } : undefined);
+    toast(
+      n ? `${n} ${n === 1 ? 'thing is' : 'things are'} back as on ${said(found.at)}` : 'Nothing to put back',
+      n
+        ? {
+            undo: () => {
+              undo();
+              hush();
+            },
+          }
+        : undefined,
+    );
   };
 
   const plan = found?.plan;
