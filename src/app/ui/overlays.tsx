@@ -30,9 +30,12 @@ export function lockScroll(): () => void {
 // ---------------------------------------------------------------- sheets
 
 type SheetRender = (close: () => void) => ReactNode;
+/** Told once the sheet has gone, and how: by the phone's Back, or any other way (×, Esc, a pull, its own doing). */
+type SheetClosed = (byBack: boolean) => void;
 interface SheetEntry {
   id: number;
   render: SheetRender;
+  closed?: SheetClosed;
 }
 
 export interface ToastOpts {
@@ -55,7 +58,7 @@ export interface ToastOpts {
 }
 
 interface OverlayApi {
-  openSheet: (render: SheetRender) => number;
+  openSheet: (render: SheetRender, closed?: SheetClosed) => number;
   closeSheet: (id?: number) => void;
   toast: (message: string, opts?: ToastOpts) => void;
 }
@@ -103,9 +106,9 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
     setSheets((s) => (id === undefined ? s.slice(0, -1) : s.filter((x) => x.id !== id)));
   }, []);
 
-  const openSheet = useCallback((render: SheetRender) => {
+  const openSheet = useCallback((render: SheetRender, closed?: SheetClosed) => {
     const id = seq++;
-    setSheets((s) => [...s, { id, render }]);
+    setSheets((s) => [...s, { id, render, closed }]);
     return id;
   }, []);
 
@@ -195,7 +198,14 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
     <OverlayCtx.Provider value={api}>
       {children}
       {sheets.map((s) => (
-        <SheetHost key={s.id} onClosed={() => closeSheet(s.id)} render={s.render} />
+        <SheetHost
+          key={s.id}
+          onClosed={(byBack) => {
+            closeSheet(s.id);
+            s.closed?.(byBack);
+          }}
+          render={s.render}
+        />
       ))}
       {createPortal(
         <div className={`toasts ${top ? 'toasts--top' : ''}`} role="status" aria-live="polite">
@@ -335,7 +345,7 @@ export function useSheetHeld(dirty: boolean, ask: () => void): void {
   }, [held, dirty]);
 }
 
-function SheetHost({ render, onClosed }: { render: SheetRender; onClosed: () => void }) {
+function SheetHost({ render, onClosed }: { render: SheetRender; onClosed: SheetClosed }) {
   const [closing, setClosing] = useState(false);
   const done = useRef(false);
   const step = useRef<{ closed: () => void } | null>(null);
@@ -347,7 +357,7 @@ function SheetHost({ render, onClosed }: { render: SheetRender; onClosed: () => 
       done.current = true;
       if (!byBack) step.current?.closed();
       setClosing(true);
-      setTimeout(onClosed, 210);
+      setTimeout(() => onClosed(byBack), 210);
     },
     [onClosed],
   );

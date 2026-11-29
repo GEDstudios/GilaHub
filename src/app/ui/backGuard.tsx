@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { afterSheets, leavingByBack, sheetOpened } from '../router';
+import { afterSheets, sheetOpened } from '../router';
 import { Sheet, useOverlays, useSheetHeld } from './overlays';
 import { G } from './glyphs';
 import { Choices } from './primitives';
@@ -35,16 +35,24 @@ export function useBackGuard({
   const latest = useRef({ title, text, saveLabel, discardLabel, onSave, onDiscard });
   latest.current = { title, text, saveLabel, discardLabel, onSave, onDiscard };
 
-  const question = () =>
-    openSheet((close) => (
-      <LeaveSheet
-        {...latest.current}
-        onClose={close}
-        onSave={() => afterSheets(() => latest.current.onSave())}
-        onDiscard={() => afterSheets(() => latest.current.onDiscard())}
-        onKeep={() => setArm((n) => n + 1)}
-      />
-    ));
+  const question = () => {
+    let chose = false;
+    const pick = (fn: () => void) => () => {
+      chose = true;
+      afterSheets(fn);
+    };
+    openSheet(
+      (close) => <LeaveSheet {...latest.current} onClose={close} onSave={pick(() => latest.current.onSave())} onDiscard={pick(() => latest.current.onDiscard())} />,
+      // Closed without choosing: Back again means "just leave", keeping the work (its first
+      // choice); ×, Esc or a pull means "not yet", back to writing. (The sheet says how it went:
+      // its own unmounting can't be asked, since React rehearses one as it opens in development.)
+      (byBack) => {
+        if (chose) return;
+        if (byBack) afterSheets(() => latest.current.onSave());
+        else setArm((n) => n + 1);
+      },
+    );
+  };
 
   // In a sheet: its ×, a pull down and a tap outside ask too (ui/overlays.tsx).
   useSheetHeld(dirty, question);
@@ -76,7 +84,6 @@ function LeaveSheet({
   onClose,
   onSave,
   onDiscard,
-  onKeep,
 }: {
   title: string;
   text?: string;
@@ -85,22 +92,8 @@ function LeaveSheet({
   onClose: () => void;
   onSave: () => void;
   onDiscard: () => void;
-  onKeep: () => void;
 }) {
-  const chose = useRef(false);
-  // Closed without choosing: Back again means "just leave", keeping the work (its first choice);
-  // × or a pull means "not yet", back to writing.
-  useEffect(
-    () => () => {
-      if (chose.current) return;
-      if (leavingByBack()) afterSheets(onSave);
-      else onKeep();
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
   const pick = (fn: () => void) => {
-    chose.current = true;
     onClose();
     fn();
   };
