@@ -4,7 +4,8 @@ import { dweller, folderAt, placer, unfoldTo, type Placement } from '../outline'
 import { onRightClick } from '../menus';
 import { ItemMenu } from './ItemMenu';
 import { movedTo } from './TemplateAsk';
-import { memo, useCallback, useMemo, useRef, type CSSProperties, type ReactNode, type Ref } from 'react';
+import { memo, useCallback, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type Ref } from 'react';
+import { flushSync } from 'react-dom';
 import { humanTime, sinceDate, weekdayName } from '../../core/dates';
 import { isStocked, type Item } from '../../core/model';
 import { describeRule } from '../../smart/recurrence';
@@ -18,7 +19,9 @@ import { Icon } from '../ui/Icon';
 import { useOverlays } from '../ui/overlays';
 import { ticksAway, useTick } from '../tick';
 import { doerOf, requestState, visTagFor } from '../privacy';
-import { Avatar, Check, ListBullet } from '../ui/primitives';
+import { Avatar, Check, GlyphButton, ListBullet } from '../ui/primitives';
+import { AutoTitle, caretAt } from '../ui/AutoTitle';
+import { TWICE_MS } from '../ui/tokens';
 import { ReqTag, UrgentTag, VisTag } from './RowTags';
 import { useFresh } from '../ui/fresh';
 import { SettleContext, useSettle, useSettleHold } from '../ui/useSettle';
@@ -61,8 +64,10 @@ interface ItemRowProps {
   liStyle?: CSSProperties;
   liClass?: string;
   dragProps?: Record<string, unknown>;
-  /** A subtask unfolded under its task: no swipe, no unfolding of its own. */
+  /** A subtask unfolded under its task: no swipe; held, it can be dragged anywhere in the list. */
   nested?: boolean;
+  /** A subtask on its task's page. There, as unfolded under its task, a tap writes its name in place and › goes in. */
+  sub?: boolean;
   /** Its folder's name goes to the folder (off where a tap anywhere should open the task: Today). */
   listLink?: boolean;
   /** In the Ongoing card: swipe it left to take it out (no "Ongoing" mark: it's where it says). */
@@ -83,6 +88,7 @@ export const ItemRow = memo(function ItemRow({
   liClass,
   dragProps,
   nested,
+  sub,
   listLink = true,
   inTray,
 }: ItemRowProps) {
@@ -228,6 +234,31 @@ export const ItemRow = memo(function ItemRow({
   const photo = hub.photosOf(`item:${item.id}`)[0];
   const thumb = photo ? hub.shotOf('photo', photo.id) : null;
 
+  // A subtask under its task is renamed where it is: a tap puts the cursor in its name, right
+  // where the finger was. Going in is the › at its end, or a second tap straight after the first.
+  const rename = (nested || sub) && !readonly;
+  const [caret, setCaret] = useState<number | null>(null);
+  const titleEl = useRef<HTMLSpanElement>(null);
+  const tapped = useRef(0);
+  const open = () => {
+    // What's written so far is kept first (a phone's tap on a button doesn't take the cursor away).
+    const a = document.activeElement;
+    if (a instanceof HTMLElement && a.parentElement === titleEl.current) a.blur();
+    navigate({ name: 'item', id: item.id });
+  };
+  const onRow = (e: MouseEvent) => {
+    if (!rename) return open();
+    if (caret !== null) {
+      if (performance.now() - tapped.current < TWICE_MS) open();
+      return;
+    }
+    tapped.current = performance.now();
+    const at = caretAt(titleEl.current, e.clientX, e.clientY, item.title.length);
+    // (At once, inside the tap: the field takes the cursor as it appears, and a phone raises its keyboard.)
+    flushSync(() => setCaret(at));
+  };
+  const saveTitle = (title: string) => toast('Renamed', { ms: 2200, undo: hub.updateItem(item.id, { title }), group: 'renamed', many: (n) => `${n} renamed` });
+
   return (
     <li
       ref={setRefs}
@@ -235,8 +266,8 @@ export const ItemRow = memo(function ItemRow({
       {...dragProps}
       data-settle={item.id}
       data-id={item.id}
-      className={`row row--tap ${item.done ? 'is-done' : ''} ${item.submittedAt && !item.done ? 'is-pending' : ''} ${readonly ? 'row--readonly' : ''} ${fresh ? 'row--fresh row--flash' : flash ? 'row--flash' : ''} ${settling ? 'is-settling' : ''} ${unfolded ? 'row--unfolded' : ''} ${nested ? 'row--nested' : ''} ${liClass ?? ''}`}
-      onClick={() => navigate({ name: 'item', id: item.id })}
+      className={`row row--tap ${item.done ? 'is-done' : ''} ${item.submittedAt && !item.done ? 'is-pending' : ''} ${readonly ? 'row--readonly' : ''} ${fresh ? 'row--fresh row--flash' : flash ? 'row--flash' : ''} ${settling ? 'is-settling' : ''} ${unfolded ? 'row--unfolded' : ''} ${nested ? 'row--nested' : ''} ${rename ? 'row--rename' : ''} ${caret !== null ? 'is-writing' : ''} ${liClass ?? ''}`}
+      onClick={onRow}
       onContextMenu={menu ? onRightClick(menu) : undefined}
     >
       {/* What letting go of a swipe will do, in the space the row uncovers. */}
@@ -252,8 +283,12 @@ export const ItemRow = memo(function ItemRow({
       ) : null}
       {item.stock != null ? <StockCount item={item} readonly={readonly} /> : <Check on={item.done || !!settling} color={list?.color} onToggle={onToggle} label={item.title} />}
       <div className="row__body">
-        <span className="row__title" dir="auto">
-          {item.title || 'Untitled'}
+        <span ref={titleEl} className="row__title" dir="auto">
+          {caret !== null ? (
+            <AutoTitle className="row__titleinput" label={`Name of ${item.title || 'this subtask'}`} value={item.title} caret={caret} onSave={saveTitle} onDone={() => setCaret(null)} />
+          ) : (
+            item.title || 'Untitled'
+          )}
         </span>
         {(showList && list) || req || vis || due || item.repeat || steps.total || twin || tags.length || ongoing ? (
           <span className="row__meta">
@@ -343,6 +378,17 @@ export const ItemRow = memo(function ItemRow({
         >
           <Icon name={G.more} />
         </button>
+      ) : null}
+      {rename ? (
+        <GlyphButton
+          icon={G.go}
+          label={`Open ${item.title}`}
+          className="row__open"
+          onClick={(e) => {
+            e.stopPropagation();
+            open();
+          }}
+        />
       ) : null}
       {unfolded && kids.length ? (
         <SettleContext.Provider value={subSettle}>

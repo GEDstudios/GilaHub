@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, useLayoutEffect, type RefObject } from 're
 
 /**
  * A title edited in place: a borderless textarea that grows with its text. Enter saves,
- * an empty title goes back to what it was. Used on the item's and the folder's color card.
+ * an empty title goes back to what it was. Used on the item's and the folder's color card, and
+ * for a subtask's name in its row.
  */
 export function AutoTitle({
   value,
@@ -14,6 +15,8 @@ export function AutoTitle({
   placeholder,
   optional = false,
   onDraft,
+  caret,
+  onDone,
 }: {
   value: string;
   onSave: (v: string) => void;
@@ -25,10 +28,24 @@ export function AutoTitle({
   optional?: boolean;
   /** What's written right now, not saved yet (null once saved or put back): for the page's Back question. */
   onDraft?: (v: string | null) => void;
+  /** It appears already being written (a subtask's name, tapped in its row): the cursor goes here in its text. */
+  caret?: number;
+  /** It let go: saved, or put back. */
+  onDone?: () => void;
 }) {
   const [v, setV] = useState(value);
   const ref = useAutosize(v);
+  // Escape puts it back: said here, for the blur that follows at once (it still sees what was typed).
+  const putBack = useRef(false);
   useEffect(() => setV(value), [value]);
+  // (In the layout pass, so it's still inside the tap that brought it: a phone only raises its
+  // keyboard for that.)
+  useLayoutEffect(() => {
+    if (caret == null) return;
+    ref.current?.focus();
+    ref.current?.setSelectionRange(caret, caret);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <textarea
       ref={ref}
@@ -53,21 +70,38 @@ export function AutoTitle({
         if (e.key === 'Escape') {
           // Only the edit, not what it's in (ui/layers.ts).
           e.preventDefault();
+          putBack.current = true;
           setV(value);
           (e.target as HTMLTextAreaElement).blur();
         }
       }}
       onBlur={() => {
-        const t = v.trim();
+        const t = putBack.current ? value : v.trim();
+        putBack.current = false;
         // Left by the phone's Back: the page asks (keep or put back), with what's written still here.
         if (leavingByBack() && onDraft) return;
         if (leavingByBack()) setV(value);
         else if ((t || optional) && t !== value) onSave(t);
         else setV(value);
         onDraft?.(null);
+        onDone?.();
       }}
     />
   );
+}
+
+/**
+ * Where in a piece of text a tap landed, as a place in its words, so the cursor can start there
+ * once it turns into a field. A tap anywhere else is the end of it.
+ */
+export function caretAt(el: HTMLElement | null, x: number, y: number, length: number): number {
+  type Doc = { caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null; caretRangeFromPoint?: (x: number, y: number) => Range | null };
+  const doc = document as unknown as Doc;
+  const pos = doc.caretPositionFromPoint?.(x, y);
+  const range = pos ? null : doc.caretRangeFromPoint?.(x, y);
+  const node = pos?.offsetNode ?? range?.startContainer;
+  const at = pos?.offset ?? range?.startOffset ?? length;
+  return node && node.nodeType === Node.TEXT_NODE && el?.contains(node) ? Math.min(at, length) : length;
 }
 
 /**

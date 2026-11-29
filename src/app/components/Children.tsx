@@ -159,6 +159,8 @@ export function Children({
   const [coach, coached] = useOnce('reorder', !readonly && open.length >= 3);
   const [chip, setChip] = useState<ChipKind>('move');
   const liftOut = useLiftOut(readonly ? null : parentId, setChip);
+  // Under a task these are its subtasks: a tap writes a name in place, › goes in (ItemRow).
+  const sub = !!parentId;
 
   const onMove = (next: string[], id: string) => {
     const at = next.indexOf(id);
@@ -170,7 +172,7 @@ export function Children({
       {readonly ? (
         <ul className="rows">
           {rows.map(({ row, settling }) => (
-            <ItemRow key={row.id} item={row} settling={settling} />
+            <ItemRow key={row.id} item={row} settling={settling} sub={sub} />
           ))}
         </ul>
       ) : (
@@ -190,14 +192,14 @@ export function Children({
               return <DropChip label={item.title} nesting={chip === 'subtask'} />;
             return item ? (
               <ul className="rows">
-                <ItemRow item={item} />
+                <ItemRow item={item} sub={sub} />
               </ul>
             ) : null;
           }}
         >
           <ul className="rows">
             {rows.map(({ row, settling }) => (
-              <SortableItemRow key={row.id} item={row} settling={settling} />
+              <SortableItemRow key={row.id} item={row} settling={settling} sub={sub} />
             ))}
           </ul>
         </Sortable>
@@ -212,7 +214,7 @@ export function Children({
         <Disclosure title="Done" count={<Count n={doneRows.length} />}>
           <ul className="rows">
             {doneRows.map(({ row }) => (
-              <ItemRow key={row.id} item={row} />
+              <ItemRow key={row.id} item={row} sub={sub} />
             ))}
           </ul>
         </Disclosure>

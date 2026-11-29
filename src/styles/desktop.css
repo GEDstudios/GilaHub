@@ -432,6 +432,12 @@
     box-shadow: none;
   }
 
+  /* (But a task's unfolded subtasks keep their well: it's what tells them from tasks.) */
+  .main .rows.rows--sub {
+    border-radius: var(--r-s);
+    background: var(--well);
+  }
+
   .main .row {
     min-height: 48px;
     border-radius: var(--r-s);

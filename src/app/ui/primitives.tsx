@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type MouseEvent, type ReactNode, type Ref } from 'react';
 import type { LineColor, List, Member } from '../../core/model';
 import { haptic } from './haptics';
 import { Icon, type IconName } from './Icon';
@@ -142,7 +142,7 @@ export function GlyphButton({
 }: {
   icon: IconName;
   label: string;
-  onClick: () => void;
+  onClick: (e: MouseEvent<HTMLButtonElement>) => void;
   filled?: boolean;
   disabled?: boolean;
   className?: string;

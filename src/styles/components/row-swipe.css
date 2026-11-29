@@ -146,11 +146,16 @@
   flex-wrap: wrap;
 }
 
+/*
+ * Subtasks unfolded under their task sit in a well a shade darker than it, so a glance tells a
+ * task from a step of one. A subtask's own go in a well in the well, a shade darker again: the
+ * fill is a tint of ink, so it darkens whatever it's on (a gray list, a white card).
+ */
 .rows.rows--sub {
   flex-basis: 100%;
-  margin: 2px 0 -4px 24px;
+  margin: 8px 0 2px 24px;
   border-radius: var(--r-s);
-  background: transparent;
+  background: var(--well);
   overflow: visible;
   animation: row-in 220ms var(--ease) both;
 }
@@ -162,19 +167,30 @@
   background: transparent;
 }
 
+/* A well in a well: a smaller step in (the shade says the level; a phone needs the width). */
+.rows--sub .rows--sub {
+  margin: 6px 0 2px 12px;
+}
+
 /* A subtask is its own line to press: it lights alone */
 .rows--sub .row--tap:active {
-  background: var(--tile-2);
+  background: var(--press);
 }
 
 @media (hover: hover) {
   html:not(.is-dragging) .rows--sub .row--tap:hover {
-    background: rgb(10 10 4 / 0.06);
+    background: var(--press);
   }
 }
 
 .rows--sub .row__title {
-  font-size: var(--type-chip);
+  font-size: var(--type-body);
+}
+
+/* (On the darker fill the second line goes a gray darker too, to stay as easy to read.) */
+.rows--sub .row__meta,
+.rows--sub .row__more {
+  color: var(--text-2);
 }
 
 .rows--sub .row + .row::before {

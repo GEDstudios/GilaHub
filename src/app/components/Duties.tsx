@@ -245,7 +245,8 @@ export function Duties() {
         e.preventDefault();
         if (key === 'Enter') {
           unlight();
-          row.click();
+          // (A subtask's row is written in when clicked: its › is what opens it.)
+          (row.querySelector<HTMLElement>(':scope > .row__open') ?? row).click();
         } else if (key === 'u') {
           const item = hub.item(row.dataset.id);
           if (item && hub.canEdit(item)) toast(item.urgent ? 'Not urgent' : 'Urgent', { undo: hub.updateItem(item.id, { urgent: !item.urgent }) });

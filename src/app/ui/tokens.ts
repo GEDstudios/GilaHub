@@ -36,6 +36,9 @@ export const DIST = {
   reach: 28,
 } as const;
 
+/** Two taps this close together (ms) are a double tap: on a subtask, the first writes its name and the second goes in. */
+export const TWICE_MS = 400;
+
 /** After a drag or swipe ends, the click it would cause is swallowed for this long (ms). */
 export const CLICK_SWALLOW_MS = 350;
 

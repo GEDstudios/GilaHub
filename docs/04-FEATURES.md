@@ -50,6 +50,11 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   another task), delete.
 - **Subtasks** nest without limit; a task shows n/m and unfolds its open ones in a list, and each
   of those unfolds its own the same way, as deep as they go (a level stays folded until opened).
+  Unfolded, they sit in a well a shade darker than their task (each level down, a shade more), so
+  tasks and subtasks tell apart at a glance. A subtask under its task (unfolded there, or on its
+  task's page) is renamed where it is: a tap puts the cursor in its name, right where the finger
+  was; Enter keeps it (with Undo), Esc puts it back. The › at its end goes in, and so does a
+  second tap straight after the first.
 - **Adding** understands plain words in English and basic Hebrew (dates, times, repeats,
   `@name`, `#tag`, urgent) and shows what it understood as lit chips. Everything a task can have
   can be set while it's written: its folder, tags, date, who, who sees it, urgent, a note and

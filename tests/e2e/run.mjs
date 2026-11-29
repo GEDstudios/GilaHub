@@ -1026,7 +1026,8 @@ try {
     await guy.locator('li.row', { hasText: 'Passport' }).locator('.row__title').click();
     await guy.locator('li.row', { hasText: 'Visa photos' }).waitFor({ timeout: 3000 });
     await addVia(guy, ['Check the expiry']);
-    await guy.locator('li.row', { hasText: 'Check the expiry' }).locator('.row__title').click();
+    // (A subtask's name is written in where it is: its › is what goes in.)
+    await guy.locator('li.row', { hasText: 'Check the expiry' }).locator('.row__open').click();
     await guy.waitForTimeout(300);
     if ((await path()) !== 'Folders Next trip Packing Passport') throw new Error(`the task's path: ${await path()}`);
     await shot(guy, '12b-path');
@@ -1432,7 +1433,7 @@ try {
       await guy.locator('.row__title', { hasText: kid }).first().waitFor({ timeout: 3000 });
       if (!(await add.evaluate((e) => e === document.activeElement))) throw new Error(`after Enter on “${kid}” the cursor left the add line`);
       const was = guy.url();
-      await guy.locator('.row__title', { hasText: kid }).first().click();
+      await guy.locator('li.row', { hasText: kid }).first().locator(':scope > .row__open').click();
       await guy.waitForURL((u) => u.href !== was, { timeout: 5000 });
       await guy.waitForTimeout(400);
     }
@@ -1477,6 +1478,59 @@ try {
     // Folding one level puts away what's under it.
     await unfold('Invite people');
     if (await row('Write the list').count()) throw new Error('folding a subtask left its own in sight');
+  });
+
+  await check('A subtask is renamed where it is: a tap writes its name (Enter keeps it, Undo and Esc put it back); its ›, or a second tap, goes in', async () => {
+    const row = (t) => guy.locator('li.row', { has: guy.locator(':scope > .row__body .row__title', { hasText: t }) });
+    const name = (t) => row(t).first().locator(':scope > .row__body .row__title');
+    const here = guy.url();
+    if (!(await row('Invite people').count())) throw new Error('the task’s subtasks are not unfolded');
+    await name('Invite people').tap();
+    await guy.waitForTimeout(250);
+    if (guy.url() !== here) throw new Error('a tap on a subtask left the page');
+    if (!(await guy.evaluate(() => document.activeElement?.matches('li.row--nested .row__titleinput')))) throw new Error('a tap on a subtask did not put the cursor in its name');
+    await shot(guy, '38a-subtask-rename');
+    await guy.keyboard.press('End');
+    await guy.keyboard.type(' over');
+    await guy.keyboard.press('Enter');
+    await name('Invite people over').waitFor({ timeout: 3000 });
+    await guy.getByText('Renamed').waitFor({ timeout: 3000 });
+    await guy.locator('.toast__action--undo').first().click();
+    await guy.waitForTimeout(500);
+    if (await row('Invite people over').count()) throw new Error('Undo did not put the old name back');
+    // Esc: what was typed is dropped.
+    await guy.waitForTimeout(500);
+    await name('Invite people').tap();
+    await guy.keyboard.type('zzz');
+    await guy.keyboard.press('Escape');
+    await guy.waitForTimeout(300);
+    if ((await guy.locator('.row__title', { hasText: 'zzz' }).count()) || guy.url() !== here) throw new Error('Esc did not put the name back and stay');
+    // The task itself still opens on a tap; a subtask by its ›, keeping what was being written.
+    await guy.waitForTimeout(500);
+    await name('Invite people').tap();
+    await guy.keyboard.press('End');
+    await guy.keyboard.type('!');
+    await row('Invite people').first().locator(':scope > .row__open').tap();
+    await guy.waitForURL((u) => u.href !== here, { timeout: 5000 });
+    if ((await guy.locator('.hero__titleinput').inputValue()) !== 'Invite people!') throw new Error('the › lost what was being written');
+    await guy.locator('.hero__titleinput').fill('Invite people');
+    await guy.locator('.hero__titleinput').press('Enter');
+    // On a task's own page its subtasks are written the same way; two taps go in.
+    await guy.goto(here);
+    await name('Plan the party').tap();
+    await guy.waitForURL((u) => u.href !== here, { timeout: 5000 });
+    const page = guy.url();
+    const box = await name('Invite people').boundingBox();
+    await guy.touchscreen.tap(box.x + 20, box.y + box.height / 2);
+    await guy.waitForTimeout(250);
+    if (guy.url() !== page || !(await guy.evaluate(() => document.activeElement?.matches('.row__titleinput')))) throw new Error('on its task’s page a tap on a subtask did not write its name');
+    await guy.keyboard.press('Escape');
+    await guy.waitForTimeout(600);
+    await guy.touchscreen.tap(box.x + 20, box.y + box.height / 2);
+    await guy.waitForTimeout(120);
+    await guy.touchscreen.tap(box.x + 20, box.y + box.height / 2);
+    await guy.waitForURL((u) => u.href !== page, { timeout: 5000 });
+    if ((await guy.locator('.hero__titleinput').inputValue()) !== 'Invite people') throw new Error('two taps on a subtask did not go into it');
   });
 
   let recoveryCode = null;

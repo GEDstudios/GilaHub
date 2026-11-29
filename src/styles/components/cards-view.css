@@ -113,6 +113,12 @@
   gap: 4px;
 }
 
+/* (Each subtask is a gray tile of its own here: no well under them. A subtask's own, inside its
+   tile, do get one: row-swipe.css.) */
+.rows--cards > .row > .rows--sub {
+  background: transparent;
+}
+
 .rows--cards .rows--sub .row,
 .rows--cards .rows--sub .row:hover,
 .main .rows--cards .rows--sub .row {
@@ -173,6 +179,12 @@
   .rows--cards .rows--sub .row__more {
     display: none;
   }
+}
+
+/* The › that goes into a subtask: narrow, a tile has little room. */
+.rows--cards .rows--sub .row__open {
+  width: 20px;
+  margin: -4px -6px -4px -4px;
 }
 
 /* A subtask's own subtasks, unfolded under it: a step in. */

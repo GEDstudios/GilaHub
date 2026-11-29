@@ -156,6 +156,69 @@ li.row.is-lit {
   }
 }
 
+/*
+ * A subtask under its task (unfolded there, or on its task's page) is renamed where it is: a tap
+ * on the row puts the cursor in its name, and the › at its end goes in.
+ */
+.row--rename .row__title {
+  cursor: text;
+}
+
+/* The name, being written: the very words, where they were. */
+.row__titleinput {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  /* (Plain ink, a ticked one's too: it's being written, not read as done.) */
+  color: var(--text);
+  line-height: inherit;
+  overflow-wrap: anywhere;
+}
+
+/* (Starting at the list's edge, as the name at rest does: brand.css.) */
+.row__title > .row__titleinput {
+  text-align: left;
+}
+
+.row__titleinput:focus-visible {
+  outline: none;
+}
+
+/* (A phone zooms in on a field smaller than this.) */
+@media (pointer: coarse) {
+  .row__titleinput {
+    font-size: max(1em, var(--type-body));
+  }
+}
+
+/* While it's written its name is a white field, right where the words were (drawn round them, so
+   nothing moves). */
+.row.is-writing > .row__body > .row__title {
+  border-radius: 4px;
+  background: var(--card);
+  box-shadow:
+    0 0 0 6px var(--card),
+    0 0 0 7px var(--line);
+  text-decoration: none;
+}
+
+.row__open {
+  margin: -6px -6px -6px -4px;
+}
+
+/* (After the three dots, a phone's row: the two sit close, as one end of the row.) */
+.row__more + .row__open {
+  margin-left: -10px;
+}
+
+.row__open .icon {
+  --s: 16;
+}
+
 .row.is-done .row__title {
   color: var(--text-3);
   text-decoration: line-through;
