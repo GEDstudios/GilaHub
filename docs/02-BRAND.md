@@ -29,7 +29,7 @@ A first pass copied Tasky's surface: color everywhere, heavy black buttons, a bu
 - **Two people, not a team.** The cursors are always the two of you.
 - **No scores.** Tasky celebrates streaks and percentages. We show one shared number ("done together this week") and never compare partners.
 - **Privacy is visible.** Ours, Mine and Only me sit in the same chip row as the date.
-- **Fewer choices.** Eleven colors, four starter folders, four repeat options plus "custom". No themes.
+- **Fewer choices.** Twelve colors, four starter folders, four repeat options plus "custom". No themes.
 
 ## Logo
 
@@ -47,15 +47,16 @@ Icons: an ink line and a light that switches on, in your color.
 | Sky | `#24D1FE` | Folders |
 | Mint | `#1BB36A` | Folders, sync is healthy |
 | Amber | `#EFB43D` | Folders |
-| Peach | `#FFD2BF` | Quiet: folders, tasks, subtasks |
-| Sage | `#CFE6C3` | Quiet: folders, tasks, subtasks |
-| Powder | `#CDDCFF` | Quiet: folders, tasks, subtasks |
+| Butter | `#FFF3B0` | Quiet: folders, tasks, subtasks |
+| Aqua | `#C4EEE4` | Quiet: folders, tasks, subtasks |
+| Lavender | `#DCD4FF` | Quiet: folders, tasks, subtasks |
+| Sand | `#F0DFC8` | Quiet: folders, tasks, subtasks |
 | Gray | `#DDDCD6` | Quiet: folders, tasks, subtasks |
 | White | `#FFFFFF` | Quiet: a folder; on a task or subtask, "none of its own" |
 | Ink | `#0A0A04` | Text, primary buttons |
 | Canvas / Tile | `#FAFAF8` / `#F0F0ED` | Background and grouped rows |
 
-The first six are the bright ones: a person's colour is one of them (it lights their icons and fills their name tag, so it has to show), and every new folder gets one at random, preferring colors no other folder uses. The five quiet ones (three pastels, gray, white) are there to be chosen: for a folder, and for a task or a subtask, whose row then takes the colour. Text on every color is ink. The values live in `tokens.css` and, for a notification's picture, again in `sw.js` (`tests/unit/palette.test.ts` keeps the two the same).
+The first six are the bright ones: a person's colour is one of them (it lights their icons and fills their name tag, so it has to show), and every new folder gets one at random, preferring colors no other folder uses. The six quiet ones (four pastels, gray, white) are there to be chosen: for a folder, and for a task or a subtask, whose row then takes the colour. Text on every color is ink. Peach, sage and powder were offered for a short while: nothing picks them any more, and what has one keeps it (`OLD_COLORS`). The values live in `tokens.css` and, for a notification's picture, again in `sw.js` (`tests/unit/palette.test.ts` keeps the two the same).
 
 ## Voice
 

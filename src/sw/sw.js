@@ -312,7 +312,7 @@ const itemUrl = (url) => /^\/i\/[A-Za-z0-9]+$/.test(url || '');
  * (glyphs-app.json, kept on the phone; glyphs-lib.json for an icon picked from the library,
  * fetched once). No canvas here, or anything goes wrong: the app's icon stands in.
  */
-const HEX = { lemon: '#eaff00', pink: '#fbc6f2', lilac: '#b88efe', sky: '#24d1fe', mint: '#1bb36a', amber: '#efb43d', peach: '#ffd2bf', sage: '#cfe6c3', powder: '#cddcff', gray: '#dddcd6', white: '#ffffff', orange: '#ff9b3d', ink: '#eaff00' };
+const HEX = { lemon: '#eaff00', pink: '#fbc6f2', lilac: '#b88efe', sky: '#24d1fe', mint: '#1bb36a', amber: '#efb43d', butter: '#fff3b0', aqua: '#c4eee4', lavender: '#dcd4ff', sand: '#f0dfc8', gray: '#dddcd6', white: '#ffffff', peach: '#ffd2bf', sage: '#cfe6c3', powder: '#cddcff', orange: '#ff9b3d', ink: '#eaff00' };
 
 /** A canvas as a picture a notification can carry. */
 async function pngUrl(cv) {

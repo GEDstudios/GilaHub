@@ -601,15 +601,15 @@ describe('a colour of its own', () => {
     const plain = guy.addItem(todo, { title: 'Plain' });
     // None given: the field isn't there at all (its row is plain, its card its folder's).
     expect('color' in guy.item(plain)!).toBe(false);
-    const a = guy.addItem(todo, { title: 'Party', color: 'peach' });
+    const a = guy.addItem(todo, { title: 'Party', color: 'butter' });
     const kid = guy.addItem(todo, { title: 'Cake', parentId: a });
-    const undo = guy.updateItem(kid, { color: 'sage' });
+    const undo = guy.updateItem(kid, { color: 'aqua' });
     await sync(guy, hila);
-    expect(hila.item(a)!.color).toBe('peach');
-    expect(hila.item(kid)!.color).toBe('sage');
+    expect(hila.item(a)!.color).toBe('butter');
+    expect(hila.item(kid)!.color).toBe('aqua');
     const copy = guy.duplicate(a)!;
-    expect(guy.item(copy)!.color).toBe('peach');
-    expect(guy.childrenOf(copy).map((k) => k.color)).toEqual(['sage']);
+    expect(guy.item(copy)!.color).toBe('butter');
+    expect(guy.childrenOf(copy).map((k) => k.color)).toEqual(['aqua']);
     undo();
     expect(guy.item(kid)!.color ?? null).toBe(null);
     guy.updateItem(a, { color: null });

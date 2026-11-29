@@ -7,7 +7,7 @@ Tokens live in [`src/styles/tokens.css`](../src/styles/tokens.css). The visual l
 1. **Calm canvas, one color moment.** Screens are near-white and soft gray. Color is reserved for the card that says *which folder* (or whose day): never for alarms, and on a row only when we gave that task or subtask a colour ourselves.
 2. **Inline, not forms.** You change things where they are. Chips under a card open their options in place. Adding is the one black +, wherever you are.
 3. **Say it in a sentence.** Every card has one plain line underneath ("Friday at 8 pm, for Hila."), so you don't have to read settings.
-4. **Few choices.** Eleven colors (six bright, five quiet). Four repeat options plus custom. No themes or display toggles.
+4. **Few choices.** Twelve colors (six bright, six quiet). Four repeat options plus custom. No themes or display toggles.
 5. **Tactile.** Everything you can tap answers the finger (a round button dips to 0.9, a pill gives to 0.96, a card barely moves at 0.98), checks spring, panels lift with a soft shadow, switches slide.
 
 ## Type
@@ -60,7 +60,7 @@ Every recurring piece of UI is one component, and every screen uses it rather th
 | A small glyph beside a thing in a row | `GlyphButton` | × clears a field, takes a row out, stops a count; › opens it. 32px, quiet until touched; `filled` is the gray disc on a card. |
 | A property of the thing | `EChip` ([`components/chips.tsx`](../src/app/components/chips.tsx)) | `open`: its panel opens under the row. `pressed`: an on/off chip (Urgent, Pin to bar). `ghost`: a dashed invitation. `Panel` and `Options` are what opens. |
 | The chip row of a task | `InlineEditor` ([`components/InlineEditor.tsx`](../src/app/components/InlineEditor.tsx)) | With `WhenCard`, `RepeatPanel`, `TimeEntry` beside it, one file each. |
-| Pick a colour | `Swatches` ([`components/pickers.tsx`](../src/app/components/pickers.tsx)) | A person's six by default; `colors={THING_COLORS}` for a folder. `TaskSwatches` is a task's or subtask's: the same eleven, where white means none of its own. |
+| Pick a colour | `Swatches` ([`components/pickers.tsx`](../src/app/components/pickers.tsx)) | A person's six by default; `colors={THING_COLORS}` for a folder. `TaskSwatches` is a task's or subtask's: the same twelve, where white means none of its own. |
 | On/off with a label | `SwitchRow` ([`components/pickers.tsx`](../src/app/components/pickers.tsx)) | The whole row flips the `Switch`. `OptRow` is the quiet row of a group; `ActionSheet` a "…" menu. |
 | One of a few, inline | `Seg` (raised pill), `Options` (wrapping pills) | |
 | − n + | `Stepper` | `nullable` goes below its lowest to "off"; `tone` low / out. |

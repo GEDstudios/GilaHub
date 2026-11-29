@@ -11,17 +11,37 @@ export type Table = 'member' | 'list' | 'item' | 'log' | 'memory' | 'store' | 's
 export type Scope = 'h' | `p:${string}`;
 
 /** Palette ids — the Tasky color system (see docs/02-BRAND.md). */
-export type LineColor = 'lemon' | 'pink' | 'lilac' | 'sky' | 'mint' | 'amber' | 'peach' | 'sage' | 'powder' | 'gray' | 'white' | 'orange' | 'ink';
+export type LineColor =
+  | 'lemon'
+  | 'pink'
+  | 'lilac'
+  | 'sky'
+  | 'mint'
+  | 'amber'
+  | 'butter'
+  | 'aqua'
+  | 'lavender'
+  | 'sand'
+  | 'gray'
+  | 'white'
+  // No longer offered; still drawn for what already has them.
+  | 'peach'
+  | 'sage'
+  | 'powder'
+  | 'orange'
+  | 'ink';
 
 /**
  * The six the app began with. A person's colour is one of these (it lights their icons and
- * fills their name tag, so it has to show), and a new folder starts on one. 'orange' and 'ink'
- * stay valid for older data.
+ * fills their name tag, so it has to show), and a new folder starts on one.
  */
 export const LINE_COLORS: LineColor[] = ['lemon', 'pink', 'lilac', 'sky', 'mint', 'amber'];
 
-/** Five quiet ones: three pastels, gray and white. With the six, what a folder, a task or a subtask can be. */
-export const QUIET_COLORS: LineColor[] = ['peach', 'sage', 'powder', 'gray', 'white'];
+/** Six quiet ones: four pastels, gray and white. With the six, what a folder, a task or a subtask can be. */
+export const QUIET_COLORS: LineColor[] = ['butter', 'aqua', 'lavender', 'sand', 'gray', 'white'];
+
+/** Offered once and since replaced: nothing picks them any more, and what has one keeps it. */
+export const OLD_COLORS: LineColor[] = ['peach', 'sage', 'powder', 'orange', 'ink'];
 
 /** Every colour a folder, a task or a subtask can be given. */
 export const THING_COLORS: LineColor[] = [...LINE_COLORS, ...QUIET_COLORS];

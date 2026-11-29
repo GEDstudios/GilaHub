@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LINE_COLORS, QUIET_COLORS, THING_COLORS } from '../../src/core/model';
+import { LINE_COLORS, OLD_COLORS, QUIET_COLORS, THING_COLORS } from '../../src/core/model';
 
 /**
  * A colour is said in three places: its id (the model), its value (tokens.css), and the value
@@ -14,11 +14,21 @@ describe('the palette', () => {
   const token = (name: string) => css.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6});`))?.[1];
   const drawn = Object.fromEntries([...(sw.match(/const HEX = \{([^}]*)\}/)?.[1] ?? '').matchAll(/(\w+):\s*'(#[0-9a-f]{6})'/g)].map((m) => [m[1], m[2]]));
 
-  it('is the six a person can be, and five quiet ones for a folder, a task or a subtask', () => {
+  it('is the six a person can be, and six quiet ones for a folder, a task or a subtask', () => {
     expect(LINE_COLORS).toHaveLength(6);
     expect(QUIET_COLORS).toEqual(expect.arrayContaining(['gray', 'white']));
-    expect(QUIET_COLORS).toHaveLength(5);
-    expect(new Set(THING_COLORS).size).toBe(11);
+    expect(QUIET_COLORS).toHaveLength(6);
+    expect(new Set(THING_COLORS).size).toBe(12);
+  });
+
+  it('still draws the ones no longer offered, for what already has them', () => {
+    for (const c of OLD_COLORS) {
+      expect(THING_COLORS).not.toContain(c);
+      if (c === 'ink') continue; // (Ink is ink: a folder of it is drawn in lemon.)
+      expect(token(c), `--${c}`).toBeTruthy();
+      expect(token(`${c}-soft`), `--${c}-soft`).toBeTruthy();
+      expect(drawn[c], `sw.js HEX.${c}`).toBe(token(c));
+    }
   });
 
   it('has a value and a soft tint for every colour, the same in the service worker', () => {

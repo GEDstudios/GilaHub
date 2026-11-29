@@ -1550,37 +1550,37 @@ try {
       await guy.waitForTimeout(500);
     };
     // A subtask, from its row on its task's page.
-    await pick('Invite people', 'sage');
-    if ((await tint(guy, 'Invite people')) !== 'rgb(207, 230, 195)') throw new Error(`the subtask’s row is ${await tint(guy, 'Invite people')}, not sage`);
-    await guy.getByText('Color: sage').waitFor({ timeout: 3000 });
+    await pick('Invite people', 'aqua');
+    if ((await tint(guy, 'Invite people')) !== 'rgb(196, 238, 228)') throw new Error(`the subtask’s row is ${await tint(guy, 'Invite people')}, not aqua`);
+    await guy.getByText('Color: aqua').waitFor({ timeout: 3000 });
     // The task, from the Color chip on its page: its card takes it.
     const more = guy.locator('.echip--expand');
     if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
     await guy.locator('.echip', { hasText: 'Color' }).click();
-    await guy.locator('.panel .swatch[aria-label="peach"]').click();
+    await guy.locator('.panel .swatch[aria-label="butter"]').click();
     await guy.waitForTimeout(300);
     const card = await guy.locator('.hero--item').evaluate((e) => getComputedStyle(e).backgroundColor);
-    if (card !== 'rgb(255, 210, 191)') throw new Error(`the task’s card is ${card}, not peach`);
+    if (card !== 'rgb(255, 243, 176)') throw new Error(`the task’s card is ${card}, not butter`);
     await shot(guy, '38b-colours-page');
     await guy.keyboard.press('Escape');
-    // In its folder: the task's row is peach, and its subtask, unfolded in it, sage.
+    // In its folder: the task's row is butter, and its subtask, unfolded in it, aqua.
     await guy.locator('.crumbs__go', { hasText: 'To do' }).click();
     await guy.getByRole('heading', { name: 'To do', level: 1 }).waitFor({ timeout: 5000 });
-    if ((await tint(guy, 'Plan the party')) !== 'rgb(255, 210, 191)' || (await tint(guy, 'Invite people')) !== 'rgb(207, 230, 195)') throw new Error('in the folder the rows lost their colours');
+    if ((await tint(guy, 'Plan the party')) !== 'rgb(255, 243, 176)' || (await tint(guy, 'Invite people')) !== 'rgb(196, 238, 228)') throw new Error('in the folder the rows lost their colours');
     await shot(guy, '38c-colours');
     // My person sees them.
     await hila.goto(guy.url());
-    await waitFor(async () => (await tint(hila, 'Plan the party')) === 'rgb(255, 210, 191)', 15000, 'Hila seeing the colour');
+    await waitFor(async () => (await tint(hila, 'Plan the party')) === 'rgb(255, 243, 176)', 15000, 'Hila seeing the colour');
     // White: none of its own again; Undo brings it back.
     await pick('Plan the party', 'white');
     if ((await tint(guy, 'Plan the party')) !== null) throw new Error('white did not take the colour off');
     await guy.locator('.toast__action--undo').first().click();
     await guy.waitForTimeout(500);
-    if ((await tint(guy, 'Plan the party')) !== 'rgb(255, 210, 191)') throw new Error('Undo did not bring the colour back');
-    // A folder can be any of the eleven; a person, one of the six.
+    if ((await tint(guy, 'Plan the party')) !== 'rgb(255, 243, 176)') throw new Error('Undo did not bring the colour back');
+    // A folder can be any of the twelve; a person, one of the six.
     await guy.locator('.hero').click({ position: { x: 150, y: 150 } });
     const n = await guy.locator('.hero__pick .swatch').count();
-    if (n !== 11) throw new Error(`a folder is offered ${n} colours, not 11`);
+    if (n !== 12) throw new Error(`a folder is offered ${n} colours, not 12`);
     await guy.keyboard.press('Escape');
   });
 
