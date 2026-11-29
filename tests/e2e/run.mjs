@@ -1204,6 +1204,51 @@ try {
     await guy.locator('.searchlayer').waitFor({ state: 'detached', timeout: 3000 });
   });
 
+  await check('A kept-stocked thing in Ongoing: at its buy-at count it swipes in; counted back up it is a done chip with its count, which opens right there; Clear sends it to In stock', async () => {
+    await guy.goto(`${url}/lists`);
+    await guy.locator('.foldercard__name', { hasText: /^Chores$/ }).click();
+    await guy.getByRole('heading', { name: 'Chores', level: 1 }).waitFor();
+    await addVia(guy, ['Dish soap']);
+    // Count it (2 to start, buy at 1): stocked up it isn't a task, so no Ongoing; at 1 it is.
+    await guy.locator('li.row .row__title', { hasText: 'Dish soap' }).click();
+    await guy.locator('.echip--expand').click();
+    await guy.locator('.echip', { hasText: 'Stock' }).click();
+    await guy.getByRole('button', { name: 'Have: one less' }).waitFor({ timeout: 3000 });
+    if (await guy.locator('.echip', { hasText: 'Ongoing' }).count()) throw new Error('stocked up, it still offers Ongoing');
+    await guy.getByRole('button', { name: 'Have: one less' }).click();
+    await guy.locator('.echip', { hasText: 'Ongoing' }).waitFor({ timeout: 3000 });
+    await guy.goto(`${url}/lists`);
+    await guy.locator('.foldercard__name', { hasText: /^Chores$/ }).click();
+    const row = guy.locator('li.row', { hasText: 'Dish soap' });
+    await row.first().waitFor({ timeout: 5000 });
+    await swipeRow(guy, guyCtx, row.first(), 180);
+    const inCard = guy.locator('.ongoing li.row', { hasText: 'Dish soap' });
+    await inCard.waitFor({ timeout: 3000 });
+    // Bought two: counted in the card, it becomes a chip there, not a row under In stock.
+    await inCard.locator('button.stockcount').click();
+    for (let i = 0; i < 2; i++) await guy.getByRole('button', { name: 'Dish soap: one more' }).click();
+    await guy.locator('.ongoing__head').click();
+    const chip = guy.locator('.ongoing .stockchip', { hasText: 'Dish soap' });
+    await chip.waitFor({ timeout: 3000 });
+    if ((await guy.locator('.ongoing__of').textContent()).trim() !== '1/1') throw new Error('the bought one does not count as done in Ongoing');
+    if (await guy.getByRole('button', { name: /In stock/ }).count()) throw new Error('bought in Ongoing, it is under In stock too');
+    await shot(guy, '45c-ongoing-stock');
+    // The chip's count opens in place; back down to 1 it is a row to do again.
+    await chip.click();
+    for (let i = 0; i < 2; i++) await guy.getByRole('button', { name: 'Dish soap: one less' }).click();
+    await guy.locator('.ongoing__head').click();
+    await inCard.waitFor({ timeout: 3000 });
+    await inCard.locator('button.stockcount').click();
+    for (let i = 0; i < 2; i++) await guy.getByRole('button', { name: 'Dish soap: one more' }).click();
+    await guy.locator('.ongoing__head').click();
+    await chip.waitFor({ timeout: 3000 });
+    // Clear: out of Ongoing and under In stock, still counted (never filed with Done).
+    await guy.locator('.ongoing').getByRole('button', { name: 'Clear', exact: true }).click();
+    await guy.locator('.ongoing').waitFor({ state: 'detached', timeout: 3000 });
+    await guy.getByRole('button', { name: /In stock/ }).click();
+    await guy.locator('li.row', { hasText: 'Dish soap' }).locator('.stockcount', { hasText: '3' }).waitFor({ timeout: 3000 });
+  });
+
   await check('Add with nothing written: the card says so and takes the cursor; written, it adds', async () => {
     await guy.goto(`${url}/`);
     await guy.getByRole('heading', { level: 1 }).first().waitFor();

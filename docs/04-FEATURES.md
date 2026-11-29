@@ -60,7 +60,8 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   shopping folder gets its aisles this way, sorted automatically from a bilingual catalog).
 - **Templates**: a folder can give every new task a day, a reminder, a note and subtasks.
 - **Kept stocked**: a task can be counted instead of ticked (have · buy at · urgent at). Above
-  its buy-at count it waits under In stock; at it, it's a task to buy.
+  its buy-at count it waits under In stock; at it, it's a task to buy (and can be Ongoing, like
+  any task).
 - **Again?**: things done here before and about due again, as dismissible suggestions.
 
 ## Doing things
@@ -68,7 +69,8 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
 - **Tick**: pops, strikes, folds away; several fold into one toast with one Undo.
 - **Ongoing**: swipe a task right (▷ on hover; the Ongoing chip) and it moves into the folder's
   Ongoing card with a progress bar. Tick there; ticked ones wait as chips until Clear. Swipe
-  left takes it out.
+  left takes it out. A kept-stocked thing to buy goes in the same way: counted back up there
+  (bought), it's done, a chip carrying its count that opens in place; Clear sends it to In stock.
 - **Dragging** in a list: up and down places it; pulled right it goes under the task above;
   a subtask pulled left comes out. As cards: drag to reorder, rest one on another to nest it.
   Onto a folder, a step of the path or a tab moves it there; a subtask let go on one becomes a

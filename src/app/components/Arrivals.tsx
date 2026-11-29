@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Hub } from '../../core/hub';
-import type { Item } from '../../core/model';
+import { isStocked, type Item } from '../../core/model';
 import { useHub } from '../context';
 import { navigate } from '../router';
 import type { NotePayload } from '../runtime';
@@ -155,7 +155,7 @@ function Card({ a, more }: { a: Shown; more: number }) {
     const list = hub.list(item.listId);
     const canTick = !item.done && hub.canEdit(item);
     const who = mine ? null : from ? (kind === 'ask' ? `${from.name} asks` : kind === 'back' ? `${from.name}: not yet` : `${from.name} did it${a.ok && !item.done ? ' · OK?' : ''}`) : a.title;
-    const onIt = kind === 'ask' && canTick && !item.parentId && item.stock == null && !item.ongoingAt;
+    const onIt = kind === 'ask' && canTick && !item.parentId && !isStocked(item) && !item.ongoingAt;
     return (
       <div className={`arrival arrival--task ${leaving ? 'is-leaving' : ''} ${item.done ? 'is-done' : ''}`} role="alert" style={{ ...lineVars(mine ? list?.color : (from?.color ?? list?.color)), ...lifted }} {...drag}>
         {canTick || item.done ? (

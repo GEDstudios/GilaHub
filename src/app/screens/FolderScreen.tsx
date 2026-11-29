@@ -35,7 +35,7 @@ import { barTabOf, FolderCard, folderLean, SortableFolder, useBarDrop, useFolder
 import { TabChip } from '../components/BarEdit';
 import { pinsOf, setPins, togglePin } from '../tabs';
 import { listVisLabel } from '../privacy';
-import { folderView } from '../views';
+import { folderView, ongoingOf } from '../views';
 import { hideHome, MAX_HOME_FOLDERS, pinnedFolders, showHome, visibleHome } from '../home';
 import { markFresh } from '../ui/fresh';
 import { playSound } from '../ui/sounds';
@@ -572,9 +572,10 @@ export function FolderScreen({ id }: { id: string }) {
     );
   }
 
-  // Ongoing (swiped right): in its own card above, not in the lists below.
-  const ongoingOpen = v.open.filter((i) => i.ongoingAt);
-  const ongoingDone = v.tray.filter((i) => i.ongoingAt);
+  // Ongoing (swiped right): in its own card above, not in the lists below. Done there: ticked,
+  // or a kept-stocked thing bought (it waits there, not under In stock, until cleared).
+  const { open: ongoingOpen, done: ongoingDone } = ongoingOf(v);
+  const stocked = v.stocked.filter((i) => !i.ongoingAt);
   const keep = (i: Item) => !i.ongoingAt && filter.test(i, true);
   const groups = v.groups.map((g) => ({ ...g, items: g.items.filter(keep) })).filter((g) => g.items.length || g.listId === id || !filter.active);
   const urgent = v.urgent.filter(keep);
@@ -611,7 +612,7 @@ export function FolderScreen({ id }: { id: string }) {
         mini={list.name}
         crumbs={<PathCrumbs steps={folderPath(hub, id)} />}
       >
-        <FolderHero list={list} sub={`${focus ? 'On it now · ' : ''}${n ? `${n} open` : v.stocked.length ? `${v.stocked.length} in stock` : done.length ? 'All done' : 'Empty'}`} />
+        <FolderHero list={list} sub={`${focus ? 'On it now · ' : ''}${n ? `${n} open` : stocked.length ? `${stocked.length} in stock` : done.length || ongoingDone.length ? 'All done' : 'Empty'}`} />
       </Band>
       <div className="column">
         {/* Its folders first, then its tasks */}
@@ -620,7 +621,7 @@ export function FolderScreen({ id }: { id: string }) {
           <Lens filter={filter} items={v.open} lists={v.lists.length > 1 ? v.lists : undefined}>
             <ViewToggle listId={id} />
           </Lens>
-        ) : !done.length && !v.stocked.length && !hub.subLists(id).length ? (
+        ) : !done.length && !ongoingDone.length && !v.stocked.length && !hub.subLists(id).length ? (
           <p className="hint">Nothing here yet. The + adds the first thing.</p>
         ) : null}
 
@@ -667,12 +668,12 @@ export function FolderScreen({ id }: { id: string }) {
         />
         {filter.active && n && !shownN ? <p className="hint">Nothing here with this filter.</p> : null}
 
-        {v.stocked.length ? (
+        {stocked.length ? (
           // Kept stocked, with enough in: not tasks. At their buy-at count they join the tasks above.
           // Folded until it's opened (this device remembers, per folder).
           <Disclosure
             title="In stock"
-            count={v.stocked.length}
+            count={stocked.length}
             open={prefs.unfolded.includes(`stock:${id}`)}
             onToggle={(open) => {
               const k = `stock:${id}`;
@@ -681,7 +682,7 @@ export function FolderScreen({ id }: { id: string }) {
             }}
           >
             <ul className="rows">
-              {v.stocked.map((i) => (
+              {stocked.map((i) => (
                 <ItemRow key={i.id} item={i} showList={lists.size > 1} />
               ))}
             </ul>

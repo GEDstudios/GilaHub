@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { folderView, ongoingOf } from '../../src/app/views';
 import { person, sync } from './_helpers';
 
 describe('Ongoing (swiped right)', () => {
@@ -38,6 +39,48 @@ describe('Ongoing (swiped right)', () => {
     expect(guy.item(id)?.ongoingAt ?? null).toBeNull();
     undo();
     expect(guy.item(id)?.ongoingAt).toBeGreaterThan(0);
+  });
+
+  it('a kept-stocked thing goes in while it is one to buy; counted back up it is done there, and Clear only takes it out', async () => {
+    const guy = await person('guy');
+    const l = guy.createList({ name: 'Pantry' });
+    const oil = guy.addItem(l, { title: 'Olive oil' });
+    const bread = guy.addItem(l, { title: 'Bread' });
+    const card = () => {
+      const o = ongoingOf(folderView(guy, l, false, 'list', {}));
+      return { open: o.open.map((i) => i.title).sort(), done: o.done.map((i) => i.title).sort() };
+    };
+    // Stocked up, it isn't a task: nothing to be on.
+    guy.setStock(oil, { stock: 3, stockAddAt: 1, stockUrgentAt: 0 });
+    guy.setOngoing(oil, true);
+    expect(guy.item(oil)?.ongoingAt ?? null).toBeNull();
+    // Down to its buy-at count, it's one to buy, and goes in like any task.
+    guy.setStock(oil, { stock: 1 });
+    guy.setOngoing(oil, true);
+    guy.setOngoing(bread, true);
+    expect(card()).toEqual({ open: ['Bread', 'Olive oil'], done: [] });
+    // Bought: counted, not ticked. It's done in the card, and not yet back under In stock.
+    const unbuy = guy.setStock(oil, { stock: 4 });
+    guy.toggle(bread);
+    expect(card()).toEqual({ open: [], done: ['Bread', 'Olive oil'] });
+    expect(guy.item(oil)?.done ?? false).toBe(false);
+    // Counted back down, it's a row to do again.
+    unbuy();
+    expect(card()).toEqual({ open: ['Olive oil'], done: ['Bread'] });
+    guy.setStock(oil, { stock: 4 });
+    // Clear files the ticked away; the counted one only leaves Ongoing, for In stock. Undo: both back.
+    const undo = guy.clearDone([l], [oil, bread]);
+    expect(guy.item(bread)?.archived).toBe(true);
+    expect(guy.item(oil)).toMatchObject({ stock: 4, ongoingAt: null });
+    expect(guy.item(oil)?.archived ?? false).toBe(false);
+    expect(card()).toEqual({ open: [], done: [] });
+    expect(folderView(guy, l, false, 'list', {}).stocked.map((i) => i.title)).toEqual(['Olive oil']);
+    undo();
+    expect(card()).toEqual({ open: [], done: ['Bread', 'Olive oil'] });
+    // Left there half a day, the card clears itself.
+    guy.autoArchive(Date.now() + 13 * 3600_000);
+    expect(card()).toEqual({ open: [], done: [] });
+    expect(guy.item(oil)).toMatchObject({ stock: 4, ongoingAt: null });
   });
 
   it('my person sees what I am on, and who is on it', async () => {

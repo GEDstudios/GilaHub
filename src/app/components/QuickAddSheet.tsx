@@ -23,6 +23,7 @@ import { listChip, tagChip, useCompose, type ComposeSeed } from './QuickAdd';
 import type { Field } from '../draft';
 import { G } from '../ui/glyphs';
 import type { Hub } from '../../core/hub';
+import { isStocked } from '../../core/model';
 
 /**
  * A thing half-written in New is kept on this device while the sheet is open, so a reload (an
@@ -267,7 +268,8 @@ function Composer({
               if (more.note.trim()) hub.updateItem(id, { notes: more.note.trim() });
               for (const p of photos) hub.addPhoto(`item:${id}`, p);
               if (more.stock && !c.parent) hub.setStock(id, more.stock);
-              else if (more.ongoing && !c.parent) hub.setOngoing(id, true);
+              // (Counted and with enough in, it isn't a task: the hub leaves it out of Ongoing.)
+              if (more.ongoing && !c.parent) hub.setOngoing(id, true);
               if (more.star) setHighlight(id, true);
             }
           : undefined,
@@ -352,9 +354,10 @@ function Composer({
             icon: G.stock,
             set: !!more.stock,
             late: true,
-            panel: () => <StockDraft value={more.stock} onChange={(stock) => setMore((m) => ({ ...m, stock, ongoing: stock ? false : m.ongoing }))} />,
+            panel: () => <StockDraft value={more.stock} onChange={(stock) => setMore((m) => ({ ...m, stock }))} />,
           },
-          ...(more.stock ? [] : [{ key: 'ongoing', label: 'Ongoing', icon: G.ongoing, set: more.ongoing, late: true, toggle: () => setMore((m) => ({ ...m, ongoing: !m.ongoing })) }]),
+          // (Something counted can be ongoing while it's one to buy: at or under its buy-at count.)
+          ...(more.stock && isStocked(more.stock) ? [] : [{ key: 'ongoing', label: 'Ongoing', icon: G.ongoing, set: more.ongoing, late: true, toggle: () => setMore((m) => ({ ...m, ongoing: !m.ongoing })) }]),
         ]),
     { key: 'star', label: more.star ? 'In Highlights' : 'Highlight', icon: G.highlight, set: more.star, late: true, toggle: () => setMore((m) => ({ ...m, star: !m.star })) },
     {

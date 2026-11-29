@@ -234,12 +234,12 @@ button.stockcount:disabled {
 }
 
 /* Time to buy: amber; urgent: red */
-.stockcount.is-low .stockcount__ring {
+:is(.stockcount, .stockchip).is-low .stockcount__ring {
   border-color: var(--amber);
   background: var(--amber-soft);
 }
 
-.stockcount.is-out .stockcount__ring {
+:is(.stockcount, .stockchip).is-out .stockcount__ring {
   border-color: var(--danger);
   background: var(--danger);
   color: var(--cta-text);
@@ -250,7 +250,7 @@ button.stockcount:disabled {
   margin-inline-end: 0;
 }
 
-.stockcount.is-open .stockcount__ring {
+:is(.stockcount, .stockchip).is-open .stockcount__ring {
   height: 32px;
   padding: 0;
   background: var(--card);
@@ -279,10 +279,20 @@ button.stockcount:disabled {
   opacity: 0.3;
 }
 
-.stockcount.is-open .stockcount__n {
+:is(.stockcount, .stockchip).is-open .stockcount__n {
   min-width: 20px;
   font-size: var(--type-chip);
   text-align: center;
+}
+
+/* In the Ongoing card, bought: a done chip (ongoing.css) with its count where the tick would
+   be. Open, the chip grows to hold − n +. */
+.stockchip {
+  padding-inline-start: 4px;
+}
+
+.stockchip.is-open {
+  height: var(--ctl-m);
 }
 
 /* On the task's card: the card's tick, exactly (color-card.css): its 40px disc of glass, its

@@ -436,6 +436,14 @@ export function isStocked(item: Pick<Item, 'stock' | 'stockAddAt'>): boolean {
   return item.stock != null && !stockLow(item);
 }
 
+/**
+ * Done in Ongoing, and waiting there until cleared: ticked, or (kept stocked, so never ticked)
+ * bought: there are enough again.
+ */
+export function ongoingDone(item: Pick<Item, 'ongoingAt' | 'done' | 'archived' | 'stock' | 'stockAddAt'>): boolean {
+  return !!item.ongoingAt && !item.archived && (item.done || isStocked(item));
+}
+
 /** Something to do: open, and not a kept-stocked thing that's stocked up. */
 export function isTodo(item: Pick<Item, 'done' | 'archived' | 'stock' | 'stockAddAt'>): boolean {
   return isOpen(item) && !isStocked(item);

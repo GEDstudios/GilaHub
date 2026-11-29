@@ -1,6 +1,6 @@
 import { addDays, atLocal, pad, toDateStr, today as todayStr, type DateStr } from '../dates';
 import { newId } from '../ids';
-import type { Item, LogEntry } from '../model';
+import { isStocked, type Item, type LogEntry } from '../model';
 import { itemKey } from '../../smart/normalize';
 import { isFlexible, nextDue, shiftForAway, skipDue } from '../../smart/recurrence';
 import { Hub, type TickLogs, type Undo } from './base';
@@ -37,16 +37,20 @@ declare module './base' {
 
     setPaused(id: string, paused: boolean): Undo;
 
-    /** Clear: what was done here (or just these) is filed away (Again? remembers it). */
+    /**
+     * Clear: what was done here (or just these) is filed away (Again? remembers it). A kept-stocked
+     * thing bought in Ongoing is never filed: it only leaves Ongoing, for its folder's "In stock".
+     */
     clearDone(listIds: string[], only?: string[]): Undo;
 
     /**
      * Ongoing: put a task in (I'm doing it now: swiped right) or take it out. Only a top-level
-     * task that's still open goes in; one already ticked stays until it's cleared.
+     * task that's still open goes in; one already ticked stays until it's cleared. A kept-stocked
+     * thing goes in while it's one to buy; counted back up there, it's done there, as a tick is.
      */
     setOngoing(id: string, on: boolean): Undo;
 
-    /** Housekeeping: a tray left for 12h is cleared by itself. */
+    /** Housekeeping: a tray left for 12h is cleared by itself (what was bought in Ongoing leaves it too). */
     autoArchive(now?: number): void;
 
     thank(logId: string): void;
@@ -193,7 +197,8 @@ Hub.prototype.setPaused = function (this: Hub, id: string, paused: boolean): Und
 
 Hub.prototype.setOngoing = function (this: Hub, id: string, on: boolean): Undo {
   const item = this.item(id);
-  if (!item || item.parentId || (on && item.done) || !!item.ongoingAt === on) return () => {};
+  // (Stocked up, it isn't a task: nothing to be on.)
+  if (!item || item.parentId || (on && (item.done || isStocked(item))) || !!item.ongoingAt === on) return () => {};
   const prev = { ongoingAt: item.ongoingAt ?? null, ongoingBy: item.ongoingBy ?? null };
   this.store.mutate('item', id, on ? { ongoingAt: Date.now(), ongoingBy: this.meId } : { ongoingAt: null, ongoingBy: null });
   return () => this.store.mutate('item', id, prev);
@@ -202,21 +207,31 @@ Hub.prototype.setOngoing = function (this: Hub, id: string, on: boolean): Undo {
 Hub.prototype.clearDone = function (this: Hub, listIds: string[], only?: string[]): Undo {
   const ids = new Set(listIds);
   const pick = only ? new Set(only) : null;
-  const done = this.store.all('item').filter((i) => ids.has(i.listId) && i.done && !i.archived && !i.parentId && (!pick || pick.has(i.id)));
+  const here = this.store.all('item').filter((i) => ids.has(i.listId) && !i.archived && !i.parentId && (!pick || pick.has(i.id)));
+  const done = here.filter((i) => i.done);
+  // Counted, not ticked: bought while in Ongoing, it only steps out of it.
+  const bought = here.filter((i) => !i.done && i.ongoingAt && isStocked(i));
   this.store.batch(() => {
     for (const i of done) this.store.mutate('item', i.id, { archived: true });
+    for (const i of bought) this.store.mutate('item', i.id, { ongoingAt: null, ongoingBy: null });
   });
   return () =>
     this.store.batch(() => {
       for (const i of done) this.store.mutate('item', i.id, { archived: false });
+      for (const i of bought) this.store.mutate('item', i.id, { ongoingAt: i.ongoingAt ?? null, ongoingBy: i.ongoingBy ?? null });
     });
 };
 
 Hub.prototype.autoArchive = function (this: Hub, now = Date.now()): void {
-  const stale = this.store.all('item').filter((i) => i.done && !i.archived && !i.parentId && i.doneAt && now - i.doneAt > 12 * 3600_000);
-  if (!stale.length) return;
+  const old = 12 * 3600_000;
+  const all = this.store.all('item').filter((i) => !i.archived && !i.parentId);
+  const stale = all.filter((i) => i.done && i.doneAt && now - i.doneAt > old);
+  // (A count has no "done at": by when it went into Ongoing.)
+  const bought = all.filter((i) => !i.done && i.ongoingAt && isStocked(i) && now - i.ongoingAt > old);
+  if (!stale.length && !bought.length) return;
   this.store.batch(() => {
     for (const i of stale) this.store.mutate('item', i.id, { archived: true });
+    for (const i of bought) this.store.mutate('item', i.id, { ongoingAt: null, ongoingBy: null });
   });
 };
 

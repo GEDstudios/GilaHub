@@ -4,7 +4,7 @@ import type { Idea, Item, List, LogEntry } from '../core/model';
 import { byOrder } from '../core/order';
 import { itemKey } from '../smart/normalize';
 import { buyAgain, purchaseStats, type BuyAgainSuggestion } from '../smart/suggest';
-import { isOpen, isStocked, isTodo } from '../core/model';
+import { isOpen, isStocked, isTodo, ongoingDone } from '../core/model';
 import { listKey } from '../core/keys';
 
 /** Cache a derived view per store version (and args). */
@@ -187,6 +187,14 @@ interface FolderView {
   cleared: Item[];
   /** Again? Things done here before, about due again. */
   again: BuyAgainSuggestion[];
+}
+
+/**
+ * A folder's Ongoing card, apart from the rest of its page: what's still to do there, and what's
+ * done there until cleared (ticked, or a kept-stocked thing bought: enough in again).
+ */
+export function ongoingOf(v: Pick<FolderView, 'open' | 'tray' | 'stocked'>): { open: Item[]; done: Item[] } {
+  return { open: v.open.filter((i) => i.ongoingAt), done: [...v.tray, ...v.stocked].filter(ongoingDone) };
 }
 
 /** A folder and everything inside it. */

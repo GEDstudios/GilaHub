@@ -40,8 +40,10 @@ export function stockTone(item: Item): 'out' | 'low' | '' {
  * size, a number in its ring. Tap it and it opens, right there, into − n + of the same height;
  * the count is kept when it closes (after a moment, a tap elsewhere, or leaving), so a row that
  * then belongs elsewhere (In stock, or back among the tasks) moves only once you're done.
+ * `chip`: in the Ongoing card, bought. A done chip with its name, the count where its tick
+ * would be, opening the same way.
  */
-export function StockCount({ item, readonly }: { item: Item; readonly?: boolean }) {
+export function StockCount({ item, readonly, chip }: { item: Item; readonly?: boolean; chip?: boolean }) {
   const set = useStockSet(item.id);
   const n = item.stock ?? 0;
   // The count while it's open (null: closed).
@@ -77,6 +79,8 @@ export function StockCount({ item, readonly }: { item: Item; readonly?: boolean 
   useEffect(() => close, [close]);
 
   const tone = stockTone({ ...item, stock: draft ?? n });
+  const cls = `${chip ? 'donechip stockchip' : 'stockcount'} ${tone ? `is-${tone}` : ''}`;
+  const name = chip ? <span dir="auto">{item.title}</span> : null;
   if (open && !readonly) {
     const step = (d: number) => {
       haptic('select');
@@ -84,7 +88,7 @@ export function StockCount({ item, readonly }: { item: Item; readonly?: boolean 
       linger();
     };
     return (
-      <span ref={box} className={`stockcount is-open ${tone ? `is-${tone}` : ''}`} onClick={(e) => e.stopPropagation()}>
+      <span ref={box} className={`${cls} is-open`} onClick={(e) => e.stopPropagation()}>
         <span className="stockcount__ring">
           <button type="button" className="stockcount__step" aria-label={`${item.title}: one less`} disabled={draft <= 0} onClick={() => step(-1)}>
             <Icon name={G.less} />
@@ -96,13 +100,14 @@ export function StockCount({ item, readonly }: { item: Item; readonly?: boolean 
             <Icon name={G.add} />
           </button>
         </span>
+        {name}
       </span>
     );
   }
   return (
     <button
       type="button"
-      className={`stockcount ${tone ? `is-${tone}` : ''}`}
+      className={cls}
       aria-label={`${item.title}: ${n} in stock`}
       title={`${n} in stock`}
       disabled={readonly}
@@ -115,6 +120,7 @@ export function StockCount({ item, readonly }: { item: Item; readonly?: boolean 
       <span className="stockcount__ring">
         <span className="stockcount__n num">{n}</span>
       </span>
+      {name}
     </button>
   );
 }

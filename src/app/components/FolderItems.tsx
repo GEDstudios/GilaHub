@@ -11,6 +11,7 @@ import { SettleContext, useSettle } from '../ui/useSettle';
 import type { FolderGroup } from '../views';
 import { ItemRow, SortableItemRow } from './ItemRow';
 import { QuickAddSheet } from './QuickAddSheet';
+import { StockCount } from './StockCount';
 import { movedTo } from './TemplateAsk';
 import { getPrefs, setPrefs } from '../prefs';
 import { usePrefs } from '../usePrefs';
@@ -345,8 +346,11 @@ export function FolderItems({
 /**
  * Ongoing: what we're doing now (a task swiped right). The ones still to do are real rows, the
  * ticked ones chips that tap back out, the bar how far along it is, and Clear files the ticked away.
+ * A kept-stocked thing is counted, not ticked: bought (enough in again), its chip carries its
+ * count, which opens right there; counted back down, it's a row again.
  */
 export function OngoingTray({ open, done, onOut, onClear }: { open: Item[]; done: Item[]; onOut: (i: Item) => void; onClear: () => void }) {
+  const hub = useHub();
   const total = open.length + done.length;
   const pct = total ? Math.round((done.length / total) * 100) : 0;
   const settle = useSettle<Item>();
@@ -381,12 +385,16 @@ export function OngoingTray({ open, done, onOut, onClear }: { open: Item[]; done
         ) : null}
         {done.length ? (
           <div className="ongoing__done">
-            {done.map((i) => (
+            {done.map((i) =>
+              i.stock != null ? (
+                <StockCount key={i.id} item={i} chip readonly={!hub.canEdit(i)} />
+              ) : (
               <button key={i.id} type="button" className="donechip" onClick={() => onOut(i)} aria-label={`Not done: ${i.title}`}>
                 <Icon name={G.done} className="icon--sm" />
                 <span dir="auto">{i.title}</span>
               </button>
-            ))}
+              ),
+            )}
           </div>
         ) : null}
       </section>

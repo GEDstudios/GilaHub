@@ -6,7 +6,7 @@ import { ItemMenu } from './ItemMenu';
 import { movedTo } from './TemplateAsk';
 import { memo, useCallback, useMemo, useRef, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { humanTime, sinceDate, weekdayName } from '../../core/dates';
-import type { Item } from '../../core/model';
+import { isStocked, type Item } from '../../core/model';
 import { describeRule } from '../../smart/recurrence';
 import { useHub } from '../context';
 import { getPrefs, setPrefs, use24h } from '../prefs';
@@ -118,7 +118,9 @@ export const ItemRow = memo(function ItemRow({
   const tags = hub.tagsOf(item).filter((t) => t !== skipTag);
 
   // Swipe right: it's ongoing (I'm doing it now). In the Ongoing card, swipe left: not now.
-  const canGo = !nested && !item.parentId && !item.done && !settling && item.stock == null && hub.canEdit(item);
+  // (A kept-stocked thing too, while it's one to buy: stocked up, it isn't a task.)
+  const bought = isStocked(item);
+  const canGo = !nested && !item.parentId && !item.done && !settling && !bought && hub.canEdit(item);
   const intoOngoing =
     canGo && !item.ongoingAt
       ? () => {
@@ -134,9 +136,9 @@ export const ItemRow = memo(function ItemRow({
         }
       : undefined;
   const swipeRef = useSwipe<HTMLLIElement>({ right: intoOngoing, left: outOfOngoing });
-  const onBy = item.ongoingAt && !item.done && item.ongoingBy && item.ongoingBy !== hub.meId ? hub.member(item.ongoingBy) : undefined;
+  const onBy = item.ongoingAt && !item.done && !bought && item.ongoingBy && item.ongoingBy !== hub.meId ? hub.member(item.ongoingBy) : undefined;
   // (In the Ongoing card every row is ongoing: there it only says when it's my person's.)
-  const ongoing = !!item.ongoingAt && !item.done && (!inTray || !!onBy);
+  const ongoing = !!item.ongoingAt && !item.done && !bought && (!inTray || !!onBy);
   // A subtask unfolded here can be dragged anywhere in the list, outliner style (outline.ts says
   // where it lands; the rows part and a gap opens there, and the copy in the hand settles into it).
   // Onto a group, a folder's card, a step of the path or a folder's tab, it's its own task there.
