@@ -158,7 +158,9 @@ li.row.is-lit {
 
 /*
  * A task or a subtask is renamed where it is: a tap on its row puts the cursor in its name, and
- * the › at its end goes in. (Not among what a search found: there a tap goes to it.)
+ * a second tap straight after goes in. With a mouse there's a › at its end for that too; a
+ * phone's row has none (the double tap is the way in, and the row keeps its width for words).
+ * (Not among what a search found: there a tap goes to it.)
  */
 .row--rename .row__title {
   cursor: text;
@@ -210,9 +212,10 @@ li.row.is-lit {
   margin: -6px -6px -6px -4px;
 }
 
-/* (After the three dots, a phone's row: the two sit close, as one end of the row.) */
-.row__more + .row__open {
-  margin-left: -10px;
+@media (pointer: coarse) {
+  .row__open {
+    display: none;
+  }
 }
 
 .row__open .icon {

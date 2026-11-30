@@ -26,7 +26,7 @@ const STEPS: TourStep[] = [
   { key: 'tick', title: () => 'Tick this circle', today: true },
   {
     key: 'open',
-    title: () => 'Open me: tap the ›',
+    title: () => 'Double-tap to open me',
     today: true,
     notes: () => 'Everything opens like this. Change the date, the notification, who does it, right here under the title.',
     steps: ['Subtasks live inside a task', 'Tick them off one by one'],
@@ -90,8 +90,8 @@ export function tourDone(hub: Hub, key: TourKey): void {
 export function tourOpened(hub: Hub, item: Item): void {
   const list = tourList(hub);
   if (!list || item.listId !== list.id) return;
-  // (A tour made before a tap wrote a row's name still says "Tap me to open me".)
-  if (item.title === 'Tap me to open me' && !item.done) quietly(hub.store, () => hub.toggle(item.id));
+  // (A tour made earlier says it in the words of its day.)
+  if (['Tap me to open me', 'Open me: tap the ›'].includes(item.title) && !item.done) quietly(hub.store, () => hub.toggle(item.id));
   for (const k of ['open', 'share'] as const) if (item.title === titleOf(hub, k)) tourDone(hub, k);
 }
 

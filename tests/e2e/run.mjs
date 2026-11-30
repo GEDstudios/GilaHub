@@ -120,6 +120,17 @@ async function openAsks(p) {
     // No card (or already open).
   }
 }
+/** Into a task from its row, as on a phone: two taps on its name (the first writes it, the second goes in). */
+async function into(p, row) {
+  const name = row.locator(':scope > .row__body .row__title');
+  await name.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  await p.waitForTimeout(250);
+  const b = await name.boundingBox();
+  const at = [b.x + Math.min(20, b.width / 2), b.y + b.height / 2];
+  await p.touchscreen.tap(...at);
+  await p.waitForTimeout(120);
+  await p.touchscreen.tap(...at);
+}
 /** A finger dragging a row sideways by dx (right is positive), as a phone's touch would. */
 async function swipeRow(p, ctx, row, dx) {
   await row.evaluate((e) => e.scrollIntoView({ block: 'center' }));
@@ -344,7 +355,7 @@ try {
     await guy.goto(`${url}/lists`);
     await guy.locator('.foldercard__name', { hasText: /^To do$/ }).click();
     await addVia(guy, ['Ring for Hila 💍', 'Book dinner friday']);
-    await guy.locator('li.row', { hasText: 'Ring for Hila' }).locator(':scope > .row__open').click();
+    await into(guy, guy.locator('li.row', { hasText: 'Ring for Hila' }));
     await guy.locator('.echip', { hasText: 'Ours' }).click();
     await guy.getByRole('radio', { name: /^private/i }).click();
     await shot(guy, '08-private-item');
@@ -1023,11 +1034,11 @@ try {
     await shot(guy, '12a-subtask-pick');
     await guy.locator('.composer__input').press('Enter');
     await guy.locator('.composer').waitFor({ state: 'detached', timeout: 5000 });
-    await guy.locator('li.row', { hasText: 'Passport' }).locator(':scope > .row__open').click();
+    await into(guy, guy.locator('li.row', { hasText: 'Passport' }));
     await guy.locator('li.row', { hasText: 'Visa photos' }).waitFor({ timeout: 3000 });
     await addVia(guy, ['Check the expiry']);
     // (A subtask's name is written in where it is: its › is what goes in.)
-    await guy.locator('li.row', { hasText: 'Check the expiry' }).locator('.row__open').click();
+    await into(guy, guy.locator('li.row', { hasText: 'Check the expiry' }));
     await guy.waitForTimeout(300);
     if ((await path()) !== 'Folders Next trip Packing Passport') throw new Error(`the task's path: ${await path()}`);
     await shot(guy, '12b-path');
@@ -1039,7 +1050,7 @@ try {
     // Still on Next trip. Into Packing, then its task.
     await guy.locator('.foldercard__name', { hasText: /^Packing$/ }).click();
     await guy.getByRole('heading', { name: 'Packing', level: 1 }).waitFor({ timeout: 5000 });
-    await guy.locator('li.row', { hasText: 'Passport' }).locator(':scope > .row__open').click();
+    await into(guy, guy.locator('li.row', { hasText: 'Passport' }));
     await guy.locator('.hero--item').waitFor({ timeout: 5000 });
     const path = () => guy.locator('.crumbs--path .crumbs__go').allInnerTexts().then((t) => t.join(' ').replace(/\s+/g, ' ').trim());
     // The path is only a path: nothing in it but its steps.
@@ -1284,7 +1295,7 @@ try {
     await guy.getByRole('heading', { name: 'Chores', level: 1 }).waitFor();
     await addVia(guy, ['Dish soap']);
     // Count it (2 to start, buy at 1): stocked up it isn't a task, so no Ongoing; at 1 it is.
-    await guy.locator('li.row', { hasText: 'Dish soap' }).locator(':scope > .row__open').click();
+    await into(guy, guy.locator('li.row', { hasText: 'Dish soap' }));
     await guy.locator('.echip--expand').click();
     await guy.locator('.echip', { hasText: 'Stock' }).click();
     await guy.getByRole('button', { name: 'Have: one less' }).waitFor({ timeout: 3000 });
@@ -1345,7 +1356,7 @@ try {
     await guy.locator('.composer .echip', { hasText: /^Highlight/ }).click();
     await guy.locator('.composer__add').click();
     await guy.locator('.composer').waitFor({ state: 'detached', timeout: 5000 });
-    await guy.locator('li.row', { hasText: 'Now it has a name' }).first().locator(':scope > .row__open').click();
+    await into(guy, guy.locator('li.row', { hasText: 'Now it has a name' }).first());
     await guy.locator('textarea.notes').waitFor({ timeout: 5000 });
     if ((await guy.locator('textarea.notes').inputValue()) !== 'And a note from the start') throw new Error('the note written in New is not on the task');
     if (!(await guy.getByRole('button', { name: 'In your Highlights' }).count())) throw new Error('the star set in New is not on the task');
@@ -1438,7 +1449,7 @@ try {
     await guy.getByRole('heading', { name: 'To do', level: 1 }).waitFor({ timeout: 5000 });
     const folder = guy.url();
     await addVia(guy, ['Plan the party']);
-    await guy.locator('li.row', { hasText: 'Plan the party' }).first().locator(':scope > .row__open').click();
+    await into(guy, guy.locator('li.row', { hasText: 'Plan the party' }).first());
     for (const kid of ['Invite people', 'Write the list', 'Ask for addresses']) {
       const add = guy.getByPlaceholder('Add a subtask').first();
       await add.fill(kid);
@@ -1447,7 +1458,7 @@ try {
       await guy.locator('.row__title', { hasText: kid }).first().waitFor({ timeout: 3000 });
       if (!(await add.evaluate((e) => e === document.activeElement))) throw new Error(`after Enter on “${kid}” the cursor left the add line`);
       const was = guy.url();
-      await guy.locator('li.row', { hasText: kid }).first().locator(':scope > .row__open').click();
+      await into(guy, guy.locator('li.row', { hasText: kid }).first());
       await guy.waitForURL((u) => u.href !== was, { timeout: 5000 });
       await guy.waitForTimeout(400);
     }
@@ -1494,7 +1505,7 @@ try {
     if (await row('Write the list').count()) throw new Error('folding a subtask left its own in sight');
   });
 
-  await check('A task or a subtask is renamed where it is: a tap writes its name (Enter keeps it, Undo and Esc put it back); its ›, or a second tap, goes in', async () => {
+  await check('A task or a subtask is renamed where it is: a tap writes its name (Enter keeps it, Undo and Esc put it back); a second tap goes in', async () => {
     const row = (t) => guy.locator('li.row', { has: guy.locator(':scope > .row__body .row__title', { hasText: t }) });
     const name = (t) => row(t).first().locator(':scope > .row__body .row__title');
     const here = guy.url();
@@ -1519,16 +1530,8 @@ try {
     await guy.keyboard.press('Escape');
     await guy.waitForTimeout(300);
     if ((await guy.locator('.row__title', { hasText: 'zzz' }).count()) || guy.url() !== here) throw new Error('Esc did not put the name back and stay');
-    // Its › goes in, keeping what was being written.
-    await guy.waitForTimeout(500);
-    await name('Invite people').tap();
-    await guy.keyboard.press('End');
-    await guy.keyboard.type('!');
-    await row('Invite people').first().locator(':scope > .row__open').tap();
-    await guy.waitForURL((u) => u.href !== here, { timeout: 5000 });
-    if ((await guy.locator('.hero__titleinput').inputValue()) !== 'Invite people!') throw new Error('the › lost what was being written');
-    await guy.locator('.hero__titleinput').fill('Invite people');
-    await guy.locator('.hero__titleinput').press('Enter');
+    // A phone's row has no › (a mouse's does): two taps are the way in.
+    if (await row('Invite people').first().locator(':scope > .row__open').isVisible()) throw new Error('a phone’s row still shows the ›');
     // A task is written the same way (and on its page, so are its subtasks); two taps go in.
     await guy.goto(here);
     await name('Plan the party').tap();
@@ -1536,7 +1539,7 @@ try {
     if (guy.url() !== here || !(await guy.evaluate(() => document.activeElement?.matches('.row__titleinput')))) throw new Error('a tap on a task did not write its name');
     await guy.keyboard.press('Escape');
     await guy.waitForTimeout(500);
-    await row('Plan the party').first().locator(':scope > .row__open').tap();
+    await into(guy, row('Plan the party').first());
     await guy.waitForURL((u) => u.href !== here, { timeout: 5000 });
     const page = guy.url();
     const box = await name('Invite people').boundingBox();
