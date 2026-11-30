@@ -16,8 +16,9 @@ import { G } from '../ui/glyphs';
 
 /**
  * Search in place: a field drops into the top of the screen and the results float over the
- * page you were on (still there, softly veiled). A tap on a result goes there (with a keyboard:
- * the arrows, then Enter); Close, Esc, a tap on the veil or any navigation puts it away.
+ * page you were on (still there, softly veiled). A tap on a result goes there. Enter takes the
+ * first thing offered: the first result (the arrows move to another), or, with nothing found,
+ * making a task of what was typed. Close, Esc, a tap on the veil or any navigation puts it away.
  * Typos are forgiven: after what matches as written come the close matches (smart/fuzzy.ts).
  */
 
@@ -86,8 +87,9 @@ function Layer() {
   const ideas = ['urgent', 'today', 'overdue', 'this week', 'next week', ...(hub.partner() ? ['mine', 'ours'] : [])];
   const keep = () => rememberSearch(term);
 
-  // With the keyboard: ↓ and ↑ walk the results (folders, then tasks; then the close matches the
-  // same way), Enter goes to the one lit.
+  // With the keyboard: Enter goes to the result that's lit, the first one until ↓ and ↑ walk to
+  // another (folders, then tasks; then the close matches the same way). Nothing found: Enter
+  // makes a task of the words, as the first thing offered then does.
   const hits: Array<Parameters<typeof navigate>[0]> = [
     ...lists.map((l) => ({ name: 'list' as const, id: l.id })),
     ...items.map((i) => ({ name: 'item' as const, id: i.id })),
@@ -121,9 +123,20 @@ function Layer() {
         ))}
       </ul>
     ) : null;
-  const [at, setAt] = useState(-1);
-  useEffect(() => setAt(-1), [q]);
+  const [at, setAt] = useState(0);
+  useEffect(() => setAt(0), [q]);
   const lit = Math.min(at, hits.length - 1);
+  // Nothing by that name (and no filters in the words): it can be made, a task or a folder.
+  const canMake = !!term && !filtered && !exact;
+  const makeTask = () => {
+    closeSearch();
+    // Where the + would add it: this folder (and the ones inside), a task's subtasks on its
+    // page, else where new things from Today go.
+    const it = route.name === 'item' ? hub.item(route.id) : undefined;
+    const here = scope?.id ?? (route.name === 'list' ? route.id : it?.listId);
+    const inside = !!here && !it && hub.nestedLists(here).length > 0;
+    openSheet((close) => <QuickAddSheet onClose={close} text={term} listId={here} parentId={it?.id} route={inside} />);
+  };
   useEffect(() => {
     if (lit >= 0) document.querySelector('.searchlayer .row.is-lit')?.scrollIntoView({ block: 'nearest' });
   }, [lit]);
@@ -131,11 +144,14 @@ function Layer() {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (!hits.length) return;
       e.preventDefault();
-      setAt(e.key === 'ArrowDown' ? Math.min(lit + 1, hits.length - 1) : Math.max(lit - 1, -1));
+      setAt(e.key === 'ArrowDown' ? Math.min(lit + 1, hits.length - 1) : Math.max(lit - 1, 0));
     } else if (e.key === 'Enter' && lit >= 0) {
       e.preventDefault();
       keep();
       navigate(hits[lit]);
+    } else if (e.key === 'Enter' && canMake) {
+      e.preventDefault();
+      makeTask();
     }
   };
 
@@ -243,24 +259,13 @@ function Layer() {
                 <p>Nothing open matches that</p>
               </div>
             ) : null}
-            {!filtered && !exact ? (
+            {canMake ? (
               // Nothing by that name: make it, a task (here, when searching in a folder) or a folder.
               <div className="searchlayer__none">
                 {nearby ? null : <p>Nothing matches “{term}”</p>}
                 <div className="searchlayer__make">
-                  <button
-                    type="button"
-                    className="token"
-                    onClick={() => {
-                      closeSearch();
-                      // Where the + would add it: this folder (and the ones inside), a task's
-                      // subtasks on its page, else where new things from Today go.
-                      const it = route.name === 'item' ? hub.item(route.id) : undefined;
-                      const here = scope?.id ?? (route.name === 'list' ? route.id : it?.listId);
-                      const inside = !!here && !it && hub.nestedLists(here).length > 0;
-                      openSheet((close) => <QuickAddSheet onClose={close} text={term} listId={here} parentId={it?.id} route={inside} />);
-                    }}
-                  >
+                  {/* (Ringed when it's what Enter does: nothing was found, not even nearly.) */}
+                  <button type="button" className={`token ${hits.length ? '' : 'is-lit'}`} onClick={makeTask}>
                     <Icon name={G.add} />
                     <span dir="auto">Create “{term}” task?</span>
                   </button>

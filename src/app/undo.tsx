@@ -75,7 +75,7 @@ const SHORTCUTS: Array<{ where: string; keys: Array<{ keys: string[]; what: stri
     where: 'In search',
     keys: [
       { keys: ['↓', '↑'], what: 'Through the results' },
-      { keys: ['Enter'], what: 'To the one lit' },
+      { keys: ['Enter'], what: 'To the first result (or the one lit); nothing found: a new task' },
     ],
   },
   {

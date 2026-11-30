@@ -1239,7 +1239,7 @@ try {
     if (await guy.getByText('Layer check').count()) throw new Error('discarding New added the task');
   });
 
-  await check('Search forgives typos: what is a slip away comes as a close match, after what matches as written, and it can still be created', async () => {
+  await check('Search forgives typos: what is a slip away comes as a close match, after what matches as written, and it can still be created; Enter takes the first thing offered', async () => {
     await guy.goto(`${url}/`);
     await guy.getByRole('heading', { level: 1 }).first().waitFor();
     await addVia(guy, ['Water the ficus']);
@@ -1260,8 +1260,22 @@ try {
     if (!(await guy.locator('.searchlayer__make .token').count())) throw new Error('with only close matches, it can no longer be created');
     await field.fill('qqzzy');
     await guy.getByText('Nothing matches “qqzzy”').waitFor({ timeout: 3000 });
-    await guy.goBack();
+    // Enter takes the first thing offered. Nothing found: that's making a task of the words.
+    await field.press('Enter');
     await guy.locator('.searchlayer').waitFor({ state: 'detached', timeout: 3000 });
+    await guy.locator('.composer__input').waitFor({ timeout: 3000 });
+    if ((await guy.locator('.composer__input').inputValue()) !== 'qqzzy') throw new Error('Enter on nothing found did not start a task with the words');
+    await guy.locator('.composer__input').fill('');
+    await guy.keyboard.press('Escape');
+    await guy.locator('.composer').waitFor({ state: 'detached', timeout: 5000 });
+    // Something found: the first result, lit from the start.
+    await guy.locator('[aria-label="Search"]:visible').first().click();
+    await field.fill('ficus');
+    await guy.locator('.searchlayer .row.is-lit .row__title', { hasText: 'Water the ficus' }).waitFor({ timeout: 3000 });
+    await field.press('Enter');
+    await guy.locator('.searchlayer').waitFor({ state: 'detached', timeout: 3000 });
+    await guy.locator('.hero--item').waitFor({ timeout: 5000 });
+    if ((await guy.locator('.hero__titleinput').inputValue()) !== 'Water the ficus') throw new Error('Enter did not go to the first result');
   });
 
   await check('A kept-stocked thing in Ongoing: at its buy-at count it swipes in; counted back up it is a done chip with its count, which opens right there; Clear sends it to In stock', async () => {

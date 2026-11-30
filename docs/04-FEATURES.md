@@ -20,7 +20,8 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   the cursor (a new folder's too).
 - **Search**: everything I can see, with words that narrow it (#tag, urgent, overdue, today,
   this week, mine, ours, done). Can create what it didn't find. A search can be saved onto Today.
-  With a keyboard, the arrows walk the results and Enter goes to the one lit. Typos are
+  Enter takes the first thing offered: the first result (lit; the arrows move to another), or,
+  with nothing found, a new task of what was typed. Typos are
   forgiven: what's a slip away ("tomtao", "dentst"), or has the words in another order, comes
   after what matches as written, as close matches; a #tag a slip away is still read.
 - **A right click** on a task, a subtask or a folder's card opens its "…" menu right there:

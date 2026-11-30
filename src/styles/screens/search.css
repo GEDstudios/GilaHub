@@ -103,9 +103,14 @@
   background: none;
 }
 
-/* With the keyboard: the result the arrows are on (Enter goes there). */
+/* The result Enter goes to: the first, or the one the arrows moved to. */
 .searchlayer__card .row.is-lit {
   background: var(--tile-2);
+}
+
+/* Nothing found: what Enter does then is make the task, so that's the one ringed. */
+.searchlayer__make .token.is-lit {
+  box-shadow: var(--ring-ink);
 }
 
 .searchlayer__card .rows + .rows {
