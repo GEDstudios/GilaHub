@@ -54,8 +54,10 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   name, right where the finger was; Enter keeps it (with Undo), Esc puts it back. The › at its
   end goes in, and so does a second tap straight after the first. (Among what a search found, a
   tap goes to it.)
-- **Colours**: a folder, a task or a subtask can be any of twelve: the six, four pastels
-  (butter, aqua, lavender, sand), gray and white. A task's or subtask's colour is its row wherever it
+- **Colours**: a folder, a task or a subtask can be any of eleven (the six, three pastels that
+  fill the hues the six leave empty: peach, aqua, powder; gray and white), or one of our own
+  making: the last dot opens the phone's colour picker, a colour too dark to read on comes back
+  lighter, and the last six I made wait in a row under the palette to use again. A task's or subtask's colour is its row wherever it
   shows, and its card on its page; white means none of its own (a plain row, its folder's card).
   It's picked from its "…" menu (so without going in), from the Color chip on its page, or while
   it's written. People keep the six.

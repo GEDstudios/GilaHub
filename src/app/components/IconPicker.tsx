@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { LineColor } from '../../core/model';
+import type { ThingColor } from '../../core/model';
 import { Icon, type IconName } from '../ui/Icon';
 import { G } from '../ui/glyphs';
 import { LIB_GROUPS, searchLibrary, useLibrary } from '../ui/library';
@@ -13,7 +13,7 @@ const PAGE = 96;
  * Pick a line icon, type any emoji, or keep it plain. Our favourites come first; search, or
  * open a group, to reach the whole library (~1,300 more).
  */
-export function IconPicker({ value, color, onChange }: { value: string | undefined; color: LineColor; onChange: (icon: string) => void }) {
+export function IconPicker({ value, color, onChange }: { value: string | undefined; color: ThingColor; onChange: (icon: string) => void }) {
   const g = parseGlyph(value);
   const plain = !g || value === PLAIN_FOLDER;
   const [emoji, setEmoji] = useState(g?.kind === 'emoji' ? g.text : '');

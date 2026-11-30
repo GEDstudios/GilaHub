@@ -45,6 +45,8 @@ export interface Prefs {
   groupOrder: Record<string, string[]>;
   /** My filtered lists on Today ("q:<id>" blocks): a name and what they let through. */
   savedLists: Record<string, { name: string; query: import('./query').TaskQuery }>;
+  /** Colours of my own making ("#rrggbb"), the newest first: offered again under the palette. */
+  colors: string[];
 }
 
 /** About this device itself, not about me: never synced. */
@@ -73,6 +75,7 @@ const DEFAULTS: Prefs = {
   foldedGroups: [],
   groupOrder: {},
   savedLists: {},
+  colors: [],
 };
 
 export const PREF_KEYS = Object.keys(DEFAULTS) as Array<keyof Prefs>;

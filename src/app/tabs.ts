@@ -1,5 +1,5 @@
 import type { Hub } from '../core/hub';
-import type { LineColor } from '../core/model';
+import type { ThingColor } from '../core/model';
 import type { Route } from './router';
 import type { IconName } from './ui/Icon';
 import { listKey, listIdOf } from '../core/keys';
@@ -21,7 +21,7 @@ export interface TabDef {
   label: string;
   path: string;
   icon?: IconName;
-  color?: LineColor;
+  color?: ThingColor;
   /** A folder's own icon ("i:<name>" or an emoji). */
   glyph?: string;
 }

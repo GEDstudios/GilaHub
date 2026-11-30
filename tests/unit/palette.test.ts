@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LINE_COLORS, OLD_COLORS, QUIET_COLORS, THING_COLORS } from '../../src/core/model';
+import { fillHues, maxChroma, toHex, toOklch } from '../../src/core/color';
 
 /**
  * A colour is said in three places: its id (the model), its value (tokens.css), and the value
@@ -14,11 +15,33 @@ describe('the palette', () => {
   const token = (name: string) => css.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6});`))?.[1];
   const drawn = Object.fromEntries([...(sw.match(/const HEX = \{([^}]*)\}/)?.[1] ?? '').matchAll(/(\w+):\s*'(#[0-9a-f]{6})'/g)].map((m) => [m[1], m[2]]));
 
-  it('is the six a person can be, and six quiet ones for a folder, a task or a subtask', () => {
+  it('is the six a person can be, and five quiet ones for a folder, a task or a subtask', () => {
     expect(LINE_COLORS).toHaveLength(6);
-    expect(QUIET_COLORS).toEqual(expect.arrayContaining(['gray', 'white']));
-    expect(QUIET_COLORS).toHaveLength(6);
-    expect(new Set(THING_COLORS).size).toBe(12);
+    expect(QUIET_COLORS).toEqual(['peach', 'aqua', 'powder', 'gray', 'white']);
+    expect(new Set(THING_COLORS).size).toBe(11);
+  });
+
+  /**
+   * How the three pastels were found, so they can be found again if one of the six changes.
+   * In OKLCH (where equal steps look equal):
+   *   hue        each goes to the middle of the widest gap the hues so far leave on the wheel
+   *              (pink to amber: a coral; sky to lilac: a periwinkle; mint to sky: an aqua);
+   *   lightness  pink's, the one pastel among the six, so the four read as a family;
+   *   chroma     one for all three: the most a screen can show for every one of them at that
+   *              lightness, and no more than pink's.
+   */
+  it('has three pastels worked out from the six: the hues they leave emptiest, in pink’s lightness', () => {
+    const six = LINE_COLORS.map((c) => toOklch(token(c)!));
+    const pink = toOklch(token('pink')!);
+    const hues = fillHues(
+      six.map((c) => c.h),
+      3,
+    );
+    const chroma = Math.min(pink.c, ...hues.map((h) => maxChroma(pink.l, h)));
+    const found = hues.map((h) => toHex({ l: pink.l, c: chroma, h }));
+    expect(found).toEqual([token('peach'), token('powder'), token('aqua')]);
+    // And they stand clear of the six: none within 30° of a hue already there.
+    for (const h of hues) for (const c of six) expect(Math.min(Math.abs(h - c.h), 360 - Math.abs(h - c.h))).toBeGreaterThan(30);
   });
 
   it('still draws the ones no longer offered, for what already has them', () => {

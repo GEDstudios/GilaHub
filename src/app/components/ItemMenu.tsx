@@ -6,7 +6,7 @@ import { back, currentPath, href, navigate } from '../router';
 import { G } from '../ui/glyphs';
 import { Sheet, useOverlays } from '../ui/overlays';
 import { Choices, GlyphButton, TextButton } from '../ui/primitives';
-import { ActionSheet, OptRow, TaskSwatches } from './pickers';
+import { ActionSheet, colorName, OptRow, TaskSwatches } from './pickers';
 import { PlaceTree } from './PlaceTree';
 import { movedTo } from './TemplateAsk';
 
@@ -43,7 +43,7 @@ export function ItemMenu({ id, onClose }: { id: string; onClose: () => void }) {
           value={item.color}
           onChange={(color) => {
             onClose();
-            toast(color ? `Color: ${color}` : 'No color of its own', { ms: 2200, undo: hub.updateItem(id, { color }) });
+            toast(color ? `Color: ${colorName(color)}` : 'No color of its own', { ms: 2200, undo: hub.updateItem(id, { color }) });
           }}
         />
       }

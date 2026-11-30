@@ -19,7 +19,7 @@ import { Icon } from '../ui/Icon';
 import { useOverlays } from '../ui/overlays';
 import { ticksAway, useTick } from '../tick';
 import { doerOf, requestState, visTagFor } from '../privacy';
-import { Avatar, Check, GlyphButton, ListBullet } from '../ui/primitives';
+import { Avatar, Check, colorOf, GlyphButton, ListBullet } from '../ui/primitives';
 import { AutoTitle, caretAt } from '../ui/AutoTitle';
 import { TWICE_MS } from '../ui/tokens';
 import { ReqTag, UrgentTag, VisTag } from './RowTags';
@@ -262,7 +262,7 @@ export const ItemRow = memo(function ItemRow({
   return (
     <li
       ref={setRefs}
-      style={item.color ? ({ ...liStyle, '--row': `var(--${item.color})` } as CSSProperties) : liStyle}
+      style={item.color ? ({ ...liStyle, '--row': colorOf(item.color) } as CSSProperties) : liStyle}
       {...dragProps}
       data-settle={item.id}
       data-id={item.id}

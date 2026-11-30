@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { usePanel } from '../ui/layers';
-import { THING_COLORS, type LineColor, type Visibility } from '../../core/model';
+import type { ThingColor, Visibility } from '../../core/model';
 import { useHub } from '../context';
 import { listDefaultVis, visHint, visLabel, VIS_ICON, type VisChoice } from '../privacy';
 import { haptic } from '../ui/haptics';
 import { lineVars } from '../ui/primitives';
 import { EChip, Options, Panel } from './chips';
-import { Swatches } from './pickers';
+import { ThingSwatches } from './pickers';
 import { G } from '../ui/glyphs';
 import type { Hub } from '../../core/hub';
 
@@ -41,7 +41,7 @@ export function ListVisOptions({ value, owner, onPick }: { value: Visibility; ow
 
 /** How a new folder looks and where it shows. */
 export interface FolderLook {
-  color: LineColor;
+  color: ThingColor;
   icon?: string;
   visibility: Visibility;
   /** Whose it is, when it's someone's (Mine, or my person's). */
@@ -67,7 +67,7 @@ export function FolderFields({ value, onChange }: { value: FolderLook; onChange:
         <EChip label="Color" lead={<span className="echip__dot" style={lineVars(value.color)} />} set open={open === 'color'} onToggle={() => toggle('color')} />
         {open === 'color' ? (
           <Panel>
-            <Swatches colors={THING_COLORS} value={value.color} onChange={(color) => onChange({ color })} />
+            <ThingSwatches value={value.color} onChange={(color) => onChange({ color })} />
           </Panel>
         ) : null}
         <EChip label={visLabel(vis, hub.partner()?.name)} icon={VIS_ICON[vis]} set={value.visibility !== 'shared'} open={open === 'vis'} onToggle={() => toggle('vis')} />

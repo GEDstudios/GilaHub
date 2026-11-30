@@ -1,5 +1,5 @@
 import type { Hub } from './hub';
-import { LINE_COLORS, type LineColor, type ShoppingFlavor, type Visibility } from './model';
+import { LINE_COLORS, type LineColor, type ShoppingFlavor, type ThingColor, type Visibility } from './model';
 
 /**
  * Where a household starts: the folders offered at onboarding (and their colours). Nothing is
@@ -36,7 +36,7 @@ function createFromTemplate(hub: Hub, t: FolderTemplate, color?: LineColor): str
 }
 
 /** A random color from the palette, preferring ones no folder uses yet, then ones not in `avoid`. */
-export function pickColor(used: LineColor[], rand: () => number = Math.random, avoid: LineColor[] = []): LineColor {
+export function pickColor(used: ThingColor[], rand: () => number = Math.random, avoid: ThingColor[] = []): LineColor {
   const free = LINE_COLORS.filter((c) => !used.includes(c));
   const apart = LINE_COLORS.filter((c) => !avoid.includes(c));
   const pool = free.length ? free : apart.length ? apart : LINE_COLORS;

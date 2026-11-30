@@ -1,5 +1,8 @@
-import type { ReactNode } from 'react';
-import { LINE_COLORS, THING_COLORS, type LineColor } from '../../core/model';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { LINE_COLORS, THING_COLORS, type LineColor, type ThingColor } from '../../core/model';
+import { isHex, readable } from '../../core/color';
+import { getPrefs, setPrefs } from '../prefs';
+import { usePrefs } from '../usePrefs';
 import { replay } from '../ui/flip';
 import { haptic } from '../ui/haptics';
 import { Sheet } from '../ui/overlays';
@@ -55,13 +58,70 @@ export function OptRow({
   );
 }
 
+/** How many colours of my own making are kept: one row of them. */
+const OWN_COLORS = 6;
+
+/** A colour, in a word: the palette's by their names, one of our own making as that. */
+export const colorName = (c: ThingColor): string => (isHex(c) ? 'your own' : c);
+
 /**
- * A task's or a subtask's colour: every colour a thing can be, white first in mind: on a task
- * white is "none of its own" (its row plain, its card its folder's), so it's what shows picked
- * until one is, and picking it takes the colour off.
+ * The slot for a colour of our own making: the device's own colour picker behind a small wheel
+ * of the six. It answers once, when the picker is done with (its `change`; React's onChange would
+ * hear every step of a finger across it, and each would be written and synced).
  */
-export function TaskSwatches({ value, onChange }: { value: LineColor | null | undefined; onChange: (c: LineColor | null) => void }) {
-  return <Swatches colors={THING_COLORS} value={value ?? 'white'} onChange={(c) => onChange(c === 'white' ? null : c)} />;
+function OwnColor({ start, onPick }: { start: string | undefined; onPick: (hex: string) => void }) {
+  const field = useRef<HTMLInputElement>(null);
+  const pick = useRef(onPick);
+  pick.current = onPick;
+  useEffect(() => {
+    const el = field.current;
+    if (!el) return;
+    const done = () => pick.current(el.value);
+    el.addEventListener('change', done);
+    return () => el.removeEventListener('change', done);
+  }, []);
+  return (
+    <label className="swatch swatch--own" title="A color of your own">
+      <Icon name={G.add} />
+      <input ref={field} type="color" defaultValue={start ?? '#ffd9a0'} aria-label="A color of your own" />
+    </label>
+  );
+}
+
+/**
+ * A folder's colour (a task's or subtask's: TaskSwatches): the palette's eleven, then a slot
+ * for one of our own making, and under them the ones I made before, newest first, to use again.
+ * One of our own is lightened, if it has to be, until ink reads on it (core/color.ts).
+ */
+export function ThingSwatches({ value, onChange }: { value: ThingColor; onChange: (c: ThingColor) => void }) {
+  const kept = usePrefs().colors;
+  // (The one it has now too, though it was made on my person's phone and isn't among mine.)
+  const own = [...(isHex(value) && !kept.includes(value) ? [value] : []), ...kept].slice(0, OWN_COLORS);
+  const made = (hex: string) => {
+    const c = readable(hex);
+    setPrefs({ colors: [c, ...getPrefs().colors.filter((x) => x !== c)].slice(0, OWN_COLORS) });
+    onChange(c);
+  };
+  const dot = (c: ThingColor, label: string) => (
+    <button key={c} type="button" role="radio" aria-checked={c === value} aria-label={label} className={`swatch ${c === value ? 'is-on' : ''}`} style={lineVars(c)} onClick={() => onChange(c)} />
+  );
+  return (
+    <div className="swatches swatches--big" role="radiogroup" aria-label="Color">
+      {THING_COLORS.map((c) => dot(c, c))}
+      <OwnColor start={own[0]} onPick={made} />
+      {own.length ? <span className="swatches__own" aria-hidden="true" /> : null}
+      {own.map((c) => dot(c as ThingColor, `Your own, ${c}`))}
+    </div>
+  );
+}
+
+/**
+ * A task's or a subtask's colour: the same choice, where white is "none of its own" (its row
+ * plain, its card its folder's), so it's what shows picked until one is, and picking it takes
+ * the colour off.
+ */
+export function TaskSwatches({ value, onChange }: { value: ThingColor | null | undefined; onChange: (c: ThingColor | null) => void }) {
+  return <ThingSwatches value={value ?? 'white'} onChange={(c) => onChange(c === 'white' ? null : c)} />;
 }
 
 /** One thing a "…" menu can do. It runs after the sheet closes. */
@@ -118,24 +178,13 @@ export function SwitchRow({ icon, title, sub, on, onChange, label, panel }: { ic
 }
 
 /**
- * Colors, as round dots: a person's six, or with `colors` every one a folder, a task or a
- * subtask can be (THING_COLORS). A `taken` color (my person's) shows their initial and can't be
- * picked: a tap shakes it.
+ * A person's colour: the six, as round dots. A `taken` color (my person's) shows their initial
+ * and can't be picked: a tap shakes it. (A folder's or a task's: ThingSwatches.)
  */
-export function Swatches({
-  value,
-  onChange,
-  taken,
-  colors = LINE_COLORS,
-}: {
-  value: LineColor;
-  onChange: (c: LineColor) => void;
-  taken?: Array<{ color: LineColor; name: string; initial: string }>;
-  colors?: LineColor[];
-}) {
+export function Swatches({ value, onChange, taken }: { value: LineColor; onChange: (c: LineColor) => void; taken?: Array<{ color: LineColor; name: string; initial: string }> }) {
   return (
     <div className="swatches swatches--big" role="radiogroup" aria-label="Color">
-      {colors.map((c) => {
+      {LINE_COLORS.map((c) => {
         const owner = c !== value ? taken?.find((t) => t.color === c) : undefined;
         return (
           <button

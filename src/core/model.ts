@@ -18,16 +18,16 @@ export type LineColor =
   | 'sky'
   | 'mint'
   | 'amber'
-  | 'butter'
+  | 'peach'
   | 'aqua'
-  | 'lavender'
-  | 'sand'
+  | 'powder'
   | 'gray'
   | 'white'
   // No longer offered; still drawn for what already has them.
-  | 'peach'
+  | 'butter'
+  | 'lavender'
+  | 'sand'
   | 'sage'
-  | 'powder'
   | 'orange'
   | 'ink';
 
@@ -37,14 +37,23 @@ export type LineColor =
  */
 export const LINE_COLORS: LineColor[] = ['lemon', 'pink', 'lilac', 'sky', 'mint', 'amber'];
 
-/** Six quiet ones: four pastels, gray and white. With the six, what a folder, a task or a subtask can be. */
-export const QUIET_COLORS: LineColor[] = ['butter', 'aqua', 'lavender', 'sand', 'gray', 'white'];
+/**
+ * Five quiet ones. Three pastels worked out from the six (tests/unit/palette.test.ts says how:
+ * the hues the six leave emptiest, in pink's own lightness), then gray and white.
+ */
+export const QUIET_COLORS: LineColor[] = ['peach', 'aqua', 'powder', 'gray', 'white'];
 
 /** Offered once and since replaced: nothing picks them any more, and what has one keeps it. */
-export const OLD_COLORS: LineColor[] = ['peach', 'sage', 'powder', 'orange', 'ink'];
+export const OLD_COLORS: LineColor[] = ['butter', 'lavender', 'sand', 'sage', 'orange', 'ink'];
 
-/** Every colour a folder, a task or a subtask can be given. */
+/** The palette's colours a folder, a task or a subtask can be given (besides one of our own making). */
 export const THING_COLORS: LineColor[] = [...LINE_COLORS, ...QUIET_COLORS];
+
+/** A colour of our own making, as "#rrggbb": always light enough for ink to read on (core/color.ts, readable). */
+export type CustomColor = `#${string}`;
+
+/** What a folder, a task or a subtask can be: one of the palette's, or one of our own making. */
+export type ThingColor = LineColor | CustomColor;
 
 export interface Member {
   id: string;
@@ -109,7 +118,7 @@ export interface List {
   shopRoot?: boolean;
   /** Where each of us starts looking at it (list, cards, by tag); each keeps their own (Member.views). */
   view?: ListView;
-  color: LineColor;
+  color: ThingColor;
   /** Optional emoji; otherwise the bullet shows the first letter of the name. */
   icon?: string;
   owner: string | null;
@@ -195,7 +204,7 @@ export interface Item {
   /** Urgent / important flag. */
   urgent?: boolean;
   /** Its own colour: its row, and its card on its page. Unset: as it comes (its row plain, its card its folder's). */
-  color?: LineColor | null;
+  color?: ThingColor | null;
   /** Who last turned urgent on (the other one's Shopping flashes it). */
   urgentBy?: string | null;
   /** Shopping: who brought it back onto the list, and when (a re-added staple; a first add is createdBy/createdAt). */

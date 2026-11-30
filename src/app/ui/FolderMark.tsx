@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import type { LineColor } from '../../core/model';
+import type { ThingColor } from '../../core/model';
 import { Icon, type IconName } from './Icon';
 import { lineVars } from './primitives';
 
@@ -72,7 +72,7 @@ export function Glyph({ icon, className }: { icon: string | undefined | null; cl
  * A folder's mark: its icon (or a folder) with the light in the folder's color. An emoji
  * keeps the small tilted tile in the folder's color.
  */
-export function FolderMark({ color, icon, size = 'md', style }: { color: LineColor | undefined; icon?: string | null; size?: 'sm' | 'md'; style?: CSSProperties }) {
+export function FolderMark({ color, icon, size = 'md', style }: { color: ThingColor | undefined; icon?: string | null; size?: 'sm' | 'md'; style?: CSSProperties }) {
   const g = parseGlyph(icon);
   if (g?.kind === 'emoji')
     return (

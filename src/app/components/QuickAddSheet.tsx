@@ -24,7 +24,7 @@ import { listChip, tagChip, useCompose, type ComposeSeed } from './QuickAdd';
 import type { Field } from '../draft';
 import { G } from '../ui/glyphs';
 import type { Hub } from '../../core/hub';
-import { isStocked, type LineColor } from '../../core/model';
+import { isStocked, type ThingColor } from '../../core/model';
 
 /**
  * A thing half-written in New is kept on this device while the sheet is open, so a reload (an
@@ -41,7 +41,7 @@ interface More {
   ongoing: boolean;
   star: boolean;
   /** Its own colour (unset: none). */
-  color?: LineColor | null;
+  color?: ThingColor | null;
 }
 const NO_MORE: More = { note: '', stock: null, ongoing: false, star: false };
 

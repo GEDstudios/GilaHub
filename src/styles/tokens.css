@@ -13,18 +13,20 @@
   --sky: #24d1fe;
   --mint: #1bb36a;
   --amber: #efb43d;
-  /* Six quiet ones, for a folder, a task or a subtask: four pastels, gray, and white (on a
-     task, white is "no colour of its own") */
-  --butter: #fff3b0;
-  --aqua: #c4eee4;
-  --lavender: #dcd4ff;
-  --sand: #f0dfc8;
+  /* Five quiet ones, for a folder, a task or a subtask. Three pastels worked out from the six
+     above (core/color.ts; tests/unit/palette.test.ts keeps them so): the three hues the six leave
+     emptiest on the colour wheel, in pink's own lightness, as strong as a screen can show all
+     three alike. Then gray, and white (on a task, white is "no colour of its own") */
+  --peach: #fcccc6;
+  --aqua: #b0e6e1;
+  --powder: #c5dbff;
   --gray: #dddcd6;
   --white: #ffffff;
   /* Older data only (no longer offered) */
-  --peach: #ffd2bf;
+  --butter: #fff3b0;
+  --lavender: #dcd4ff;
+  --sand: #f0dfc8;
   --sage: #cfe6c3;
-  --powder: #cddcff;
   --orange: #ff9b3d;
   --ink: #0a0a04;
 

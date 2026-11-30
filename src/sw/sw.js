@@ -203,7 +203,7 @@ async function card(note, fallbackGlyph) {
   const cv = new OffscreenCanvas(W, H);
   const g = cv.getContext('2d');
   const sticky = kind === 'note';
-  g.fillStyle = sticky ? HEX.lemon : HEX[(note.face && note.face.c) || 'lemon'] || HEX.lemon;
+  g.fillStyle = sticky ? HEX.lemon : hexOf(note.face && note.face.c);
   g.fillRect(0, 0, W, H);
 
   // From my person, the bold line is who and what, and the task is the text; a reminder (or a
@@ -312,7 +312,9 @@ const itemUrl = (url) => /^\/i\/[A-Za-z0-9]+$/.test(url || '');
  * (glyphs-app.json, kept on the phone; glyphs-lib.json for an icon picked from the library,
  * fetched once). No canvas here, or anything goes wrong: the app's icon stands in.
  */
-const HEX = { lemon: '#eaff00', pink: '#fbc6f2', lilac: '#b88efe', sky: '#24d1fe', mint: '#1bb36a', amber: '#efb43d', butter: '#fff3b0', aqua: '#c4eee4', lavender: '#dcd4ff', sand: '#f0dfc8', gray: '#dddcd6', white: '#ffffff', peach: '#ffd2bf', sage: '#cfe6c3', powder: '#cddcff', orange: '#ff9b3d', ink: '#eaff00' };
+const HEX = { lemon: '#eaff00', pink: '#fbc6f2', lilac: '#b88efe', sky: '#24d1fe', mint: '#1bb36a', amber: '#efb43d', peach: '#fcccc6', aqua: '#b0e6e1', powder: '#c5dbff', gray: '#dddcd6', white: '#ffffff', butter: '#fff3b0', lavender: '#dcd4ff', sand: '#f0dfc8', sage: '#cfe6c3', orange: '#ff9b3d', ink: '#eaff00' };
+/** A colour's value: one of the palette's by its name, or one of our own making ("#rrggbb") as it is. */
+const hexOf = (c) => HEX[c] || (/^#[0-9a-f]{6}$/i.test(c || '') ? c : HEX.lemon);
 
 /** A canvas as a picture a notification can carry. */
 async function pngUrl(cv) {
@@ -338,7 +340,7 @@ async function tile(face, fallback) {
   const S = 192;
   const cv = new OffscreenCanvas(S, S);
   const g = cv.getContext('2d');
-  g.fillStyle = HEX[face.c] || HEX.lemon;
+  g.fillStyle = hexOf(face.c);
   g.fillRect(0, 0, S, S);
   const ref = face.i || (face.t ? '' : fallback);
   if (/^[ix]:/.test(ref)) {

@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type MouseEvent, type ReactNode, type Ref } from 'react';
-import type { LineColor, List, Member } from '../../core/model';
+import type { LineColor, List, Member, ThingColor } from '../../core/model';
+import { isHex, luminance } from '../../core/color';
 import { haptic } from './haptics';
 import { Icon, type IconName } from './Icon';
 import { G } from './glyphs';
 
-export const lineVars = (c: LineColor | undefined): CSSProperties =>
+/** A colour's value in CSS: one of the palette's by its name, or one of our own making as it is. */
+export const colorOf = (c: ThingColor): string => (isHex(c) ? c : `var(--${c})`);
+
+export const lineVars = (c: ThingColor | undefined): CSSProperties =>
   ({
-    '--c': c ? `var(--${c})` : 'var(--tile-2)',
-    '--c-soft': c ? `var(--${c}-soft)` : 'var(--tile)',
-    // White on the near-white page: a card of it gets a hairline, and its round buttons (white
-    // glass on every other colour) go gray, or neither would show.
-    ...(c === 'white' ? { '--c-edge': 'var(--line)', '--card-btn': 'var(--tile)', '--card-btn-hover': 'var(--tile-2)' } : {}),
+    '--c': c ? colorOf(c) : 'var(--tile-2)',
+    '--c-soft': !c ? 'var(--tile)' : isHex(c) ? `color-mix(in srgb, ${c} 35%, #fff)` : `var(--${c}-soft)`,
+    // White (or one of our own as pale) on the near-white page: a card of it gets a hairline,
+    // and its round buttons (white glass on every other colour) go gray, or neither would show.
+    ...(c === 'white' || (isHex(c) && luminance(c) > 0.88) ? { '--c-edge': 'var(--line)', '--card-btn': 'var(--tile)', '--card-btn-hover': 'var(--tile-2)' } : {}),
   }) as CSSProperties;
 
 /** A person's icon light (--me-light, --them): their color, with lemon standing in for ink. */
@@ -52,7 +56,7 @@ export function Check({
   disabled,
 }: {
   on: boolean;
-  color?: LineColor;
+  color?: ThingColor;
   onToggle: () => void;
   label: string;
   disabled?: boolean;

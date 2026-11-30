@@ -1,6 +1,6 @@
 
 import { newId } from '../ids';
-import type { Item, LineColor, List, ListKind, ListView, Member, Scope, ShoppingFlavor, TaskTemplate, Visibility } from '../model';
+import type { Item, LineColor, List, ListKind, ListView, Member, Scope, ShoppingFlavor, TaskTemplate, ThingColor, Visibility } from '../model';
 import { byOrder, keyBetween } from '../order';
 import type { Store } from '../store';
 import { suggestIcon } from '../folderIcons';
@@ -119,7 +119,7 @@ export class Hub {
     /** Every folder is 'tasks' (older data had other kinds). */
     kind?: ListKind;
     /** Leave it out and the folder gets a random color nobody is using yet. */
-    color?: LineColor;
+    color?: ThingColor;
     icon?: string;
     flavor?: ShoppingFlavor;
     visibility?: Visibility;
