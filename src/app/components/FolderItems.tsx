@@ -21,6 +21,7 @@ import { G } from '../ui/glyphs';
 import { dropMarks } from '../ui/dropMark';
 import { dweller, folderAt, placer, unfoldTo, type Placement } from '../outline';
 import { pinDropped, restOnTabs } from './pinDrop';
+import { taskKey } from '../../core/keys';
 import { tabAt } from '../ui/tabRest';
 
 /**
@@ -146,7 +147,7 @@ export function FolderItems({
       dwell.stop();
       const tab = rest.taken();
       const item = hub.item(id);
-      if (tab && item && !pl) return pinDropped(hub, toast, tab, id);
+      if (tab && item && !pl) return pinDropped(hub, toast, tab, taskKey(id));
       if (pl && item) {
         const was = { listId: item.listId, parentId: item.parentId ?? null };
         hub.move(id, { listId: pl.listId, parentId: pl.parentId, before: pl.before ?? undefined });

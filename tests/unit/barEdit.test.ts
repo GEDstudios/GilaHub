@@ -56,3 +56,13 @@ describe('aiming at the bar', () => {
     expect(withGap(tabs, aim('k5', 3)).gap?.at).toBe(3);
   });
 });
+
+describe('a folder held still over the bar', () => {
+  it('opens no gap: it goes inside a tab instead', () => {
+    const t = (key: string) => ({ key, label: key, path: `/${key}` });
+    const tabs = [t('today'), t('l:a'), t('l:b'), t('projects')];
+    expect(withGap(tabs, { key: 'l:c', tab: t('l:c'), at: 1 }).gap).toEqual({ at: 1, tab: t('l:c') });
+    expect(withGap(tabs, { key: 'l:c', tab: t('l:c'), at: null, into: 'l:a' })).toEqual({ tabs, gap: null });
+    expect(withGap(tabs, { key: 'l:c', tab: t('l:c'), at: null, into: null }).gap).toBeNull();
+  });
+});

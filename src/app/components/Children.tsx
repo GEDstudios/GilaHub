@@ -12,6 +12,7 @@ import type { ChipKind } from '../ui/dragOut';
 import { dropMarks, type Landing } from '../ui/dropMark';
 import { dweller, folderAt, placer, unfoldTo } from '../outline';
 import { pinDropped, restOnTabs } from './pinDrop';
+import { taskKey } from '../../core/keys';
 import { tabAt } from '../ui/tabRest';
 import { SettleContext, useSettle } from '../ui/useSettle';
 import { ItemRow, SortableItemRow } from './ItemRow';
@@ -120,7 +121,7 @@ function useLiftOut(parentId: string | null, onKind: (k: ChipKind) => void): Out
         mark(null);
         dwell.stop();
         const tab = rest.taken();
-        if (tab && hub.item(id)) return pinDropped(hub, overlays.toast, tab, id);
+        if (tab && hub.item(id)) return pinDropped(hub, overlays.toast, tab, taskKey(id));
         const item = hub.item(id);
         if (!t || !item) return;
         const was = { listId: item.listId, parentId: item.parentId ?? null };

@@ -16,6 +16,11 @@ export const HOLD = {
   bar: 240,
   /** A card in the hand, rested on another this long: it goes under it (cards have no sideways pull). */
   nest: 400,
+  /**
+   * A folder in the hand held still over the bar this long: it goes inside a tab instead of being
+   * one. Longer than nest: a short pause before letting go must still make it a tab.
+   */
+  inTab: 750,
 } as const;
 
 /** How far (px) a pointer may move. */

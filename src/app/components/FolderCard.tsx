@@ -16,7 +16,8 @@ import { useSortableItem, type Outside, type Point } from '../ui/Sortable';
 import { dropMarks } from '../ui/dropMark';
 import { HOLD, SLOP } from '../ui/tokens';
 import { listVisLabel, VIS_ICON } from '../privacy';
-import { MAX_PINS, pinAt, pinOptions, pinsOf, setPins, togglePin } from '../tabs';
+import { MAX_PINS, pinAt, pinOptions, pinsOf, setPins, tabLabel, togglePin } from '../tabs';
+import { pinDropped } from './pinDrop';
 import { folderCount } from '../views';
 import { hashOf } from '../../core/ids';
 import { listKey } from '../../core/keys';
@@ -50,7 +51,7 @@ function tapPin(hub: Hub, list: List) {
 
 /**
  * Dropped on the bar: pinned where it landed. Outside the arranging mode a newcomer says so,
- * with Undo. For folder cards anywhere (the Folders page, the folders inside a folder) and the
+ * with Undo. Held still over the bar first, a folder goes inside the tab under the hand instead. For folder cards anywhere (the Folders page, the folders inside a folder) and the
  * bar tray's tokens.
  */
 export function useBarDrop(arranging = false) {
@@ -68,7 +69,9 @@ export function useBarDrop(arranging = false) {
       if (!was && name && !arrangingRef.current) toast(`${name} is pinned to the bar`, { undo: () => setPins(hub, before) });
     };
     const common = { nav: liveBar, tabOf: (key: string) => tabOf(hub, key), pinned: () => pinsOf(hub), get: getAim, set: setAim, place };
-    return { folders: barTarget({ ...common, keyOf: (id) => listKey(id) }), tokens: barTarget(common) };
+    // A folder held still over the bar goes inside the tab under the hand instead.
+    const inside = { label: (t: string) => tabLabel(hub, t), pin: (key: string, t: string) => pinDropped(hub, toast, t, key) };
+    return { folders: barTarget({ ...common, keyOf: (id) => listKey(id), inside }), tokens: barTarget(common) };
   }, [hub, toast]);
 }
 

@@ -684,6 +684,33 @@ try {
     await touch('touchEnd', at.x, r.y + r.height / 2);
     await cdp.detach();
     await guy.waitForURL(`${url}/i/${rowId}`, { timeout: 3000 });
+    // A folder too: on Folders, carried onto Shopping's tab and held still there, it goes inside.
+    await guy.goto(`${url}/lists`);
+    await guy.getByRole('heading', { name: 'Folders', level: 1 }).waitFor();
+    const chores = guy.locator('.folderslot', { has: guy.locator('.foldercard__name', { hasText: /^Chores$/ }) });
+    await chores.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await guy.waitForTimeout(300);
+    const cb = await chores.boundingBox();
+    const tb = await shopTab.boundingBox();
+    const from = { x: cb.x + cb.width / 2, y: cb.y + cb.height / 2 };
+    const to = { x: tb.x + tb.width / 2, y: tb.y + tb.height / 2 };
+    const fcdp = await guyCtx.newCDPSession(guy);
+    const ftouch = (type, x, y) => fcdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+    await ftouch('touchStart', from.x, from.y);
+    await guy.waitForTimeout(450);
+    for (let i = 1; i <= 30; i++) {
+      await ftouch('touchMove', from.x + ((to.x - from.x) * i) / 30, from.y + ((to.y - from.y) * i) / 30);
+      await guy.waitForTimeout(16);
+    }
+    await guy.waitForTimeout(1100);
+    // The gap closed: Shopping's tab is back where it rests; the hand goes onto it.
+    const back = await shopTab.boundingBox();
+    await ftouch('touchMove', back.x + back.width / 2, back.y + back.height / 2);
+    await guy.locator('.pinnote', { hasText: 'Let go to pin in Shopping' }).waitFor({ timeout: 3000 });
+    await ftouch('touchEnd', back.x + back.width / 2, back.y + back.height / 2);
+    await fcdp.detach();
+    await guy.getByText('Pinned in Shopping').first().waitFor({ timeout: 3000 });
+    if (await guy.locator('nav.tabbar [data-key^="l:"]', { hasText: 'Chores' }).count()) throw new Error('held still, Chores should go inside Shopping, not be a tab of its own');
   });
 
   await check('Settings: Hila sees Guy on her card and can turn request alerts off', async () => {

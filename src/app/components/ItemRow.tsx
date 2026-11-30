@@ -2,6 +2,7 @@ import { useDragOut, type ChipKind } from '../ui/dragOut';
 import { dropMarks, openGap } from '../ui/dropMark';
 import { dweller, folderAt, placer, unfoldTo, type Placement } from '../outline';
 import { pinDropped, restOnTabs } from './pinDrop';
+import { taskKey } from '../../core/keys';
 import { onRightClick } from '../menus';
 import { ItemMenu } from './ItemMenu';
 import { movedTo } from './TemplateAsk';
@@ -194,7 +195,7 @@ export const ItemRow = memo(function ItemRow({
       dwell.stop();
       aimed.current = null;
       const tab = rest.taken();
-      if (tab) return pinDropped(hub, overlays.toast, tab, item.id);
+      if (tab) return pinDropped(hub, overlays.toast, tab, taskKey(item.id));
       if (!t) return;
       const was = { listId: item.listId, parentId: item.parentId ?? null };
       // Among its sisters: just its place changes.

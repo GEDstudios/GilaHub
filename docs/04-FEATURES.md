@@ -19,7 +19,9 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
 - **Pinned inside a tab**: hold a task (or a subtask), carry it onto a tab of the bar (Today, a
   folder, Folders) and rest there a moment, as you'd rest one task on another to put it under it:
   the tab lights, a note says "Let go to pin in …", and letting go pins it inside (with Undo). A
-  quick drop on a folder's tab still moves it there. Hold that tab and its pins fan out above it:
+  quick drop on a folder's tab still moves it there. A folder the same way: carried onto the bar
+  it opens a gap to be a tab of its own, as before; held still there a moment, the gap closes and
+  the tab under the finger takes it inside (slide along the bar to pick another). Hold that tab and its pins fan out above it:
   slide up onto one and let go to go there, or let go on the tab and the fan stays open to tap,
   each row with an × to take it out (with Undo). On a computer, resting the pointer on a top bar
   tab (or tabbing to it) opens the same as a menu under it.

@@ -1,8 +1,9 @@
-import { calm } from './ui/tokens';
 import { useSyncExternalStore } from 'react';
 import { MAX_PINS, type TabDef } from './tabs';
 import { haptic } from './ui/haptics';
 import { EDGE_DWELL, EDGE_STEP_MS, edgeDir } from './ui/scrub';
+import { tabAt, tabRest } from './ui/tabRest';
+import { calm, HOLD, SLOP } from './ui/tokens';
 import type { Outside } from './ui/Sortable';
 import { watchers } from './ui/watchers';
 
@@ -21,6 +22,11 @@ export interface Aim {
   at: number | null;
   /** The bar is full and this isn't in it: it says no. */
   refusing?: boolean;
+  /**
+   * Held still over the bar: it goes inside a tab instead (no gap), the one under the hand (null:
+   * none just now). Unset: it would be a tab of its own.
+   */
+  into?: string | null;
 }
 
 /** Where a drag would land in the bar: an index among the pins, with what lands there (none: a +). */
@@ -57,7 +63,7 @@ export const getAim = (): Aim | null => state.aim;
 
 export function setAim(aim: Aim | null): void {
   const a = state.aim;
-  if (a === aim || (a && aim && a.key === aim.key && a.at === aim.at && !!a.refusing === !!aim.refusing)) return;
+  if (a === aim || (a && aim && a.key === aim.key && a.at === aim.at && !!a.refusing === !!aim.refusing && a.into === aim.into)) return;
   set({ aim });
 }
 
@@ -67,7 +73,7 @@ export function setAim(aim: Aim | null): void {
  * (pinned) or an empty + at the end. A full bar refuses a newcomer: no gap.
  */
 export function withGap(tabs: TabDef[], aim: Aim | null): { tabs: TabDef[]; gap: BarGap | null } {
-  if (!aim || tabs.length < 2) return { tabs, gap: null };
+  if (!aim || tabs.length < 2 || aim.into !== undefined) return { tabs, gap: null };
   const middle = tabs.slice(1, -1);
   const own = middle.findIndex((t) => t.key === aim.key);
   if (own < 0 && (aim.refusing || middle.length >= MAX_PINS)) return { tabs, gap: null };
@@ -148,6 +154,7 @@ export function barTarget({
   get,
   set: put,
   place,
+  inside,
 }: {
   nav: () => Element | null;
   keyOf?: (id: string) => string;
@@ -157,8 +164,41 @@ export function barTarget({
   get: () => Aim | null;
   set: (aim: Aim | null) => void;
   place: (key: string, at: number | null, full: boolean) => void;
+  /**
+   * Held still over the bar (SLOP.hold, HOLD.inTab), as a folder rested on another goes inside it:
+   * the gap closes and the tab under the hand takes it inside instead (`pin`), named by `label`.
+   * Sliding along the bar then picks another tab; leaving the bar goes back to placing a tab.
+   */
+  inside?: { label: (tab: string) => string; pin: (key: string, tab: string) => void };
 }): Outside {
   const dock: DockStep = { dir: 0, next: 0 };
+  // Lit at once once it's held: the hold is what it waited for.
+  const rest = inside ? tabRest(inside.label, 0) : null;
+  let still: { x: number; y: number; t: number } | null = null;
+  let into = false;
+  const reset = () => {
+    still = null;
+    into = false;
+    rest?.stop();
+  };
+  /** Held over the bar: true while it goes inside a tab (and the aim is said). */
+  const holding = (p: { x: number; y: number }, key: string, tab: TabDef): boolean => {
+    if (!rest) return false;
+    if (slotAt(nav(), p.x, p.y) === null) {
+      reset();
+      return false;
+    }
+    const now = performance.now();
+    if (!into) {
+      if (!still || Math.hypot(p.x - still.x, p.y - still.y) > SLOP.hold) still = { x: p.x, y: p.y, t: now };
+      if (now - still.t < HOLD.inTab) return false;
+      into = true;
+      haptic('tick');
+    }
+    rest.at(p);
+    put({ key, tab, at: null, into: tabAt(p)?.key ?? null });
+    return true;
+  };
   const full = (key: string) => {
     const pins = pinned();
     return !pins.includes(key) && pins.length >= MAX_PINS;
@@ -174,7 +214,11 @@ export function barTarget({
       const key = keyOf(id);
       const tab = tabOf(key);
       if (!tab) return;
-      if (!p) return put({ key, tab, at: null });
+      if (!p) {
+        reset();
+        return put({ key, tab, at: null });
+      }
+      if (holding(p, key, tab)) return;
       if (full(key)) {
         if (!get()?.refusing) haptic('warn');
         return put({ key, tab, at: null, refusing: true });
@@ -188,8 +232,17 @@ export function barTarget({
     },
     drop: (id) => {
       const key = keyOf(id);
+      if (into) {
+        const t = rest?.taken();
+        reset();
+        if (t && inside) inside.pin(key, t);
+        return;
+      }
       if (tabOf(key)) place(key, get()?.at ?? null, full(key));
     },
-    end: () => put(null),
+    end: () => {
+      reset();
+      put(null);
+    },
   };
 }

@@ -20,7 +20,8 @@ export interface TabRest {
 const NOTE_EDGE = 12;
 const NOTE_LIFT = 64;
 
-const TAB = '.tabbar .tab[data-key], .topnav__tab[data-key]';
+/** A tab of either bar (while the bar is arranged, a movable tab's key is on its slot). */
+const TAB = '.tabbar .tab[data-key], .tabbar .tabslot[data-key], .topnav__tab[data-key]';
 
 /** The tab under a point, if any (not Search, not a gap). */
 export function tabAt(p: { x: number; y: number }): { el: HTMLElement; key: string } | null {
