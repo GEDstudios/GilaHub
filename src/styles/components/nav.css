@@ -312,23 +312,36 @@
   }
 }
 
-/* The ✎ at the bar's far end (Done while the bar is arranged), outside the tabs */
+/*
+ * The ✎ at the bar's far end (Done while the bar is arranged), outside the tabs: a slot of its
+ * own past a hairline, with room on both sides so it doesn't crowd Folders or the bar's curve.
+ */
 .tabbar.has-end {
-  padding-right: 40px;
+  padding-right: 56px;
 }
 
 .tabbar.has-end .tabbar__pill {
-  width: calc((100% - 46px) / var(--n));
+  width: calc((100% - 62px) / var(--n));
 }
 
 .tabbar__end {
   position: absolute;
   z-index: 2;
   top: 0;
-  right: 4px;
+  right: 10px;
   bottom: 0;
   display: grid;
   place-items: center;
+}
+
+.tabbar__end::before {
+  content: '';
+  position: absolute;
+  top: 18px;
+  bottom: 18px;
+  left: -8px;
+  width: 1px;
+  background: var(--line);
 }
 
 /*

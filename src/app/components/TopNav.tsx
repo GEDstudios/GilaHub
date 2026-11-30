@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { useIdeasBadge, useOpenIdeas } from './Ideas';
-import { TabFan } from './TabBar';
+import { ArrangeButton, TabFan } from './TabBar';
 import { openSearch } from '../search';
 import { useHub } from '../context';
 import { usePrefs } from '../usePrefs';
@@ -11,7 +11,8 @@ import { Icon } from '../ui/Icon';
 import { useBarEdit } from '../barEdit';
 import { Avatar, lineVars, Logo } from '../ui/primitives';
 import { FolderMark } from '../ui/FolderMark';
-import { activeTabKey, inTabsByTab, pinsOf, tabsOf, unpinInTab, type TabDef } from '../tabs';
+import { activeTabKey, inTabsByTab, pinsOf, setPins, tabsOf, unpinInTab, type TabDef } from '../tabs';
+import { GlyphButton } from '../ui/primitives';
 import { useOverlays } from '../ui/overlays';
 import { folderCount, todayRef, todayView } from '../views';
 import { listIdOf } from '../../core/keys';
@@ -38,7 +39,8 @@ export function TopNav() {
   }
   const tabs = tabsOf(hub).filter((t) => t.key !== 'search');
   // A folder held over this bar: where it would land.
-  const { aim } = useBarEdit();
+  const { aim, arranging } = useBarEdit();
+  const { toast } = useOverlays();
   const me = hub.me();
   const partner = hub.partner();
   const menu = useTabMenu(tabs);
@@ -54,8 +56,8 @@ export function TopNav() {
             const anchor = t.key === 'today' || t.key === 'projects';
             const pinAt = tabs.slice(0, i).filter((x) => x.key !== 'today' && x.key !== 'projects').length;
             return (
+            <Fragment key={t.key}>
             <button
-              key={t.key}
               type="button"
               className={`topnav__tab ${on === t.key ? 'is-on' : ''} ${anchor ? 'is-anchor' : ''} ${aim && !aim.refusing && aim.at !== null && !anchor && aim.at === pinAt ? 'is-before' : ''} ${aim && !aim.refusing && aim.at !== null && t.key === 'projects' && aim.at >= tabs.length - 2 ? 'is-before' : ''}`}
               aria-current={on === t.key ? 'page' : undefined}
@@ -69,9 +71,23 @@ export function TopNav() {
               <span dir="auto">{t.label}</span>
               {counts[t.key] ? <span className="topnav__count num">{counts[t.key]}</span> : null}
             </button>
+            {arranging && !anchor ? (
+              <GlyphButton
+                icon={G.close}
+                label={`Unpin ${t.label}`}
+                className="topnav__unpin"
+                onClick={() => {
+                  const before = pinsOf(hub);
+                  setPins(hub, before.filter((k) => k !== t.key));
+                  toast(`${t.label} is off the bar`, { undo: () => setPins(hub, before) });
+                }}
+              />
+            ) : null}
+            </Fragment>
             );
           })}
         </nav>
+        <ArrangeButton on={arranging} className="topnav__arrange" />
         <div className="topnav__end">
           <button type="button" className="topnav__search" onClick={() => openSearch()} aria-label="Search" aria-keyshortcuts="/">
             <Icon name={G.search} className="icon--sm" />

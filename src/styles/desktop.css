@@ -62,7 +62,7 @@
   }
 
   .topnav__tabs {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-width: 0;
     display: flex;
     gap: 2px;
@@ -697,4 +697,19 @@
   .tabfan.is-open .tabfan__row:hover {
     background: var(--press);
   }
+}
+
+/* The top bar's ✎ (arranging the bar, on Folders; Done while it's arranged), just after its tabs,
+   and each pinned tab's × while it's arranged */
+.topnav__arrange {
+  flex: none;
+  display: grid;
+  place-items: center;
+  /* Right after the tabs; the space left goes after it, so search and the two of us stay right. */
+  margin: 0 auto 0 -20px;
+}
+
+.topnav__unpin {
+  align-self: center;
+  margin-left: -4px;
 }

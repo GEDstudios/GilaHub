@@ -12,8 +12,9 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   saved filters I added. **Edit Today** arranges, hides and brings back. Ours ↔ Mine narrows it.
 - **Folders**: tilted folder cards, one inside another without limit, drag to reorder, onto
   the bar to pin, or rest one on another to put it inside (out again: onto a step of the path). Kept sticky notes sit under them.
-- **The bar**: Today, my pins, Folders. The ✎ at its end arranges it (it opens Folders with the
-  bar editable; the ✎ is then Done); follows me to my devices. Crowded, it goes icons-only, then
+- **The bar**: Today, my pins, Folders. The ✎ at its end (on a computer, right after the top
+  bar's tabs) arranges it: it opens Folders with the bar editable, and the ✎ is then Done (on a
+  computer, each pinned tab has an × meanwhile, and folders dragged onto the top bar land where let go); follows me to my devices. Crowded, it goes icons-only, then
   docks; hold and slide to pick a tab.
 - **Pinned inside a tab**: hold a task (or a subtask), carry it onto a tab of the bar (Today, a
   folder, Folders) and rest there a moment, as you'd rest one task on another to put it under it:

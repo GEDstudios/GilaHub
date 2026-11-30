@@ -542,12 +542,12 @@ export function TabBar() {
 }
 
 /**
- * The bar's ✎, at its far end: it arranges the bar where it is, on Folders (where folders can be
- * dragged in). While it's arranged, it is the Done.
+ * The bar's ✎, at its far end (on a computer, just after the top bar's tabs): it arranges the bar
+ * on Folders, where folders can be dragged in. While it's arranged, it is the Done.
  */
-function ArrangeButton({ on = false }: { on?: boolean }) {
+export function ArrangeButton({ on = false, className = 'tabbar__end' }: { on?: boolean; className?: string }) {
   return (
-    <span className="tabbar__end" onPointerDown={(e) => e.stopPropagation()}>
+    <span className={className} onPointerDown={(e) => e.stopPropagation()}>
       <GlyphButton
         icon={on ? G.done : G.edit}
         filled={on}
