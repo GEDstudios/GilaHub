@@ -73,8 +73,9 @@ function fanThingAt(nav: HTMLElement, x: number, y: number): string | undefined 
 /**
  * What's pinned inside a tab, fanned out over it: held, slide up onto one and let go; let go on
  * the tab instead and it stays open to tap. Its head names the tab (in place of the bubble).
+ * On a computer the top bar opens the same card under a tab the pointer rests on (TopNav).
  */
-function TabFan({ tab, things, lit, open, onGo }: { tab: TabDef; things: TabDef[]; lit: string | null; open: boolean; onGo: (t: TabDef) => void }) {
+export function TabFan({ tab, things, lit, open, onGo }: { tab: TabDef; things: TabDef[]; lit: string | null; open: boolean; onGo: (t: TabDef) => void }) {
   return (
     <div className={`tabfan${open ? ' is-open' : ''}`} role="menu" aria-label={`Pinned in ${tab.label}`}>
       <span className="tabfan__head" aria-hidden="true">

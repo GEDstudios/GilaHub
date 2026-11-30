@@ -18,7 +18,8 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
 - **Pinned inside a tab**: a task's or a folder's "…" has Pin to the bar. It lives inside the tab
   that holds it (the nearest folder in the bar it's in, else Folders) and moves with the bar.
   Hold that tab and its pins fan out above it: slide up onto one and let go to go there, or let
-  go on the tab and the fan stays open to tap. Taken out the same way, with Undo.
+  go on the tab and the fan stays open to tap. On a computer, resting the pointer on a top bar
+  tab (or tabbing to it) opens the same as a menu under it. Taken out the same way, with Undo.
 - **The +**: press it and the choices open at once: Task, Folder, Sticky note. Tap one, or slide
   up to it and let go. `N` on a computer. In New, Add stays at the foot of the sheet, in reach with any
   option open and with the keyboard up. Tapped with nothing written, the card says so and takes

@@ -1,4 +1,7 @@
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { useIdeasBadge, useOpenIdeas } from './Ideas';
+import { TabFan } from './TabBar';
 import { openSearch } from '../search';
 import { useHub } from '../context';
 import { usePrefs } from '../usePrefs';
@@ -8,7 +11,7 @@ import { Icon } from '../ui/Icon';
 import { useBarEdit } from '../barEdit';
 import { Avatar, lineVars, Logo } from '../ui/primitives';
 import { FolderMark } from '../ui/FolderMark';
-import { activeTabKey, pinsOf, tabsOf } from '../tabs';
+import { activeTabKey, inTabsByTab, pinsOf, tabsOf, type TabDef } from '../tabs';
 import { folderCount, todayRef, todayView } from '../views';
 import { listIdOf } from '../../core/keys';
 import { G } from '../ui/glyphs';
@@ -37,6 +40,7 @@ export function TopNav() {
   const { aim } = useBarEdit();
   const me = hub.me();
   const partner = hub.partner();
+  const menu = useTabMenu(tabs);
   return (
     <header className="topnav">
       <div className="topnav__in">
@@ -58,6 +62,7 @@ export function TopNav() {
               data-drop-list={listIdOf(t.key) ?? undefined}
               data-tab={t.key}
               data-key={t.key}
+              {...menu.on(t)}
             >
               {t.icon ? <Icon name={t.icon} /> : <FolderMark color={t.color} icon={t.glyph} size="sm" />}
               <span dir="auto">{t.label}</span>
@@ -87,6 +92,73 @@ export function TopNav() {
           </button>
         </div>
       </div>
+      {menu.node}
     </header>
   );
+}
+
+/** How long (ms) the menu waits for the pointer to cross from the tab into it before it closes. */
+const MENU_GRACE = 160;
+
+/**
+ * A tab with things pinned inside it opens them in a menu while the pointer rests on it (or the
+ * keyboard is on it): the phone's fan, hung under the tab. Moving into the menu keeps it; a pick,
+ * or the pointer leaving both, closes it. Drawn over the page, since the tabs' strip scrolls and
+ * would clip it.
+ */
+function useTabMenu(tabs: TabDef[]) {
+  const hub = useHub();
+  const inside = inTabsByTab(hub);
+  const [menu, setMenu] = useState<{ key: string; x: number; y: number } | null>(null);
+  const timer = useRef(0);
+  const keep = () => clearTimeout(timer.current);
+  const later = () => {
+    keep();
+    timer.current = window.setTimeout(() => setMenu(null), MENU_GRACE);
+  };
+  useEffect(() => keep, []);
+  const show = (key: string, el: HTMLElement) => {
+    keep();
+    if (!inside.get(key)?.length) return setMenu(null);
+    const r = el.getBoundingClientRect();
+    setMenu({ key, x: Math.max(8, Math.min(r.left, window.innerWidth - 296)), y: r.bottom + 6 });
+  };
+  const tab = menu ? tabs.find((t) => t.key === menu.key) : undefined;
+  const things = tab ? inside.get(tab.key) : undefined;
+  return {
+    on: (t: TabDef) => ({
+      'aria-haspopup': inside.get(t.key)?.length ? ('menu' as const) : undefined,
+      'aria-expanded': inside.get(t.key)?.length ? menu?.key === t.key : undefined,
+      onMouseEnter: (e: { currentTarget: HTMLElement }) => show(t.key, e.currentTarget),
+      onMouseLeave: later,
+      onFocus: (e: { currentTarget: HTMLElement }) => show(t.key, e.currentTarget),
+      onBlur: later,
+    }),
+    node:
+      menu && tab && things?.length
+        ? createPortal(
+            <div
+              className="topnav__menu"
+              style={{ '--mx': `${menu.x}px`, '--my': `${menu.y}px` } as CSSProperties}
+              onMouseEnter={keep}
+              onMouseLeave={later}
+              onFocus={keep}
+              onBlur={later}
+            >
+              <TabFan
+                tab={tab}
+                things={things}
+                lit={null}
+                open
+                onGo={(t) => {
+                  keep();
+                  setMenu(null);
+                  navigate(t.path);
+                }}
+              />
+            </div>,
+            document.body,
+          )
+        : null,
+  };
 }

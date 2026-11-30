@@ -676,3 +676,25 @@
     box-shadow: none;
   }
 }
+
+/* A top bar tab's menu: what's pinned inside it, the phone's fan hung under the tab (TopNav) */
+.topnav__menu {
+  position: fixed;
+  z-index: var(--z-sheet);
+  top: var(--my);
+  left: var(--mx);
+}
+
+.topnav__menu > .tabfan {
+  position: static;
+  max-width: 288px;
+  max-height: 60vh;
+  transform: none;
+  transform-origin: 50% 0;
+}
+
+@media (hover: hover) {
+  .tabfan.is-open .tabfan__row:hover {
+    background: var(--press);
+  }
+}
