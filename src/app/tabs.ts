@@ -172,12 +172,12 @@ export function activeTabKey(hub: Hub, r: Route): string | null {
 // ---------- inside a tab
 
 /**
- * Inside each tab, what I keep there: tasks and folders, pinned from their "…". They aren't
- * placed in a tab by hand: each shows under the tab that holds it (the nearest pinned folder
- * it's in, else Folders), so re-arranging the bar carries them along. Holding a tab fans them
- * out (TabBar). Mine, like the bar, and on my devices. 60 is a sanity cap.
+ * Inside each tab, what I keep there: a task held in the hand and rested on a tab is pinned inside
+ * it (ui/tabRest.ts); holding the tab fans them out (TabBar), and the fan's × takes one out. Any
+ * tab but Search. A tab taken out of the bar keeps its pins for when it comes back. Mine, like the
+ * bar, on my devices. 24 a tab is a sanity cap.
  */
-export const MAX_IN_TABS = 60;
+export const MAX_IN_TAB = 24;
 
 /** Whether `key` (a folder's or a task's) is something I can see now. */
 const thingLive = (hub: Hub, key: string): boolean => {
@@ -197,23 +197,10 @@ export function thingTab(hub: Hub, key: string): TabDef | undefined {
   return undefined;
 }
 
-export function inTabsOf(hub: Hub): string[] {
-  const seen = new Set<string>();
-  for (const k of hub.me()?.inTabs ?? []) {
-    if (seen.size >= MAX_IN_TABS) break;
-    if (typeof k === 'string' && thingLive(hub, k)) seen.add(k);
-  }
-  return [...seen];
-}
-
-/** Writes keep what I can't see now (a folder archived, a task deleted and maybe undone) in its place. */
-export function setInTabs(hub: Hub, keys: string[]): void {
-  const raw = (hub.me()?.inTabs ?? []).filter((k): k is string => typeof k === 'string');
-  const next = [...new Set(keys.filter((k) => thingLive(hub, k)))].slice(0, MAX_IN_TABS);
-  hub.upsertMember(hub.meId, { inTabs: keepDormant(raw, next, (k) => k, (k) => !thingLive(hub, k)) });
-}
-
-/** The tab a folder or task shows under: the nearest pinned folder holding it (a folder: above it), else Folders. */
+/**
+ * The tab a folder or task fell under in the first version, which had no tab of its own for a
+ * pin (`Member.inTabs`): the nearest pinned folder holding it, else Folders.
+ */
 export function tabHolding(hub: Hub, key: string, pins: readonly string[] = pinsOf(hub)): string {
   const lid = listIdOf(key);
   const it = lid ? undefined : hub.item(taskIdOf(key));
@@ -222,29 +209,62 @@ export function tabHolding(hub: Hub, key: string, pins: readonly string[] = pins
   return 'projects';
 }
 
-/** Each tab's pinned things, in the order they were pinned. */
-export function inTabsByTab(hub: Hub): Map<string, TabDef[]> {
+/** Every tab's pins as stored, what I can't see now included (pure of the hub's live state otherwise). */
+function storedTabPins(hub: Hub): Record<string, string[]> {
+  const me = hub.me();
+  if (me?.tabPins && typeof me.tabPins === 'object') return me.tabPins;
+  const out: Record<string, string[]> = {};
   const pins = pinsOf(hub);
-  const out = new Map<string, TabDef[]>();
-  for (const k of inTabsOf(hub)) {
-    const t = thingTab(hub, k);
-    if (!t) continue;
+  for (const k of Array.isArray(me?.inTabs) ? me.inTabs : []) {
+    if (typeof k !== 'string') continue;
     const tab = tabHolding(hub, k, pins);
-    out.set(tab, [...(out.get(tab) ?? []), t]);
+    (out[tab] ??= []).push(k);
   }
   return out;
 }
 
-/** Pin inside its tab, or take it out; returns whether it is in now, and Undo. */
-export function toggleInTab(hub: Hub, key: string): { on: boolean; undo: () => void } {
-  const before = inTabsOf(hub);
-  const on = !before.includes(key);
-  setInTabs(hub, on ? [...before, key] : before.filter((k) => k !== key));
-  return { on: on && inTabsOf(hub).includes(key), undo: () => setInTabs(hub, before) };
+/** Each tab's pinned things I can see now, in the order they were pinned. */
+export function inTabsByTab(hub: Hub): Map<string, TabDef[]> {
+  const out = new Map<string, TabDef[]>();
+  for (const [tab, keys] of Object.entries(storedTabPins(hub))) {
+    if (!Array.isArray(keys)) continue;
+    const things = keys.filter((k) => typeof k === 'string' && thingLive(hub, k)).flatMap((k) => thingTab(hub, k) ?? []);
+    if (things.length) out.set(tab, things.slice(0, MAX_IN_TAB));
+  }
+  return out;
 }
 
-/** The tab's name a thing shows under, for "Hold Shopping in the bar". */
-export function holdingLabel(hub: Hub, key: string): string {
-  const tab = tabHolding(hub, key);
-  return tab === 'projects' ? 'Folders' : (hub.list(listIdOf(tab))?.name ?? 'Folders');
+/** The keys pinned inside one tab, what I can see now. */
+export function pinnedIn(hub: Hub, tab: string): string[] {
+  return (inTabsByTab(hub).get(tab) ?? []).map((t) => t.key);
+}
+
+const write = (hub: Hub, next: Record<string, string[]>) => hub.upsertMember(hub.meId, { tabPins: Object.fromEntries(Object.entries(next).filter(([, v]) => v.length)) });
+
+/**
+ * Pin `key` inside `tab` (out of any other tab it was in: one thing, one place), last; returns
+ * Undo. A full tab takes nothing (null).
+ */
+export function pinInTab(hub: Hub, tab: string, key: string): (() => void) | null {
+  const before = storedTabPins(hub);
+  const here = (before[tab] ?? []).filter((k) => k !== key);
+  if (here.filter((k) => thingLive(hub, k)).length >= MAX_IN_TAB) return null;
+  const next = Object.fromEntries(Object.entries(before).map(([t, ks]) => [t, ks.filter((k) => k !== key)]));
+  next[tab] = [...here, key];
+  write(hub, next);
+  return () => write(hub, before);
+}
+
+/** Take `key` out of `tab`; returns Undo. */
+export function unpinInTab(hub: Hub, tab: string, key: string): () => void {
+  const before = storedTabPins(hub);
+  write(hub, { ...before, [tab]: (before[tab] ?? []).filter((k) => k !== key) });
+  return () => write(hub, before);
+}
+
+/** A tab's name, for "Pinned in Shopping": Today, a folder's name, Folders. */
+export function tabLabel(hub: Hub, key: string): string {
+  if (key === 'today') return 'Today';
+  if (key === 'projects') return 'Folders';
+  return hub.list(listIdOf(key))?.name ?? 'the bar';
 }

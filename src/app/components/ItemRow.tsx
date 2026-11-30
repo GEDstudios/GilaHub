@@ -1,6 +1,7 @@
 import { useDragOut, type ChipKind } from '../ui/dragOut';
 import { dropMarks, openGap } from '../ui/dropMark';
 import { dweller, folderAt, placer, unfoldTo, type Placement } from '../outline';
+import { pinDropped, restOnTabs } from './pinDrop';
 import { onRightClick } from '../menus';
 import { ItemMenu } from './ItemMenu';
 import { movedTo } from './TemplateAsk';
@@ -152,6 +153,8 @@ export const ItemRow = memo(function ItemRow({
   const overlays = useOverlays();
   const mark = useMemo(dropMarks, []);
   const dwell = useMemo(() => dweller(), []);
+  // Rested on a tab of the bar: pinned inside it.
+  const rest = useMemo(() => restOnTabs(hub), [hub]);
   const place = useMemo(() => placer(hub, { among: true }), [hub]);
   type Target = { into?: HTMLElement; chip?: ChipKind; listId: string; parentId: string | null; before?: string | null; placed?: Placement };
   // Where it lands now (the drop goes there: under the hand there may be only the gap).
@@ -180,6 +183,7 @@ export const ItemRow = memo(function ItemRow({
         mark(t ? { into: t.into, gap: t.placed?.gap } : null);
         dwell.at(t?.placed?.unfold);
       }
+      rest.at(p);
       if (!p) dwell.stop();
       const now = aimed.current;
       return now?.chip ?? (now?.placed ? openGap()?.getBoundingClientRect() : null);
@@ -189,6 +193,8 @@ export const ItemRow = memo(function ItemRow({
       mark(null);
       dwell.stop();
       aimed.current = null;
+      const tab = rest.taken();
+      if (tab) return pinDropped(hub, overlays.toast, tab, item.id);
       if (!t) return;
       const was = { listId: item.listId, parentId: item.parentId ?? null };
       // Among its sisters: just its place changes.

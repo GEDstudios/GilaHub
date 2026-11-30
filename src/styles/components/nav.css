@@ -380,20 +380,34 @@
 .tabfan__row {
   display: flex;
   align-items: center;
+  min-width: 0;
+  border-radius: var(--r-s);
+  transition: background var(--dur-quick) var(--ease);
+}
+
+.tabfan__go {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
   gap: 10px;
   min-width: 0;
   min-height: var(--ctl-l);
   padding: 0 14px 0 8px;
-  border-radius: var(--r-s);
   font-size: var(--type-chip);
   font-weight: 500;
   color: var(--text);
   text-align: start;
-  transition: background var(--dur-quick) var(--ease);
+}
+
+.tabfan__out {
+  margin-right: 4px;
 }
 
 .tabfan__row.is-lit {
   background: var(--cta);
+}
+
+.tabfan__row.is-lit .tabfan__go {
   color: var(--cta-text);
 }
 

@@ -15,11 +15,13 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
 - **The bar**: Today, my pins, Folders. The ✎ at its end arranges it (it opens Folders with the
   bar editable; the ✎ is then Done); follows me to my devices. Crowded, it goes icons-only, then
   docks; hold and slide to pick a tab.
-- **Pinned inside a tab**: a task's or a folder's "…" has Pin to the bar. It lives inside the tab
-  that holds it (the nearest folder in the bar it's in, else Folders) and moves with the bar.
-  Hold that tab and its pins fan out above it: slide up onto one and let go to go there, or let
-  go on the tab and the fan stays open to tap. On a computer, resting the pointer on a top bar
-  tab (or tabbing to it) opens the same as a menu under it. Taken out the same way, with Undo.
+- **Pinned inside a tab**: hold a task (or a subtask), carry it onto a tab of the bar (Today, a
+  folder, Folders) and rest there a moment, as you'd rest one task on another to put it under it:
+  the tab lights, a note says "Let go to pin in …", and letting go pins it inside (with Undo). A
+  quick drop on a folder's tab still moves it there. Hold that tab and its pins fan out above it:
+  slide up onto one and let go to go there, or let go on the tab and the fan stays open to tap,
+  each row with an × to take it out (with Undo). On a computer, resting the pointer on a top bar
+  tab (or tabbing to it) opens the same as a menu under it.
 - **The +**: press it and the choices open at once: Task, Folder, Sticky note. Tap one, or slide
   up to it and let go. `N` on a computer. In New, Add stays at the foot of the sheet, in reach with any
   option open and with the keyboard up. Tapped with nothing written, the card says so and takes
@@ -51,7 +53,7 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   move.
 - A task page: its path, its card (title, tick, star, photo), chips that open in place (date
   with time, repeat, notify; urgent; who; who sees it; Ongoing; stock; tags; its colour), a note, photos,
-  subtasks. Its "…" menu: pin to the bar (inside its tab), move, also in other places (one thing in as many folders or tasks as
+  subtasks. Its "…" menu: move, also in other places (one thing in as many folders or tasks as
   wanted: ticked or renamed in one, it is in all, from the moment it's put there; each can be
   taken out of), duplicate (it asks where the copy goes: right here, another folder, or under
   another task), delete.

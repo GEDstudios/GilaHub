@@ -20,6 +20,8 @@ import { TagMark } from './Tags';
 import { G } from '../ui/glyphs';
 import { dropMarks } from '../ui/dropMark';
 import { dweller, folderAt, placer, unfoldTo, type Placement } from '../outline';
+import { pinDropped, restOnTabs } from './pinDrop';
+import { tabAt } from '../ui/tabRest';
 
 /**
  * A folder's open things, the same for every folder: the Urgent card on top, then one group
@@ -111,6 +113,8 @@ export function FolderItems({
   const liftX = useRef<number | null>(null);
   const placed = useRef<Placement | null>(null);
   const dwell = useMemo(() => dweller(), []);
+  // Rested on a tab of the bar: pinned inside it (a quick drop on a folder's tab still moves it).
+  const rest = useMemo(() => restOnTabs(hub), [hub]);
   // (As cards they sit side by side: sideways is just moving there, and a card goes under another
   // by resting on it.)
   const place = useMemo(() => placer(hub, { among: false, grid: cards }), [hub, cards]);
@@ -124,6 +128,7 @@ export function FolderItems({
   const into = {
     hit: (p: Point) => {
       if (placeHere(p)) return true;
+      if (tabAt(p)) return true;
       const t = folderAt(p);
       return !!t && t.listId !== hub.item(lifted.current)?.listId;
     },
@@ -132,13 +137,16 @@ export function FolderItems({
       const pl = p ? placed.current : null;
       mark(pl ? { into: pl.into, gap: pl.gap } : { into: (p && folderAt(p)?.el) || null });
       dwell.at(pl?.unfold);
+      rest.at(pl ? null : p);
       if (p && !!pl !== nesting) setNesting(!!pl);
     },
     drop: (id: string, p: Point) => {
       const pl = placed.current;
       mark(null);
       dwell.stop();
+      const tab = rest.taken();
       const item = hub.item(id);
+      if (tab && item && !pl) return pinDropped(hub, toast, tab, id);
       if (pl && item) {
         const was = { listId: item.listId, parentId: item.parentId ?? null };
         hub.move(id, { listId: pl.listId, parentId: pl.parentId, before: pl.before ?? undefined });
@@ -149,7 +157,7 @@ export function FolderItems({
       }
       const t = folderAt(p);
       const to = hub.list(t?.listId);
-      if (!t || !item || !to) return;
+      if (!t || !item || !to || to.id === item.listId) return;
       const was = { listId: item.listId, parentId: item.parentId ?? null };
       hub.move(id, { listId: to.id, parentId: null });
       haptic('success');
@@ -166,6 +174,7 @@ export function FolderItems({
       placed.current = null;
       mark(null);
       dwell.stop();
+      rest.stop();
       setNesting(false);
     },
   };

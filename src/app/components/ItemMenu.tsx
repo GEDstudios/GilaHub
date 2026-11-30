@@ -2,7 +2,6 @@ import { useState } from 'react';
 import type { Hub } from '../../core/hub';
 import type { Item } from '../../core/model';
 import { useHub } from '../context';
-import { taskKey } from '../../core/keys';
 import { back, currentPath, href, navigate } from '../router';
 import { G } from '../ui/glyphs';
 import { Sheet, useOverlays } from '../ui/overlays';
@@ -10,7 +9,6 @@ import { Choices, GlyphButton, TextButton } from '../ui/primitives';
 import { ActionSheet, colorName, OptRow, TaskSwatches } from './pickers';
 import { PlaceTree } from './PlaceTree';
 import { movedTo } from './TemplateAsk';
-import { inTabAction } from './inTabAction';
 
 /**
  * A task's "…" and the sheets it opens: where it lives (move it, or have it in other places
@@ -50,7 +48,6 @@ export function ItemMenu({ id, onClose }: { id: string; onClose: () => void }) {
         />
       }
       actions={[
-        inTabAction(hub, taskKey(id), toast),
         { icon: G.move, title: 'Move to…', run: () => openSheet((close) => <MoveSheet id={id} from={null} onClose={close} />) },
         { icon: G.linked, title: alsoLabel(hub, item), run: () => openSheet((close) => <AlsoSheet id={id} onClose={close} />) },
         {

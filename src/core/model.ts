@@ -69,9 +69,11 @@ export interface Member {
   /** My bottom bar, between Today and Folders, in order, no practical limit: 'shop', 'chores', 'search' or 'l:<listId>'. */
   tabs?: string[];
   /**
-   * What I keep inside my bar's tabs, in order: 'l:<listId>' or 't:<itemId>'. Each shows under the
-   * tab that holds it (the nearest pinned folder it's in, else Folders); holding that tab fans them out.
+   * What I keep inside each tab of my bar ('today', 'projects' or 'l:<listId>'), in order:
+   * 'l:<listId>' or 't:<itemId>'. A task rested on a tab is pinned there; holding the tab fans them out.
    */
+  tabPins?: Record<string, string[]>;
+  /** The first version of tabPins, with no tab of its own per pin: read only when tabPins is unset (app/tabs.ts). */
   inTabs?: string[];
   /** My recovery code's id on the relay (from the code; it can't give the code back), and when it was made. */
   recoveryId?: string | null;

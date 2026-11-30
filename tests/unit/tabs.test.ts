@@ -3,7 +3,7 @@ import { Hub } from '../../src/core/hub';
 import { seedHousehold } from '../../src/core/seed';
 import { MemoryPersistence } from '../../src/core/db';
 import { Store } from '../../src/core/store';
-import { activeTabKey, barDensity, cleanPins, inTabsByTab, inTabsOf, keepDormant, MAX_PINS, pinAt, pinOptions, pinsOf, placePin, setPins, tabHolding, tabsOf, toggleInTab, togglePin } from '../../src/app/tabs';
+import { activeTabKey, barDensity, cleanPins, inTabsByTab, keepDormant, MAX_IN_TAB, MAX_PINS, pinAt, pinInTab, pinnedIn, pinOptions, pinsOf, placePin, setPins, tabsOf, togglePin, unpinInTab } from '../../src/app/tabs';
 import { centerScroll, clampBubble, EDGE_ZONE, edgeDir, nearestIndex, slotDistance } from '../../src/app/ui/scrub';
 
 async function guy() {
@@ -200,43 +200,54 @@ describe('hold-and-scrub maths', () => {
 });
 
 describe('inside a tab', () => {
-  it('a pinned task shows under the nearest pinned folder holding it, else under Folders', async () => {
+  it('a task rested on a tab is pinned there, any tab but Search, one tab at a time', async () => {
     const hub = await guy();
-    const shop = hub.shopRoot()!;
-    const inner = hub.createList({ name: 'Pharmacy', parentId: shop.id });
-    const milk = hub.addItem(inner, { title: 'Vitamins' });
-    const todo = others(hub).find((l) => !hub.parentOf(l.id))!;
-    const call = hub.addItem(todo.id, { title: 'Call the plumber' });
-    expect(toggleInTab(hub, `t:${milk}`).on).toBe(true);
-    toggleInTab(hub, `t:${call}`);
-    toggleInTab(hub, `l:${inner}`);
-    expect(tabHolding(hub, `t:${milk}`)).toBe(S(hub));
-    expect(tabHolding(hub, `l:${inner}`)).toBe(S(hub));
-    expect(tabHolding(hub, `t:${call}`)).toBe('projects');
-    const by = inTabsByTab(hub);
-    expect(by.get(S(hub))!.map((t) => t.label)).toEqual(['Vitamins', 'Pharmacy']);
-    expect(by.get('projects')!.map((t) => t.path)).toEqual([`/i/${call}`]);
-    // The folder it's in comes to the bar: the task moves with it.
-    togglePin(hub, `l:${todo.id}`);
-    expect(tabHolding(hub, `t:${call}`)).toBe(`l:${todo.id}`);
+    const todo = others(hub)[0];
+    const a = hub.addItem(todo.id, { title: 'Call the plumber' });
+    const b = hub.addItem(todo.id, { title: 'Paint the fence' });
+    pinInTab(hub, S(hub), `t:${a}`);
+    pinInTab(hub, 'today', `t:${b}`);
+    expect(pinnedIn(hub, S(hub))).toEqual([`t:${a}`]);
+    expect(inTabsByTab(hub).get('today')!.map((t) => [t.label, t.path])).toEqual([['Paint the fence', `/i/${b}`]]);
+    // Rested on another tab: it moves there.
+    const undo = pinInTab(hub, 'today', `t:${a}`)!;
+    expect(pinnedIn(hub, S(hub))).toEqual([]);
+    expect(pinnedIn(hub, 'today')).toEqual([`t:${b}`, `t:${a}`]);
+    undo();
+    expect(pinnedIn(hub, S(hub))).toEqual([`t:${a}`]);
   });
 
-  it('takes out with Undo, and keeps a deleted task in its place for when it comes back', async () => {
+  it('takes out with Undo; a deleted task waits in its place; a full tab takes nothing', async () => {
     const hub = await guy();
     const todo = others(hub)[0];
     const a = hub.addItem(todo.id, { title: 'A' });
     const b = hub.addItem(todo.id, { title: 'B' });
-    toggleInTab(hub, `t:${a}`);
-    toggleInTab(hub, `t:${b}`);
-    const out = toggleInTab(hub, `t:${a}`);
-    expect(out.on).toBe(false);
-    expect(inTabsOf(hub)).toEqual([`t:${b}`]);
-    out.undo();
-    expect(inTabsOf(hub)).toEqual([`t:${a}`, `t:${b}`]);
+    pinInTab(hub, 'projects', `t:${a}`);
+    pinInTab(hub, 'projects', `t:${b}`);
+    const out = unpinInTab(hub, 'projects', `t:${a}`);
+    expect(pinnedIn(hub, 'projects')).toEqual([`t:${b}`]);
+    out();
+    expect(pinnedIn(hub, 'projects')).toEqual([`t:${a}`, `t:${b}`]);
     const back = hub.delete(a);
-    expect(inTabsOf(hub)).toEqual([`t:${b}`]);
-    toggleInTab(hub, `t:${b}`);
+    expect(pinnedIn(hub, 'projects')).toEqual([`t:${b}`]);
     back();
-    expect(inTabsOf(hub)).toEqual([`t:${a}`]);
+    expect(pinnedIn(hub, 'projects')).toEqual([`t:${a}`, `t:${b}`]);
+    for (let i = 0; i < MAX_IN_TAB; i++) pinInTab(hub, 'today', `t:${hub.addItem(todo.id, { title: `n${i}` })}`);
+    expect(pinInTab(hub, 'today', `t:${a}`)).toBeNull();
+  });
+
+  it('reads the first version (no tab per pin) under the tab holding each', async () => {
+    const hub = await guy();
+    const shop = hub.shopRoot()!;
+    const inner = hub.createList({ name: 'Pharmacy', parentId: shop.id });
+    const pills = hub.addItem(inner, { title: 'Vitamins' });
+    const todo = others(hub).find((l) => !hub.parentOf(l.id))!;
+    const call = hub.addItem(todo.id, { title: 'Call' });
+    hub.upsertMember(hub.meId, { inTabs: [`t:${pills}`, `l:${inner}`, `t:${call}`] });
+    expect(pinnedIn(hub, S(hub))).toEqual([`t:${pills}`, `l:${inner}`]);
+    expect(pinnedIn(hub, 'projects')).toEqual([`t:${call}`]);
+    // The first write moves them over as they are.
+    unpinInTab(hub, 'projects', `t:${call}`);
+    expect(hub.me()!.tabPins).toEqual({ [S(hub)]: [`t:${pills}`, `l:${inner}`] });
   });
 });

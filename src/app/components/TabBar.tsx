@@ -2,7 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type HTMLAtt
 import { setArranging, useBarEdit, withGap } from '../barEdit';
 import { useHub, usePartnerHere } from '../context';
 import { currentPath, navigate, useRoute } from '../router';
-import { activeTabKey, barDensity, inTabsByTab, pinsOf, setPins, tabsOf, type TabDef } from '../tabs';
+import { activeTabKey, barDensity, inTabsByTab, pinsOf, setPins, tabsOf, unpinInTab, type TabDef } from '../tabs';
+import { useOverlays } from '../ui/overlays';
 import { useLayer, within } from '../ui/layers';
 import { GlyphButton, lineVars } from '../ui/primitives';
 import { replay } from '../ui/flip';
@@ -75,7 +76,22 @@ function fanThingAt(nav: HTMLElement, x: number, y: number): string | undefined 
  * the tab instead and it stays open to tap. Its head names the tab (in place of the bubble).
  * On a computer the top bar opens the same card under a tab the pointer rests on (TopNav).
  */
-export function TabFan({ tab, things, lit, open, onGo }: { tab: TabDef; things: TabDef[]; lit: string | null; open: boolean; onGo: (t: TabDef) => void }) {
+export function TabFan({
+  tab,
+  things,
+  lit,
+  open,
+  onGo,
+  onOut,
+}: {
+  tab: TabDef;
+  things: TabDef[];
+  lit: string | null;
+  open: boolean;
+  onGo: (t: TabDef) => void;
+  /** Open, each row has an × that takes it out of the tab. */
+  onOut?: (t: TabDef) => void;
+}) {
   return (
     <div className={`tabfan${open ? ' is-open' : ''}`} role="menu" aria-label={`Pinned in ${tab.label}`}>
       <span className="tabfan__head" aria-hidden="true">
@@ -83,24 +99,24 @@ export function TabFan({ tab, things, lit, open, onGo }: { tab: TabDef; things: 
         <span dir="auto">{tab.label}</span>
       </span>
       {things.map((t) => (
-        <button
-          key={t.key}
-          type="button"
-          role="menuitem"
-          tabIndex={open ? 0 : -1}
-          className={`tabfan__row${t.key === lit ? ' is-lit' : ''}`}
-          data-thing={t.key}
-          style={t.color && t.icon ? lineVars(t.color) : undefined}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => onGo(t)}
-        >
-          <span className="tabfan__mark">
-            <TabMark t={t} />
-          </span>
-          <span className="tabfan__label" dir="auto">
-            {t.label}
-          </span>
-        </button>
+        <div key={t.key} className={`tabfan__row${t.key === lit ? ' is-lit' : ''}`} data-thing={t.key} onPointerDown={(e) => e.stopPropagation()}>
+          <button
+            type="button"
+            role="menuitem"
+            tabIndex={open ? 0 : -1}
+            className="tabfan__go"
+            style={t.color && t.icon ? lineVars(t.color) : undefined}
+            onClick={() => onGo(t)}
+          >
+            <span className="tabfan__mark">
+              <TabMark t={t} />
+            </span>
+            <span className="tabfan__label" dir="auto">
+              {t.label}
+            </span>
+          </button>
+          {open && onOut ? <GlyphButton icon={G.close} label={`Take ${t.label} out of ${tab.label}`} className="tabfan__out" onClick={() => onOut(t)} /> : null}
+        </div>
       ))}
     </div>
   );
@@ -403,6 +419,7 @@ export function TabBar() {
   const navRef = useRef<HTMLElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inside = inTabsByTab(hub);
+  const { toast } = useOverlays();
   // A tab's fan, left open after a hold: Back, Esc, a tap off the bar or on a tab closes it. (The
   // bar counts as inside: the click that ends the hold lands on it.)
   const [open, setOpen] = useState<string | null>(null);
@@ -510,6 +527,7 @@ export function TabBar() {
             setOpen(null);
             navigate(t.path);
           }}
+          onOut={(t) => toast(`Taken out of ${fanTab.label}`, { undo: unpinInTab(hub, fanTab.key, t.key) })}
         />
       ) : null}
       {bubble}

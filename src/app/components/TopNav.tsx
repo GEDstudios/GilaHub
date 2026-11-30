@@ -11,7 +11,8 @@ import { Icon } from '../ui/Icon';
 import { useBarEdit } from '../barEdit';
 import { Avatar, lineVars, Logo } from '../ui/primitives';
 import { FolderMark } from '../ui/FolderMark';
-import { activeTabKey, inTabsByTab, pinsOf, tabsOf, type TabDef } from '../tabs';
+import { activeTabKey, inTabsByTab, pinsOf, tabsOf, unpinInTab, type TabDef } from '../tabs';
+import { useOverlays } from '../ui/overlays';
 import { folderCount, todayRef, todayView } from '../views';
 import { listIdOf } from '../../core/keys';
 import { G } from '../ui/glyphs';
@@ -108,6 +109,7 @@ const MENU_GRACE = 160;
  */
 function useTabMenu(tabs: TabDef[]) {
   const hub = useHub();
+  const { toast } = useOverlays();
   const inside = inTabsByTab(hub);
   const [menu, setMenu] = useState<{ key: string; x: number; y: number } | null>(null);
   const timer = useRef(0);
@@ -155,6 +157,7 @@ function useTabMenu(tabs: TabDef[]) {
                   setMenu(null);
                   navigate(t.path);
                 }}
+                onOut={(t) => toast(`Taken out of ${tab.label}`, { undo: unpinInTab(hub, tab.key, t.key) })}
               />
             </div>,
             document.body,

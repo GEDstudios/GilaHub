@@ -625,7 +625,7 @@ try {
     if (hilaAfter !== hilaBefore) throw new Error(`Hila's bar changed: ${hilaBefore} → ${hilaAfter}`);
   });
 
-  await check('The bar: its ✎ arranges it; a task pinned inside Shopping is a hold and a slide away', async () => {
+  await check('The bar: its ✎ arranges it; a task rested on Shopping is pinned inside it, a hold and a slide away', async () => {
     await guy.goto(`${url}/`);
     await guy.getByRole('heading', { name: /Guy!/, level: 1 }).waitFor();
     await guy.getByRole('button', { name: 'Arrange the bar' }).click();
@@ -634,20 +634,33 @@ try {
     await shot(guy, '20c-bar-arranging');
     await guy.getByRole('button', { name: 'Done arranging the bar' }).click();
     await guy.locator('nav.tabbar.tabbar--edit').waitFor({ state: 'detached', timeout: 3000 });
-    // Pin the first thing in Shopping from its "…".
+    // Pin the first thing in Shopping: held, carried onto Shopping's tab and rested there.
     const shopTab = guy.locator('nav.tabbar [data-key^="l:"]', { hasText: 'Shopping' });
     await shopTab.click();
     const row = guy.locator('li.row[data-id]').first();
     await row.waitFor();
     const title = (await row.locator('.row__title').first().textContent()).trim();
     const rowId = await row.getAttribute('data-id');
-    await row.locator('.row__more').first().click();
-    await guy.getByRole('button', { name: /^Pin to the bar/ }).click();
+    const cdp = await guyCtx.newCDPSession(guy);
+    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+    {
+      const rr = await row.locator('.row__title').first().boundingBox();
+      const tb = await shopTab.boundingBox();
+      const from = { x: rr.x + 60, y: rr.y + rr.height / 2 };
+      const to = { x: tb.x + tb.width / 2, y: tb.y + tb.height / 2 };
+      await touch('touchStart', from.x, from.y);
+      await guy.waitForTimeout(450);
+      for (let i = 1; i <= 20; i++) {
+        await touch('touchMove', from.x + ((to.x - from.x) * i) / 20, from.y + ((to.y - from.y) * i) / 20);
+        await guy.waitForTimeout(16);
+      }
+      await guy.locator('.pinnote', { hasText: 'Let go to pin in Shopping' }).waitFor({ timeout: 3000 });
+      await shot(guy, '20c2-bar-rest-to-pin');
+      await touch('touchEnd', to.x, to.y);
+    }
     await guy.getByText('Pinned in Shopping').first().waitFor({ timeout: 3000 });
     await guy.goto(`${url}/`);
     await guy.getByRole('heading', { name: /Guy!/, level: 1 }).waitFor();
-    const cdp = await guyCtx.newCDPSession(guy);
-    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
     const t = await shopTab.boundingBox();
     const at = { x: t.x + t.width / 2, y: t.y + t.height / 2 };
     // Held and let go in place: the fan stays open.
@@ -656,6 +669,7 @@ try {
     await touch('touchEnd', at.x, at.y);
     await guy.locator('.tabfan.is-open').waitFor({ timeout: 3000 });
     await shot(guy, '20d-bar-fan-open');
+    if (!(await guy.getByRole('button', { name: `Take ${title} out of Shopping` }).count())) throw new Error('the open fan should have an × for each pin');
     await guy.keyboard.press('Escape');
     await guy.locator('.tabfan').waitFor({ state: 'detached', timeout: 3000 });
     // Held, then up onto it: let go there and it opens.

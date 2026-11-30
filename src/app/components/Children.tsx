@@ -11,6 +11,8 @@ import { DIST } from '../ui/tokens';
 import type { ChipKind } from '../ui/dragOut';
 import { dropMarks, type Landing } from '../ui/dropMark';
 import { dweller, folderAt, placer, unfoldTo } from '../outline';
+import { pinDropped, restOnTabs } from './pinDrop';
+import { tabAt } from '../ui/tabRest';
 import { SettleContext, useSettle } from '../ui/useSettle';
 import { ItemRow, SortableItemRow } from './ItemRow';
 import { Disclosure, DropChip, PullHint } from '../ui/primitives';
@@ -62,6 +64,8 @@ function useLiftOut(parentId: string | null, onKind: (k: ChipKind) => void): Out
     if (!parentId) return undefined;
     const mark = dropMarks();
     const dwell = dweller();
+    // Rested on a tab of the bar: pinned inside it.
+    const rest = restOnTabs(hub);
     const place = placer(hub, { among: false });
     // Where the hand was when the drag began (the first aim after a lift), for "pulled right / left".
     let liftX: number | null = null;
@@ -101,12 +105,13 @@ function useLiftOut(parentId: string | null, onKind: (k: ChipKind) => void): Out
       hit: (p) => {
         if (liftX === null) liftX = p.x;
         aimed = targetAt(p);
-        return !!aimed;
+        return !!aimed || !!tabAt(p);
       },
       aim: (p) => {
         const t = p ? aimed : null;
         mark(t);
         dwell.at(t?.unfold);
+        rest.at(p);
         // (Here, in the frame loop, not in hit: that runs while the list renders.)
         if (t && t.kind !== kind) onKind((kind = t.kind));
       },
@@ -114,6 +119,8 @@ function useLiftOut(parentId: string | null, onKind: (k: ChipKind) => void): Out
         const t = aimed;
         mark(null);
         dwell.stop();
+        const tab = rest.taken();
+        if (tab && hub.item(id)) return pinDropped(hub, overlays.toast, tab, id);
         const item = hub.item(id);
         if (!t || !item) return;
         const was = { listId: item.listId, parentId: item.parentId ?? null };
@@ -127,6 +134,7 @@ function useLiftOut(parentId: string | null, onKind: (k: ChipKind) => void): Out
       end: () => {
         mark(null);
         dwell.stop();
+        rest.stop();
         lifted = null;
         liftX = null;
         kind = null;
