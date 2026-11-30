@@ -34,6 +34,7 @@ import { either, Sortable, type Outside, type Point } from '../ui/Sortable';
 import { barTabOf, FolderCard, folderLean, SortableFolder, useBarDrop, useFolderNest } from '../components/FolderCard';
 import { TabChip } from '../components/BarEdit';
 import { pinsOf, setPins, togglePin } from '../tabs';
+import { inTabAction } from '../components/inTabAction';
 import { listVisLabel } from '../privacy';
 import { folderView, ongoingOf } from '../views';
 import { hideHome, MAX_HOME_FOLDERS, pinnedFolders, showHome, visibleHome } from '../home';
@@ -83,6 +84,7 @@ export function FolderMenu({ listId, onClose }: { listId: string; onClose: () =>
           sub: shows.length ? shows.map((l) => l.name).join(', ') : 'Other folders’ tasks, here too',
           run: () => openSheet((close) => <ShowsSheet listId={listId} onClose={close} />),
         },
+        { ...inTabAction(hub, listKey(listId), toast), hidden: pinsOf(hub).includes(listKey(listId)) },
         { icon: G.move, title: 'Move to…', run: () => openSheet((close) => <MoveFolderSheet listId={listId} onClose={close} />) },
         {
           icon: G.archive,

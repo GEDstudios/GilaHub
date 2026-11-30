@@ -149,6 +149,7 @@ export function BarEdit({
   navRef,
   onPins,
   onTab,
+  end,
 }: {
   /** The whole bar, Today and Folders included (without a key that is being aimed in). */
   tabs: TabDef[];
@@ -156,6 +157,8 @@ export function BarEdit({
   navRef: RefObject<HTMLElement | null>;
   onPins: (next: string[]) => void;
   onTab?: (t: TabDef) => void;
+  /** The bar's Done, where its ✎ was. */
+  end?: ReactNode;
 }) {
   const ids = tabs.slice(1, -1).map((t) => t.key);
   const byKey = new Map(tabs.map((t) => [t.key, t]));
@@ -249,6 +252,7 @@ export function BarEdit({
         out={out}
         navRef={navRef}
         scrollRef={scrollRef}
+        end={end}
         renderTab={(t, { className, inner }) => (
           <MovableTab
             t={t}

@@ -68,6 +68,11 @@ export interface Member {
   activityAlerts?: boolean;
   /** My bottom bar, between Today and Folders, in order, no practical limit: 'shop', 'chores', 'search' or 'l:<listId>'. */
   tabs?: string[];
+  /**
+   * What I keep inside my bar's tabs, in order: 'l:<listId>' or 't:<itemId>'. Each shows under the
+   * tab that holds it (the nearest pinned folder it's in, else Folders); holding that tab fans them out.
+   */
+  inTabs?: string[];
   /** My recovery code's id on the relay (from the code; it can't give the code back), and when it was made. */
   recoveryId?: string | null;
   recoverySetAt?: number | null;

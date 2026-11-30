@@ -2,7 +2,7 @@ import type { Hub } from '../core/hub';
 import type { ThingColor } from '../core/model';
 import type { Route } from './router';
 import type { IconName } from './ui/Icon';
-import { listKey, listIdOf } from '../core/keys';
+import { listKey, listIdOf, taskIdOf } from '../core/keys';
 import { G } from './ui/glyphs';
 
 /**
@@ -167,4 +167,84 @@ export function activeTabKey(hub: Hub, r: Route): string | null {
     default:
       return null;
   }
+}
+
+// ---------- inside a tab
+
+/**
+ * Inside each tab, what I keep there: tasks and folders, pinned from their "…". They aren't
+ * placed in a tab by hand: each shows under the tab that holds it (the nearest pinned folder
+ * it's in, else Folders), so re-arranging the bar carries them along. Holding a tab fans them
+ * out (TabBar). Mine, like the bar, and on my devices. 60 is a sanity cap.
+ */
+export const MAX_IN_TABS = 60;
+
+/** Whether `key` (a folder's or a task's) is something I can see now. */
+const thingLive = (hub: Hub, key: string): boolean => {
+  const l = listIdOf(key);
+  if (l) return hub.isLive(l);
+  const t = taskIdOf(key);
+  const it = t ? hub.item(t) : undefined;
+  return !!it && hub.isLive(it.listId);
+};
+
+/** A pinned folder or task, drawn as the bar draws a tab. */
+export function thingTab(hub: Hub, key: string): TabDef | undefined {
+  const l = hub.list(listIdOf(key));
+  if (l) return { key, label: l.name, path: `/l/${l.id}`, color: l.color, glyph: l.icon };
+  const it = hub.item(taskIdOf(key));
+  if (it) return { key, label: it.title || 'Untitled', path: `/i/${it.id}`, icon: it.parentId ? G.subtask : G.task, color: it.color ?? undefined };
+  return undefined;
+}
+
+export function inTabsOf(hub: Hub): string[] {
+  const seen = new Set<string>();
+  for (const k of hub.me()?.inTabs ?? []) {
+    if (seen.size >= MAX_IN_TABS) break;
+    if (typeof k === 'string' && thingLive(hub, k)) seen.add(k);
+  }
+  return [...seen];
+}
+
+/** Writes keep what I can't see now (a folder archived, a task deleted and maybe undone) in its place. */
+export function setInTabs(hub: Hub, keys: string[]): void {
+  const raw = (hub.me()?.inTabs ?? []).filter((k): k is string => typeof k === 'string');
+  const next = [...new Set(keys.filter((k) => thingLive(hub, k)))].slice(0, MAX_IN_TABS);
+  hub.upsertMember(hub.meId, { inTabs: keepDormant(raw, next, (k) => k, (k) => !thingLive(hub, k)) });
+}
+
+/** The tab a folder or task shows under: the nearest pinned folder holding it (a folder: above it), else Folders. */
+export function tabHolding(hub: Hub, key: string, pins: readonly string[] = pinsOf(hub)): string {
+  const lid = listIdOf(key);
+  const it = lid ? undefined : hub.item(taskIdOf(key));
+  const from = lid ? [...hub.listPath(lid)].reverse() : it ? [hub.list(it.listId), ...[...hub.listPath(it.listId)].reverse()] : [];
+  for (const l of from) if (l && pins.includes(listKey(l.id))) return listKey(l.id);
+  return 'projects';
+}
+
+/** Each tab's pinned things, in the order they were pinned. */
+export function inTabsByTab(hub: Hub): Map<string, TabDef[]> {
+  const pins = pinsOf(hub);
+  const out = new Map<string, TabDef[]>();
+  for (const k of inTabsOf(hub)) {
+    const t = thingTab(hub, k);
+    if (!t) continue;
+    const tab = tabHolding(hub, k, pins);
+    out.set(tab, [...(out.get(tab) ?? []), t]);
+  }
+  return out;
+}
+
+/** Pin inside its tab, or take it out; returns whether it is in now, and Undo. */
+export function toggleInTab(hub: Hub, key: string): { on: boolean; undo: () => void } {
+  const before = inTabsOf(hub);
+  const on = !before.includes(key);
+  setInTabs(hub, on ? [...before, key] : before.filter((k) => k !== key));
+  return { on: on && inTabsOf(hub).includes(key), undo: () => setInTabs(hub, before) };
+}
+
+/** The tab's name a thing shows under, for "Hold Shopping in the bar". */
+export function holdingLabel(hub: Hub, key: string): string {
+  const tab = tabHolding(hub, key);
+  return tab === 'projects' ? 'Folders' : (hub.list(listIdOf(tab))?.name ?? 'Folders');
 }

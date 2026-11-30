@@ -102,6 +102,7 @@ Hub.prototype.importBackup = function (this: Hub, data: BackupData, opts: { me?:
       if (id !== this.meId) continue;
       const mine = { ...m, id: this.meId } as Record<string, unknown> & { id: string };
       if (Array.isArray(mine.tabs)) mine.tabs = mine.tabs.map(keyOf);
+      if (Array.isArray(mine.inTabs)) mine.inTabs = mine.inTabs.map(keyOf);
       if (Array.isArray(mine.home)) mine.home = (mine.home as Array<{ key: unknown }>).map((h) => ({ ...h, key: keyOf(h?.key) }));
       put('member', mine, 'h');
     }

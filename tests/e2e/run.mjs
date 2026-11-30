@@ -625,6 +625,53 @@ try {
     if (hilaAfter !== hilaBefore) throw new Error(`Hila's bar changed: ${hilaBefore} → ${hilaAfter}`);
   });
 
+  await check('The bar: its ✎ arranges it; a task pinned inside Shopping is a hold and a slide away', async () => {
+    await guy.goto(`${url}/`);
+    await guy.getByRole('heading', { name: /Guy!/, level: 1 }).waitFor();
+    await guy.getByRole('button', { name: 'Arrange the bar' }).click();
+    await guy.locator('nav.tabbar.tabbar--edit').waitFor({ timeout: 3000 });
+    if (!guy.url().endsWith('/lists')) throw new Error(`the ✎ should open Folders, not ${guy.url()}`);
+    await shot(guy, '20c-bar-arranging');
+    await guy.getByRole('button', { name: 'Done arranging the bar' }).click();
+    await guy.locator('nav.tabbar.tabbar--edit').waitFor({ state: 'detached', timeout: 3000 });
+    // Pin the first thing in Shopping from its "…".
+    const shopTab = guy.locator('nav.tabbar [data-key^="l:"]', { hasText: 'Shopping' });
+    await shopTab.click();
+    const row = guy.locator('li.row[data-id]').first();
+    await row.waitFor();
+    const title = (await row.locator('.row__title').first().textContent()).trim();
+    const rowId = await row.getAttribute('data-id');
+    await row.locator('.row__more').first().click();
+    await guy.getByRole('button', { name: /^Pin to the bar/ }).click();
+    await guy.getByText('Pinned in Shopping').first().waitFor({ timeout: 3000 });
+    await guy.goto(`${url}/`);
+    await guy.getByRole('heading', { name: /Guy!/, level: 1 }).waitFor();
+    const cdp = await guyCtx.newCDPSession(guy);
+    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+    const t = await shopTab.boundingBox();
+    const at = { x: t.x + t.width / 2, y: t.y + t.height / 2 };
+    // Held and let go in place: the fan stays open.
+    await touch('touchStart', at.x, at.y);
+    await guy.waitForTimeout(500);
+    await touch('touchEnd', at.x, at.y);
+    await guy.locator('.tabfan.is-open').waitFor({ timeout: 3000 });
+    await shot(guy, '20d-bar-fan-open');
+    await guy.keyboard.press('Escape');
+    await guy.locator('.tabfan').waitFor({ state: 'detached', timeout: 3000 });
+    // Held, then up onto it: let go there and it opens.
+    await touch('touchStart', at.x, at.y);
+    await guy.waitForTimeout(500);
+    const r = await guy.locator('.tabfan [data-thing]').filter({ hasText: title }).first().boundingBox();
+    for (let i = 1; i <= 12; i++) {
+      await touch('touchMove', at.x, at.y + (r.y + r.height / 2 - at.y) * (i / 12));
+      await guy.waitForTimeout(20);
+    }
+    await guy.locator('.tabfan__row.is-lit').waitFor({ timeout: 2000 });
+    await touch('touchEnd', at.x, r.y + r.height / 2);
+    await cdp.detach();
+    await guy.waitForURL(`${url}/i/${rowId}`, { timeout: 3000 });
+  });
+
   await check('Settings: Hila sees Guy on her card and can turn request alerts off', async () => {
     await hila.goto(`${url}/settings`);
     await hila.getByRole('heading', { name: 'Settings', level: 1 }).waitFor();

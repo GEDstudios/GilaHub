@@ -3,7 +3,7 @@ import { Hub } from '../../src/core/hub';
 import { seedHousehold } from '../../src/core/seed';
 import { MemoryPersistence } from '../../src/core/db';
 import { Store } from '../../src/core/store';
-import { activeTabKey, barDensity, cleanPins, keepDormant, MAX_PINS, pinAt, pinOptions, pinsOf, placePin, setPins, tabsOf, togglePin } from '../../src/app/tabs';
+import { activeTabKey, barDensity, cleanPins, inTabsByTab, inTabsOf, keepDormant, MAX_PINS, pinAt, pinOptions, pinsOf, placePin, setPins, tabHolding, tabsOf, toggleInTab, togglePin } from '../../src/app/tabs';
 import { centerScroll, clampBubble, EDGE_ZONE, edgeDir, nearestIndex, slotDistance } from '../../src/app/ui/scrub';
 
 async function guy() {
@@ -196,5 +196,47 @@ describe('hold-and-scrub maths', () => {
     expect(centerScroll(10, 50, 200, 600)).toBe(0);
     expect(centerScroll(560, 50, 200, 600)).toBe(400);
     expect(centerScroll(100, 50, 400, 300)).toBe(0);
+  });
+});
+
+describe('inside a tab', () => {
+  it('a pinned task shows under the nearest pinned folder holding it, else under Folders', async () => {
+    const hub = await guy();
+    const shop = hub.shopRoot()!;
+    const inner = hub.createList({ name: 'Pharmacy', parentId: shop.id });
+    const milk = hub.addItem(inner, { title: 'Vitamins' });
+    const todo = others(hub).find((l) => !hub.parentOf(l.id))!;
+    const call = hub.addItem(todo.id, { title: 'Call the plumber' });
+    expect(toggleInTab(hub, `t:${milk}`).on).toBe(true);
+    toggleInTab(hub, `t:${call}`);
+    toggleInTab(hub, `l:${inner}`);
+    expect(tabHolding(hub, `t:${milk}`)).toBe(S(hub));
+    expect(tabHolding(hub, `l:${inner}`)).toBe(S(hub));
+    expect(tabHolding(hub, `t:${call}`)).toBe('projects');
+    const by = inTabsByTab(hub);
+    expect(by.get(S(hub))!.map((t) => t.label)).toEqual(['Vitamins', 'Pharmacy']);
+    expect(by.get('projects')!.map((t) => t.path)).toEqual([`/i/${call}`]);
+    // The folder it's in comes to the bar: the task moves with it.
+    togglePin(hub, `l:${todo.id}`);
+    expect(tabHolding(hub, `t:${call}`)).toBe(`l:${todo.id}`);
+  });
+
+  it('takes out with Undo, and keeps a deleted task in its place for when it comes back', async () => {
+    const hub = await guy();
+    const todo = others(hub)[0];
+    const a = hub.addItem(todo.id, { title: 'A' });
+    const b = hub.addItem(todo.id, { title: 'B' });
+    toggleInTab(hub, `t:${a}`);
+    toggleInTab(hub, `t:${b}`);
+    const out = toggleInTab(hub, `t:${a}`);
+    expect(out.on).toBe(false);
+    expect(inTabsOf(hub)).toEqual([`t:${b}`]);
+    out.undo();
+    expect(inTabsOf(hub)).toEqual([`t:${a}`, `t:${b}`]);
+    const back = hub.delete(a);
+    expect(inTabsOf(hub)).toEqual([`t:${b}`]);
+    toggleInTab(hub, `t:${b}`);
+    back();
+    expect(inTabsOf(hub)).toEqual([`t:${a}`]);
   });
 });

@@ -125,7 +125,7 @@ export function TaskSwatches({ value, onChange }: { value: ThingColor | null | u
 }
 
 /** One thing a "…" menu can do. It runs after the sheet closes. */
-type Action = { icon: IconName; title: string; sub?: ReactNode; danger?: boolean; hidden?: boolean; run: () => void };
+export type Action = { icon: IconName; title: string; sub?: ReactNode; danger?: boolean; hidden?: boolean; run: () => void };
 
 /**
  * A "…" menu: a sheet of actions, each one row; tapping one closes the sheet and does it.

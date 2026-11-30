@@ -44,6 +44,7 @@ export function TabBarView({
   scrollRef,
   onTab,
   navProps,
+  end,
   children,
 }: {
   tabs: TabDef[];
@@ -68,7 +69,9 @@ export function TabBarView({
   onTab?: (t: TabDef, e: MouseEvent<HTMLElement>) => void;
   /** Gesture handlers for the live bar. */
   navProps?: HTMLAttributes<HTMLElement>;
-  /** Floating bits: the scrub bubble, the one-time hint. */
+  /** At the bar's far end, outside the tabs: the ✎ that arranges it (Done while it's arranged). */
+  end?: ReactNode;
+  /** Floating bits: the scrub bubble, the one-time hint, a tab's fan. */
   children?: ReactNode;
 }) {
   const n = tabs.length + (gap ? 1 : 0);
@@ -81,6 +84,7 @@ export function TabBarView({
     receiving ? 'is-receiving' : '',
     held ? 'is-held' : '',
     scrubKey ? 'is-scrubbing' : '',
+    end ? 'has-end' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -102,10 +106,10 @@ export function TabBarView({
     const extra = slotClass?.(t.key);
     const className = `tab${on ? ' is-on' : ''}${t.key === scrubKey ? ' is-scrub' : ''}${extra ? ` ${extra}` : ''}`;
     if (editing) {
-      const end = i === 0 ? 'Always first' : i === tabs.length - 1 ? 'Always last' : null;
-      if (end)
+      const anchor = i === 0 ? 'Always first' : i === tabs.length - 1 ? 'Always last' : null;
+      if (anchor)
         return (
-          <span key={t.key} className={`${className} is-anchor`} data-key={t.key} aria-disabled="true" aria-description={end}>
+          <span key={t.key} className={`${className} is-anchor`} data-key={t.key} aria-disabled="true" aria-description={anchor}>
             {marks(t)}
           </span>
         );
@@ -172,6 +176,7 @@ export function TabBarView({
           {last}
         </>
       )}
+      {end}
       {children}
     </nav>
   );

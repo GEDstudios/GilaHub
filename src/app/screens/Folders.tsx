@@ -2,10 +2,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { setArranging, useBarEdit } from '../barEdit';
 import { BarToken, BarTokenLifted, TabChip } from '../components/BarEdit';
 import { useHub } from '../context';
+import { currentPath } from '../router';
 import { DoneButton } from '../ui/edit';
 import { Icon } from '../ui/Icon';
 import { useOverlays } from '../ui/overlays';
-import { Band, Disclosure, DropChip, ListBullet, PullHint, TextButton } from '../ui/primitives';
+import { Band, Disclosure, DropChip, ListBullet, PullHint } from '../ui/primitives';
 import { SyncBadge } from '../components/SyncBadge';
 import { either, Sortable } from '../ui/Sortable';
 import { MAX_PINS, pinOptions, pinsOf, togglePin } from '../tabs';
@@ -34,7 +35,7 @@ function useFloatHeight(el: HTMLElement | null) {
 
 /**
  * Folders: folders you open, drag to reorder, or drag down onto the bottom bar to pin
- * there. "Arrange the bar" (phone) makes the bar itself editable: folders get pins, the real
+ * there. The bar's ✎ (phone) brings you here with the bar itself editable: folders get pins, the real
  * bar takes × and drags, and Shopping, Chores and Search float above it while they're out.
  */
 export function Folders() {
@@ -48,20 +49,21 @@ export function Folders() {
   const archived = hub.store.all('list').filter((l) => l.archived);
   const onMove = (next: string[], id: string) => hub.moveList(id, next[next.indexOf(id) + 1] ?? null);
 
-  const arrangeRef = useRef<HTMLButtonElement>(null);
   const doneRef = useRef<HTMLButtonElement>(null);
   const [tray, setTray] = useState<HTMLDivElement | null>(null);
   useFloatHeight(tray);
-  const start = () => {
-    setArranging(true);
-    requestAnimationFrame(() => doneRef.current?.focus({ preventScroll: true }));
-  };
+  // Started by the bar's ✎ (TabBar): Done takes the focus, and gives it back to the ✎.
+  useEffect(() => {
+    if (arranging) requestAnimationFrame(() => doneRef.current?.focus({ preventScroll: true }));
+  }, [arranging]);
   const stop = () => {
     setArranging(false);
-    requestAnimationFrame(() => arrangeRef.current?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('.tabbar__end button')?.focus({ preventScroll: true }));
   };
-  // Leaving the page leaves the mode.
-  useEffect(() => () => setArranging(false), []);
+  // Leaving the page leaves the mode (only really leaving: the bar's ✎ turns it on as it brings us here).
+  useEffect(() => () => {
+    if (currentPath() !== '/lists') setArranging(false);
+  }, []);
   useLayer(arranging, stop);
 
   const toBar = useBarDrop(arranging);
@@ -113,15 +115,6 @@ export function Folders() {
         </Sortable>
 
         {arranging ? null : <CollectedNotes />}
-
-        {arranging ? null : (
-          <p className="editlink editlink--phone">
-            <TextButton iconAfter={G.edit} ref={arrangeRef} onClick={start}>
-              Arrange the bar
-            </TextButton>
-          </p>
-        )}
-
 
         {archived.length ? (
           <Disclosure title="Archived" count={archived.length}>
