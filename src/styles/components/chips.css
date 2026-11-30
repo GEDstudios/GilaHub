@@ -533,9 +533,22 @@
     0 0 0 4px var(--text);
 }
 
+/* A thing's colours, six to a row whatever the room, so each of the six has its soft twin right
+   under it (the dots give a little where a panel is narrow). */
+.swatches--six {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 42px));
+}
+
+.swatches--six .swatch {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
 /* The colours I made before start a row of their own, under the palette. */
 .swatches__own {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
   height: 0;
   margin-top: -12px;
 }

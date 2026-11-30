@@ -29,7 +29,7 @@ A first pass copied Tasky's surface: color everywhere, heavy black buttons, a bu
 - **Two people, not a team.** The cursors are always the two of you.
 - **No scores.** Tasky celebrates streaks and percentages. We show one shared number ("done together this week") and never compare partners.
 - **Privacy is visible.** Ours, Mine and Only me sit in the same chip row as the date.
-- **Fewer choices.** Eleven colors and one of your own, four starter folders, four repeat options plus "custom". No themes.
+- **Fewer choices.** Six colors, a soft twin of each, gray, white and one of your own, four starter folders, four repeat options plus "custom". No themes.
 
 ## Logo
 
@@ -47,21 +47,24 @@ Icons: an ink line and a light that switches on, in your color.
 | Sky | `#24D1FE` | Folders |
 | Mint | `#1BB36A` | Folders, sync is healthy |
 | Amber | `#EFB43D` | Folders |
-| Peach | `#FCCCC6` | Quiet: folders, tasks, subtasks |
-| Aqua | `#B0E6E1` | Quiet: folders, tasks, subtasks |
-| Powder | `#C5DBFF` | Quiet: folders, tasks, subtasks |
+| Pale lemon | `#F7FFCF` | Quiet: lemon's soft twin |
+| Pale pink | `#F5DAF0` | Quiet: pink's soft twin |
+| Pale lilac | `#E5D9FF` | Quiet: lilac's soft twin |
+| Pale sky | `#B1EBFF` | Quiet: sky's soft twin |
+| Pale mint | `#B9EFCB` | Quiet: mint's soft twin |
+| Pale amber | `#F9DCA9` | Quiet: amber's soft twin |
 | Gray | `#DDDCD6` | Quiet: folders, tasks, subtasks |
 | White | `#FFFFFF` | Quiet: a folder; on a task or subtask, "none of its own" |
 | Ink | `#0A0A04` | Text, primary buttons |
 | Canvas / Tile | `#FAFAF8` / `#F0F0ED` | Background and grouped rows |
 
-The first six are the bright ones: a person's colour is one of them (it lights their icons and fills their name tag, so it has to show), and every new folder gets one at random, preferring colors no other folder uses. The five quiet ones are there to be chosen, for a folder, and for a task or a subtask, whose row then takes the colour. Text on every color is ink.
+The first six are the bright ones: a person's colour is one of them (it lights their icons and fills their name tag, so it has to show), and every new folder gets one at random, preferring colors no other folder uses. The quiet ones are there to be chosen, for a folder, and for a task or a subtask, whose row then takes the colour. Text on every color is ink.
 
-**How the three pastels were found.** Not by eye: in OKLCH, a colour space where equal steps look equal ([`core/color.ts`](../src/core/color.ts), checked against the culori library). Their **hues** are the three the six leave emptiest: each goes to the middle of the widest gap left on the wheel (between pink and amber, a coral: peach; between sky and lilac, a periwinkle: powder; between mint and sky: aqua). Their **lightness** is pink's, the one pastel among the six, so the four read as a family. Their **chroma** is one value for all three: the most a screen can show for every one of them at that lightness. [`tests/unit/palette.test.ts`](../tests/unit/palette.test.ts) works them out again from the six and fails if `tokens.css` says otherwise, so changing one of the six says what the pastels should become.
+**A soft twin of each.** Under each of the six, in a picker, sits its own lighter version, so the quiet colours are plainly the same family. They aren't picked by eye: each is worked out from its bright one in OKLCH, a colour space where equal steps look equal ([`core/color.ts`](../src/core/color.ts), checked against the culori library). Its **hue** is its bright one's. Its **chroma** is half of that one's, and no more than 0.075, so the six twins stay level. Its **lightness** is 0.906, a little lighter than pink, the palest of the six; lemon and pink, already that light, go a step lighter than themselves. [`tests/unit/palette.test.ts`](../tests/unit/palette.test.ts) works them out again and fails if `tokens.css` says otherwise, so changing one of the six says what its twin becomes.
 
 **One of our own.** The last dot of the palette opens the device's colour picker. What's picked is kept in its hue and, if it has to be, lightened until ink reads on it as well as on mint, the darkest of the six (7:1). The last six made are kept (mine, on all my devices) and offered again in a row under the palette.
 
-Butter, lavender, sand and sage were offered for a short while: nothing picks them any more, and what has one keeps it (`OLD_COLORS`). The values live in `tokens.css` and, for a notification's picture, again in `sw.js` (the same test keeps the two the same).
+Peach, aqua, powder, butter, lavender, sand and sage were each offered for a short while: nothing picks them any more, and what has one keeps it (`OLD_COLORS`). The values live in `tokens.css` and, for a notification's picture, again in `sw.js` (the same test keeps the two the same).
 
 ## Voice
 
