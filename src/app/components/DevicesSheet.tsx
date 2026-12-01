@@ -47,12 +47,13 @@ export function DevicesSheet({ onAdd, onClose }: { onAdd: () => void; onClose: (
     };
   }, [rt.session, hub.meId]);
 
-  // Taking back Claude's last run of changes: the log is read up to just before it (online only).
+  // Taking back Claude's changes from one of its runs on (that run and every one after it): the
+  // log is read up to just before it (online only).
   const [undoing, setUndoing] = useState<string | null>(null);
-  const takeBack = async (r: Row) => {
-    const run = hub.lastRun([r.dev]);
+  const takeBack = async (r: Row, from: number) => {
+    const run = hub.runSince([r.dev], from);
     if (!run) return;
-    setUndoing(r.dev);
+    setUndoing(`${r.dev}@${from}`);
     try {
       const past = await storeAt(rt.session, run.from - 1);
       const { n, undo } = hub.revertRun(past, run, [r.dev]);
@@ -82,9 +83,9 @@ export function DevicesSheet({ onAdd, onClose }: { onAdd: () => void; onClose: (
         <ul className="devices">
           {rows.map((r) => {
             const here = r.dev === rt.session.deviceId;
-            // Claude's: what its last run changed, and a way to take all of it back at once.
-            const run = r.claude ? hub.lastRun([r.dev]) : null;
-            const things = run?.names.length ?? 0;
+            // Claude's: its last few runs of changes (a run ends at a pause of half an hour), each
+            // with a way to take it back, and with it everything Claude did after it.
+            const runs = r.claude ? hub.runs([r.dev]).filter((x) => x.names.length).slice(0, 3) : [];
             return (
               <li key={r.dev} className="devices__row">
                 <span className="devices__line">
@@ -94,16 +95,20 @@ export function DevicesSheet({ onAdd, onClose }: { onAdd: () => void; onClose: (
                   <span className="devices__meta">{here ? 'This one' : relativeAgo(r.last)}</span>
                   {here ? null : <IconButton small icon={G.close} label={`Remove ${r.name}`} onClick={() => remove(r)} />}
                 </span>
-                {run && things ? (
-                  <span className="devices__line devices__run">
-                    <span className="devices__meta" dir="auto">
-                      Last changed {things === 1 ? `“${run.names[0].name}”` : `${things} things`} · {relativeAgo(run.to)}
+                {runs.map((run, i) => {
+                  const n = run.names.length;
+                  const busy = undoing === `${r.dev}@${run.from}`;
+                  return (
+                    <span key={run.from} className="devices__line devices__run">
+                      <span className="devices__meta" dir="auto">
+                        {i === 0 ? 'Last changed' : 'Before that'} {n === 1 ? `“${run.names[0].name}”` : `${n} things`} · {relativeAgo(run.to)}
+                      </span>
+                      <Button quiet small disabled={!!undoing} onClick={() => void takeBack(r, run.from)}>
+                        {busy ? 'Taking back…' : i === 0 ? 'Undo them' : 'Undo from here'}
+                      </Button>
                     </span>
-                    <Button quiet small disabled={undoing === r.dev} onClick={() => void takeBack(r)}>
-                      {undoing === r.dev ? 'Taking back…' : 'Undo them'}
-                    </Button>
-                  </span>
-                ) : null}
+                  );
+                })}
               </li>
             );
           })}

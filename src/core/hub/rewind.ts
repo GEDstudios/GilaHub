@@ -157,12 +157,12 @@ Hub.prototype.rewind = function (this: Hub, past: Store, what: 'gone' | 'all'): 
   };
 };
 
-// ---------------------------------------------------------------- one device's last run
+// ---------------------------------------------------------------- one device's runs
 
 /**
  * A run of changes one device made (Claude's connector, mostly): every field it wrote that still
- * stands, from its first write of the run to its last. A run ends where the device was quiet for
- * longer than `gap`; the last run is the one before now.
+ * stands, from its first write of the run to its last. A run ends where the device paused for
+ * longer than `gap`, however long it worked before that.
  */
 export interface DeviceRun {
   from: number;
@@ -173,13 +173,23 @@ export interface DeviceRun {
   names: RewindEntry[];
 }
 
-/** A device quiet this long has finished: what it does next is another run. */
-export const RUN_GAP = 15 * 60_000;
+/**
+ * A pause this long between two of its changes ends a run. Not a limit on how long it works: a
+ * run of an afternoon is one run as long as it keeps changing things. A longer pause only splits
+ * it, and taking back from an earlier run takes everything since (`runSince`).
+ */
+export const RUN_GAP = 30 * 60_000;
 
 declare module './base' {
   interface Hub {
-    /** The last run of changes from these devices (by id) that still stands here, or null. */
+    /** The runs of changes from these devices (by id) that still stand here, newest first. */
+    runs(devices: readonly string[], gap?: number): DeviceRun[];
+
+    /** The last run, or null. */
     lastRun(devices: readonly string[], gap?: number): DeviceRun | null;
+
+    /** Every change of theirs from `from` on, as one run (an earlier run and all those after it). */
+    runSince(devices: readonly string[], from: number): DeviceRun | null;
 
     /**
      * Put back what a run changed, as it was just before it (`past`: the log read up to then,
@@ -194,26 +204,26 @@ const nodeOf = (clock: string) => clock.slice(clock.lastIndexOf(':') + 1);
 const timeOf = (clock: string) => parseInt(clock.slice(0, clock.indexOf(':')), 36);
 const TABLES = new Set<Table>(REWIND_TABLES);
 
-Hub.prototype.lastRun = function (this: Hub, devices: readonly string[], gap = RUN_GAP): DeviceRun | null {
+type Write = { t: Table; id: string; field: string; at: number };
+
+/** Every field of theirs still standing, newer than what's been taken back already. */
+function writesOf(hub: Hub, devices: readonly string[]): Write[] {
   const devs = new Set(devices);
-  // What's been taken back already is not the last run, even where a trace of it still stands
-  // (a task it made and was then deleted keeps its title's clock).
-  const after = Math.max(0, ...devices.map((d) => this.me()?.takenBack?.[d] ?? 0));
-  const writes: Array<{ t: Table; id: string; field: string; at: number }> = [];
-  for (const rec of this.store.allRecords()) {
-    if (!TABLES.has(rec.t) || !this.store.canRead(this.store.scopeOf(rec.t, rec.id))) continue;
-    for (const [field, clock] of Object.entries(rec.c)) if (field !== '_s' && devs.has(nodeOf(clock)) && timeOf(clock) > after) writes.push({ t: rec.t, id: rec.id, field, at: timeOf(clock) });
+  // What's been taken back is no run of theirs, even where a trace of it still stands (a task it
+  // made, deleted again by the taking back, keeps its title's clock).
+  const after = Math.max(0, ...devices.map((d) => hub.me()?.takenBack?.[d] ?? 0));
+  const out: Write[] = [];
+  for (const rec of hub.store.allRecords()) {
+    if (!TABLES.has(rec.t) || !hub.store.canRead(hub.store.scopeOf(rec.t, rec.id))) continue;
+    for (const [field, clock] of Object.entries(rec.c)) if (field !== '_s' && devs.has(nodeOf(clock)) && timeOf(clock) > after) out.push({ t: rec.t, id: rec.id, field, at: timeOf(clock) });
   }
-  if (!writes.length) return null;
-  const times = [...new Set(writes.map((w) => w.at))].sort((a, b) => b - a);
-  let from = times[0];
-  for (const t of times.slice(1)) {
-    if (from - t > gap) break;
-    from = t;
-  }
+  return out;
+}
+
+function runOf(hub: Hub, writes: Write[], from: number, to: number): DeviceRun {
   const by = new Map<string, { t: Table; id: string; fields: string[] }>();
   for (const w of writes) {
-    if (w.at < from) continue;
+    if (w.at < from || w.at > to) continue;
     const k = `${w.t}/${w.id}`;
     if (!by.has(k)) by.set(k, { t: w.t, id: w.id, fields: [] });
     by.get(k)!.fields.push(w.field);
@@ -222,8 +232,33 @@ Hub.prototype.lastRun = function (this: Hub, devices: readonly string[], gap = R
   // Only what a person would call a change (not the history rows and remembered aisles under it).
   const names = touched
     .filter((e) => e.t === 'item' || e.t === 'list')
-    .map((e) => ({ t: e.t, id: e.id, name: nameOf((this.store.record(e.t, e.id)?.v ?? {}) as Row) }));
-  return { from, to: times[0], touched, names };
+    .map((e) => ({ t: e.t, id: e.id, name: nameOf((hub.store.record(e.t, e.id)?.v ?? {}) as Row) }));
+  return { from, to, touched, names };
+}
+
+Hub.prototype.runs = function (this: Hub, devices: readonly string[], gap = RUN_GAP): DeviceRun[] {
+  const writes = writesOf(this, devices);
+  const times = [...new Set(writes.map((w) => w.at))].sort((a, b) => b - a);
+  const out: DeviceRun[] = [];
+  let i = 0;
+  while (i < times.length) {
+    const to = times[i];
+    let from = to;
+    while (i + 1 < times.length && from - times[i + 1] <= gap) from = times[++i];
+    i++;
+    out.push(runOf(this, writes, from, to));
+  }
+  return out;
+};
+
+Hub.prototype.lastRun = function (this: Hub, devices: readonly string[], gap = RUN_GAP): DeviceRun | null {
+  return this.runs(devices, gap)[0] ?? null;
+};
+
+Hub.prototype.runSince = function (this: Hub, devices: readonly string[], from: number): DeviceRun | null {
+  const writes = writesOf(this, devices).filter((w) => w.at >= from);
+  if (!writes.length) return null;
+  return runOf(this, writes, from, Math.max(...writes.map((w) => w.at)));
 };
 
 Hub.prototype.revertRun = function (this: Hub, past: Store, run: DeviceRun, devices: readonly string[]): { n: number; undo: Undo } {
@@ -249,6 +284,12 @@ Hub.prototype.revertRun = function (this: Hub, past: Store, run: DeviceRun, devi
       }
     }
   };
+  const inRun = new Set(run.touched.map((e) => `${e.t}/${e.id}`));
+  // Something that stays (not of the run) sits in it or under it: it isn't taken away from under them.
+  const holds = (t: Table, id: string) =>
+    t === 'item'
+      ? this.store.all('item').some((i) => i.parentId === id && !inRun.has(`item/${i.id}`))
+      : t === 'list' && (this.store.all('item').some((i) => i.listId === id && !inRun.has(`item/${i.id}`)) || this.lists().some((l) => l.parentId === id && !inRun.has(`list/${l.id}`)));
   this.store.batch(() => {
     for (const e of run.touched) {
       const rec = this.store.record(e.t, e.id);
@@ -260,13 +301,18 @@ Hub.prototype.revertRun = function (this: Hub, past: Store, run: DeviceRun, devi
       const madeInRun = Object.keys(rec.c).every((f) => f === '_s' || e.fields.includes(f));
       if (!existed && !madeInRun) continue;
       if (!existed) {
-        // Made in the run: it goes.
-        if (!rec.v.deleted) write(e.t, e.id, { deleted: true });
+        // Made in the run: it goes, unless my person has since put something in it.
+        if (!rec.v.deleted && !holds(e.t, e.id)) write(e.t, e.id, { deleted: true });
         continue;
       }
-      // Only what still says what the run wrote (lastRun asked the clocks just now).
+      // Only what still says what the run wrote: not a field written again since the run was
+      // read (by anyone, the device itself too, while the log was being fetched).
       const fields: Record<string, unknown> = {};
-      for (const f of e.fields) if (!same(rec.v[f] ?? null, then.v[f] ?? null)) fields[f] = then.v[f] ?? null;
+      for (const f of e.fields) {
+        const clock = rec.c[f];
+        if (!clock || !devices.includes(nodeOf(clock)) || timeOf(clock) > run.to || timeOf(clock) < run.from) continue;
+        if (!same(rec.v[f] ?? null, then.v[f] ?? null)) fields[f] = then.v[f] ?? null;
+      }
       write(e.t, e.id, fields);
     }
     reseal();

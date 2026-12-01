@@ -155,6 +155,12 @@ function timeOf(v: unknown): string | null | undefined {
   return String(v);
 }
 
+function remindOf(v: unknown): number | null | undefined {
+  if (v === undefined || v === null) return v as null | undefined;
+  if (!Number.isInteger(v) || (v as number) < 0) throw new Error('remind_minutes_before is a whole number of minutes, 0 or more.');
+  return v as number;
+}
+
 /** Tag names → tag ids, making a tag that isn't there yet. */
 function tagIds(hub: Hub, v: unknown): string[] | undefined {
   if (v === undefined) return undefined;
@@ -164,6 +170,21 @@ function tagIds(hub: Hub, v: unknown): string[] | undefined {
     const have = hub.tags().find((t) => t.id === s || t.name.toLowerCase() === s.toLowerCase());
     return have?.id ?? hub.createTag(s) ?? s;
   });
+}
+
+/** A repeat rule exactly as the app reads it; anything else is refused before it's written. */
+function repeatOf(v: unknown): RepeatRule | null | undefined {
+  if (v === undefined) return undefined;
+  if (v === null) return null;
+  const r = v as Record<string, unknown>;
+  const int = (x: unknown, lo: number, hi: number) => Number.isInteger(x) && (x as number) >= lo && (x as number) <= hi;
+  const days = (x: unknown, ok: (d: unknown) => boolean) => Array.isArray(x) && x.length > 0 && x.every(ok);
+  if (r?.type === 'interval' && int(r.every, 1, 999) && ['day', 'week', 'month', 'year'].includes(r.unit as string) && ['done', 'schedule'].includes(r.from as string))
+    return { type: 'interval', every: r.every as number, unit: r.unit as 'day', from: r.from as 'done' };
+  if (r?.type === 'weekdays' && days(r.days, (d) => int(d, 0, 6)) && (r.every === undefined || int(r.every, 1, 52)))
+    return { type: 'weekdays', days: [...new Set(r.days as number[])].sort(), ...(r.every ? { every: r.every as number } : {}) };
+  if (r?.type === 'monthdays' && days(r.days, (d) => d === -1 || int(d, 1, 31))) return { type: 'monthdays', days: [...new Set(r.days as number[])].sort((a, b) => a - b) };
+  throw new Error('That repeat isn’t one the app knows. ' + repeatSchema.description);
 }
 
 const repeatSchema = {
@@ -281,8 +302,8 @@ export const TOOLS: Tool[] = [
         notes: (a.notes as string) ?? null,
         due: dateOf(a.due) ?? null,
         dueTime: timeOf(a.due_time) ?? null,
-        remind: (a.remind_minutes_before as number | null) ?? null,
-        repeat: (a.repeat as RepeatRule | null) ?? null,
+        remind: remindOf(a.remind_minutes_before) ?? null,
+        repeat: repeatOf(a.repeat) ?? null,
         urgent: !!a.urgent,
         ...(a.assignee !== undefined ? { assignee: assigneeOf(hub, a.assignee) } : {}),
         ...(a.needs_ok ? { needsOk: true } : {}),
@@ -310,8 +331,8 @@ export const TOOLS: Tool[] = [
       if (a.notes !== undefined) f.notes = (a.notes as string | null) || null;
       if (a.due !== undefined) f.due = dateOf(a.due);
       if (a.due_time !== undefined) f.dueTime = timeOf(a.due_time);
-      if (a.remind_minutes_before !== undefined) f.remind = a.remind_minutes_before as number | null;
-      if (a.repeat !== undefined) f.repeat = a.repeat as RepeatRule | null;
+      if (a.remind_minutes_before !== undefined) f.remind = remindOf(a.remind_minutes_before);
+      if (a.repeat !== undefined) f.repeat = repeatOf(a.repeat);
       if (a.urgent !== undefined) f.urgent = !!a.urgent;
       const steps: Undo[] = [];
       if (Object.keys(f).length) steps.push(hub.updateItem(it.id, f));
@@ -334,11 +355,19 @@ export const TOOLS: Tool[] = [
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, done: { type: 'boolean', description: 'Default true.' } }, required: ['id'] },
     run: (hub, a) => {
       const it = mustItem(hub, a.id);
+      if (it.stock != null) throw new Error('A kept-stocked thing is never ticked: it is counted. Use set_stock.');
       const want = a.done ?? true;
       if (!it.repeat && it.done === want) return { unchanged: true, task: taskOut(hub, it) };
       if (it.repeat && !want) throw new Error('A repeating task is never left ticked: it already moved on to its next time.');
+      const kind = hub.tickKind(it);
       keep(`tick ${it.title}`, hub.toggle(it.id));
-      return taskOut(hub, hub.item(it.id)!);
+      const said: Record<string, string> = {
+        submit: 'Marked as done; it waits for the OK of whoever asked.',
+        confirm: 'OK given: it counts as done.',
+        'take-back': 'Taken back: it was waiting for an OK.',
+        roll: 'Done this time; it moved on to its next time.',
+      };
+      return { ...(said[kind] ? { note: said[kind] } : {}), task: taskOut(hub, hub.item(it.id)!) };
     },
   },
   {
@@ -408,16 +437,27 @@ export const TOOLS: Tool[] = [
   },
   ...MORE(),
   {
+    name: 'my_runs',
+    description: 'My runs of changes that still stand, newest first (a run ends at a pause of 30 minutes or more): when, and what each touched. For undo_last_run.',
+    inputSchema: { type: 'object', properties: {} },
+    run: (hub) =>
+      hub.runs([hub.store.deviceId]).map((r, i) => ({ run: i + 1, from: new Date(r.from).toString(), to: new Date(r.to).toString(), things: r.names.map((x) => x.name) })),
+  },
+  {
     name: 'undo_last_run',
     description:
-      'Take back everything Claude changed in its last run (its changes until it was quiet for 15 minutes), all at once: what it made goes, what it deleted is back, what it changed is as it was. Edits people made since are kept. Use when a batch of changes went wrong.',
+      'Take back everything Claude changed in its last run, all at once: what it made goes, what it deleted is back, what it changed is as it was. Edits people made since are kept. runs: 2 or more takes back that many runs (see my_runs), everything since the earliest. Use when a batch of changes went wrong.',
     writes: true,
-    inputSchema: { type: 'object', properties: {} },
-    run: async (hub, _a, ctx) => {
-      const run = hub.lastRun([hub.store.deviceId]);
+    inputSchema: { type: 'object', properties: { runs: { type: 'number', description: 'How many runs back (default 1: the last).' } } },
+    run: async (hub, a, ctx) => {
+      const all = hub.runs([hub.store.deviceId]);
+      const k = Math.max(1, Math.min(all.length, Number(a.runs ?? 1)));
+      const run = all.length ? hub.runSince([hub.store.deviceId], all[k - 1].from) : null;
       if (!run || !ctx) return { undone: 0, note: 'Nothing of mine to take back.' };
       const past = await storeAt(ctx.session, run.from - 1);
       const { n, undo } = asUndo(hub, () => hub.revertRun(past, run, [hub.store.deviceId]));
+      // The single undos from before are about a state that's gone now: only this one is left to undo.
+      undos.length = 0;
       keep('take back my last run', undo);
       return { undone: n, things: run.names.map((x) => x.name), since: new Date(run.from).toISOString() };
     },
@@ -465,7 +505,14 @@ function MORE(): Tool[] {
       },
       run: (hub, a) => {
         const l = mustList(hub, a.id);
-        const was = { ...l };
+        const was = { ...l, view: hub.me()?.views?.[l.id] };
+        // Every check before any write: a refused change leaves nothing half done.
+        if (a.parent_id) {
+          mustList(hub, a.parent_id);
+          if (a.parent_id === l.id || hub.isWithin(String(a.parent_id), l.id)) throw new Error('A folder can’t go inside itself or its own insides.');
+        }
+        if (a.before_id) mustList(hub, a.before_id);
+        if (a.owner !== undefined && a.visibility !== 'visible' && l.visibility !== 'visible') throw new Error('owner is for a "visible" folder (mine, both see it).');
         const fields: Partial<List> = {};
         if (a.name !== undefined) fields.name = String(a.name);
         if (a.description !== undefined) fields.description = (a.description as string | null) || null;
@@ -475,19 +522,19 @@ function MORE(): Tool[] {
         hub.store.batch(() => {
           if (Object.keys(fields).length) hub.updateList(l.id, fields as never);
           if (a.visibility !== undefined || a.owner !== undefined) hub.setListVisibility(l.id, ((a.visibility as Visibility) ?? l.visibility), a.owner !== undefined ? assigneeOf(hub, a.owner) : undefined);
-          if (a.parent_id !== undefined) {
-            if (a.parent_id) mustList(hub, a.parent_id);
-            if (!hub.setListParent(l.id, (a.parent_id as string) ?? null)) throw new Error('A folder can’t go inside itself or its own insides.');
-          }
+          if (a.parent_id !== undefined) hub.setListParent(l.id, (a.parent_id as string) ?? null);
           if (a.before_id !== undefined) hub.moveList(l.id, (a.before_id as string) ?? null);
           if (a.view !== undefined) hub.setListView(l.id, a.view as ListView);
         });
         keep(`folder ${l.name}`, () =>
           hub.store.batch(() => {
-            hub.updateList(l.id, { name: was.name, description: was.description ?? null, color: was.color, icon: was.icon, archived: !!was.archived } as never);
+            // Only what this change set: a field my person changed meanwhile is theirs.
+            const back = Object.fromEntries(Object.keys(fields).map((k) => [k, (was as Record<string, unknown>)[k] ?? null]));
+            if (Object.keys(back).length) hub.updateList(l.id, back as never);
             if (a.visibility !== undefined || a.owner !== undefined) hub.setListVisibility(l.id, was.visibility, was.owner);
             if (a.parent_id !== undefined) hub.setListParent(l.id, was.parentId ?? null);
             if (a.before_id !== undefined) hub.store.mutate('list', l.id, { order: was.order });
+            if (a.view !== undefined) hub.upsertMember(hub.meId, { views: { ...(hub.me()?.views ?? {}), [l.id]: was.view as ListView } });
           }),
         );
         return folderOut(hub, hub.list(l.id)!);

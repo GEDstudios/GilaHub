@@ -61,4 +61,20 @@ describe("Claude's connector", () => {
     expect(guy.list(home)?.name).toBe('Home');
     expect(TOOLS.map((t) => t.name)).toContain('undo_last_run');
   });
+
+  it('refuses what the app couldn’t read, and a refused change writes nothing', async () => {
+    const guy = await person('guy');
+    guy.upsertMember('guy', { name: 'Guy', color: 'lilac', createdAt: 1 });
+    const home = guy.createList({ name: 'Home' });
+    const inner = guy.createList({ name: 'Inner', parentId: home });
+    expect(() => tool('add_task').run(guy, { folder_id: home, title: 'x', repeat: { type: 'interval', every: 'often' } })).toThrow(/repeat/);
+    expect(() => tool('add_task').run(guy, { folder_id: home, title: 'x', repeat: { type: 'weekdays', days: [9] } })).toThrow(/repeat/);
+    const ok = tool('add_task').run(guy, { folder_id: home, title: 'Bins', repeat: { type: 'weekdays', days: [3, 1] } }) as { task: { id: string } };
+    expect(guy.item(ok.task.id)?.repeat).toEqual({ type: 'weekdays', days: [1, 3] });
+    expect(() => tool('update_folder').run(guy, { id: home, name: 'Renamed', parent_id: inner })).toThrow(/inside itself/);
+    expect(guy.list(home)?.name).toBe('Home');
+    const flour = guy.add(home, { title: 'Flour' }).id;
+    guy.setStock(flour, { stock: 3 });
+    expect(() => tool('complete_task').run(guy, { id: flour })).toThrow(/set_stock/);
+  });
 });

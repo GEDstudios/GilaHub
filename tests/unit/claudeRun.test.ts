@@ -49,14 +49,18 @@ describe('one device’s last run', () => {
     sync(guy, claude);
     claude.add(home, { title: 'Earlier' });
     sync(guy, claude);
-    // Twenty minutes on (the clock's wall time is what a run is measured by).
-    const later = Date.now() + 20 * 60_000;
+    // Forty minutes on, after a pause longer than RUN_GAP (the clock's wall time is what a run is measured by).
+    const later = Date.now() + 40 * 60_000;
     const real = Date.now;
     Date.now = () => later;
     try {
       claude.add(home, { title: 'Later' });
       sync(guy, claude);
       expect(guy.lastRun(['claude'])!.names.map((x) => x.name)).toEqual(['Later']);
+      // Both runs, newest first; and from the earlier one on, both together.
+      expect(guy.runs(['claude']).map((r) => r.names.map((x) => x.name))).toEqual([['Later'], ['Earlier']]);
+      const since = guy.runSince(['claude'], guy.runs(['claude'])[1].from)!;
+      expect(since.names.map((x) => x.name).sort()).toEqual(['Earlier', 'Later']);
     } finally {
       Date.now = real;
     }
@@ -93,5 +97,49 @@ describe('one device’s last run', () => {
     expect(guy.list(home)?.name).toBe('Home');
     expect(guy.item(junk)).toBeUndefined();
     expect(guy.lastRun(['claude'])).toBeNull();
+  });
+
+  it('a long stretch of work with no long pause is one run', async () => {
+    const guy = await person('guy');
+    const claude = await person('guy', { device: 'claude' });
+    const home = guy.createList({ name: 'Home' });
+    sync(guy, claude);
+    const real = Date.now;
+    const t0 = real();
+    try {
+      // Three hours of work, a change every twenty minutes.
+      for (let i = 0; i < 10; i++) {
+        Date.now = () => t0 + i * 20 * 60_000;
+        claude.add(home, { title: `Step ${i}` });
+      }
+    } finally {
+      Date.now = real;
+    }
+    sync(guy, claude);
+    expect(guy.runs(['claude'])).toHaveLength(1);
+    expect(guy.lastRun(['claude'])!.names).toHaveLength(10);
+  });
+
+  it('what my person put inside something Claude made stays, and so does its place', async () => {
+    const guy = await person('guy');
+    const hila = await person('hila');
+    const claude = await person('guy', { device: 'claude' });
+    const past = await person('guy', { device: 'past' });
+    guy.upsertMember('guy', { name: 'Guy', color: 'lilac', createdAt: 1 });
+    const home = guy.createList({ name: 'Home' });
+    sync(guy, hila, claude, past);
+    const box = claude.createList({ name: 'Boxes' });
+    const plan = claude.add(home, { title: 'Plan' }).id;
+    const junk = claude.add(home, { title: 'Junk' }).id;
+    sync(guy, hila, claude);
+    const hers = hila.add(home, { title: 'Her step', parentId: plan }).id;
+    const inBox = hila.add(box, { title: 'Her box thing' }).id;
+    sync(guy, hila, claude);
+    guy.revertRun(past.store, guy.lastRun(['claude'])!, ['claude']);
+    expect(guy.item(junk)).toBeUndefined();
+    expect(guy.item(plan)?.title).toBe('Plan');
+    expect(guy.item(hers)?.title).toBe('Her step');
+    expect(guy.list(box)?.name).toBe('Boxes');
+    expect(guy.item(inBox)?.title).toBe('Her box thing');
   });
 });

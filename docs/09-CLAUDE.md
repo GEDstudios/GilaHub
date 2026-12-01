@@ -55,20 +55,28 @@ connects.
 | `snooze_task`, `set_ongoing`, `set_stock`, `answer_request`, `clear_done`, `add_shopping` | Put off / later / skip, Ongoing, kept stocked, OK or Not yet, Clear, things to buy |
 | `list_tags`, `edit_tag` | Our tags: make, rename, delete |
 | `undo` | Takes back Claude's last change (again to go further) |
-| `undo_last_run` | Takes back everything of Claude's last run at once |
+| `my_runs`, `undo_last_run` | Claude's runs of changes; take back the last one (or several) at once |
 
 Everything a person does with tasks and folders, then; not Settings (names, colours of people,
 notifications, devices, backups), and not sticky notes, photos or ideas.
 
 ## Taking back a run of changes
 
-A **run** is what Claude changed until it was quiet for 15 minutes. If a run went wrong, take it
-all back at once: ask Claude (`undo_last_run`), or in the app, Settings → **Devices**, where
-Claude's row says what it last changed, with **Undo them**. What Claude made goes, what it deleted
-comes back, what it changed is as it was; anything either of us changed since stays as we left it.
-It reads the log, so it needs the hub online. The toast's Undo puts the run back.
+A **run** is a stretch of Claude's work with no pause of half an hour or more between two of its
+changes. It isn't a time limit: an afternoon of steady work is one run. A long pause only splits
+it, and you can take back from any recent run on, which takes that run and every one after it.
 
-How (`Hub.lastRun`, `Hub.revertRun`): every field carries the clock of the device that wrote it,
+- Ask Claude: `undo_last_run` (the last run), `undo_last_run` with `runs: 3` (the last three),
+  `my_runs` to see them.
+- In the app: Settings → **Devices**. Claude's row lists its last three runs ("Last changed 12
+  things · 20 min ago", "Before that …"), with **Undo them** and **Undo from here**.
+
+What Claude made goes, what it deleted comes back, what it changed is as it was. Anything either
+of us changed since stays as we left it, and so does anything we put inside something Claude made
+(it keeps its folder or task, too). It reads the log, so it needs the hub online. The toast's Undo
+puts it all back.
+
+How (`Hub.runs`, `Hub.runSince`, `Hub.revertRun`): every field carries the clock of the device that wrote it,
 so the fields still standing from Claude's device are its changes; the log read up to just before
 the run says what they were. Claude's own undos are signed apart (its device id + `-u`), and a run
 taken back is marked on my member record (`takenBack`), so the next run starts after it.

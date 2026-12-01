@@ -155,8 +155,8 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   fills it again by itself. How: [08 · Not losing it](08-BACKUP.md).
 - **Claude**: Claude (Desktop or Code, on my computer) can read our folders and tasks and do
   anything a person does with them (not Settings), through a connector paired as one of my
-  devices. Same privacy as my phone. Its last run of changes is taken back at once from
-  Settings → Devices (**Undo them**), or by asking it. How:
+  devices. Same privacy as my phone. Its last run of changes (or the last few) is taken back at
+  once from Settings → Devices (**Undo them**, **Undo from here**), or by asking it. How:
   [09 · Claude](09-CLAUDE.md).
 - **Updates**: a toast when a newer version is ready; Check for updates in Settings.
 - Settings also holds: name and colour, sounds, 12/24-hour clock, week start, when day-only
