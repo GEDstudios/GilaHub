@@ -2,6 +2,7 @@ import { createInterface } from 'node:readline';
 import { caughtUp, dataPath, open, pair, sent, type Device } from './device';
 import { TOOLS } from './tools';
 import { reminderSync } from './reminders';
+import { news, type News } from './news';
 import type { ReminderSync } from '../src/app/reminders';
 
 /**
@@ -23,12 +24,14 @@ const VERSION = '1';
 async function serve(): Promise<void> {
   let device: Device | null = null;
   let reminders: ReminderSync | null = null;
+  let tell: News | null = null;
   let failed: string | null = null;
   const ready = open()
     .then(async (d) => {
       device = d;
       await caughtUp(d);
       reminders = reminderSync(d);
+      tell = news(d);
       log(`ready as ${d.hub.me()?.name ?? d.session.memberId}, sync ${d.sync.status}`);
     })
     .catch((e: Error) => {
@@ -63,7 +66,7 @@ async function serve(): Promise<void> {
         const d = device as Device | null;
         if (!d) return reply(id, { isError: true, content: [{ type: 'text', text: failed ?? 'Gila Hub did not start.' }] });
         try {
-          let result = await tool.run(d.hub, params?.arguments ?? {}, { session: d.session });
+          let result = await tool.run(d.hub, params?.arguments ?? {}, { session: d.session, news: tell ?? undefined });
           if (tool.writes) {
             const ok = await sent(d);
             // Its reminders, on the relay now: they come on time with no app opened.
@@ -96,6 +99,8 @@ async function serve(): Promise<void> {
     await chain;
     const d = device as Device | null;
     if (d) {
+      // What my person hasn't heard yet goes now, before this stops.
+      await (tell as News | null)?.flush();
       await sent(d, 3000);
       d.sync.stop();
     }

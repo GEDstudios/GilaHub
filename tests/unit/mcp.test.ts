@@ -99,4 +99,38 @@ describe("Claude's connector", () => {
     tool('update_task').run(guy, { id: task.id, remind_minutes_before: null });
     expect(guy.item(task.id)?.nag).toBeNull();
   });
+
+  it('adds as New in the app does: the folder’s template, an ask that tells my person, stars and filters', async () => {
+    const guy = await person('guy');
+    const hila = await person('hila');
+    guy.upsertMember('guy', { name: 'Guy', color: 'lilac', createdAt: 1 });
+    hila.upsertMember('hila', { name: 'Hila', color: 'pink', createdAt: 2 });
+    sync(guy, hila);
+    const bills = guy.createList({ name: 'Bills' });
+    guy.setListTemplate(bills, { remind: 0, dueIn: 1, notes: 'Pay from the joint account', steps: ['Check the amount', 'Pay'], urgent: true });
+    const heard: string[] = [];
+    const ctx = {
+      session: undefined as never,
+      news: { asked: (id: string, to: string | null | undefined) => heard.push(`asked ${guy.item(id)?.title} of ${to}`), ticked: (id: string) => heard.push(`ticked ${guy.item(id)?.title}`), sentBack: () => heard.push('back'), flush: async () => {} },
+    };
+    const { task } = tool('add_task').run(guy, { folder_id: bills, title: 'Electricity', assignee: 'partner', needs_ok: true }, ctx) as { task: { id: string } };
+    const it = guy.item(task.id)!;
+    expect(it).toMatchObject({ remind: 0, urgent: true, notes: 'Pay from the joint account', assignee: 'hila', needsOk: true, requestedBy: 'guy' });
+    expect(it.due).toBeTruthy();
+    expect(guy.childrenOf(task.id).map((c) => c.title)).toEqual(['Check the amount', 'Pay']);
+    expect(heard).toEqual(['asked Electricity of hila']);
+    // Said outright wins over the template; and without it, none of it.
+    const plain = tool('add_task').run(guy, { folder_id: bills, title: 'Water', use_template: false }, ctx) as { task: { id: string } };
+    expect(guy.item(plain.task.id)?.urgent).toBe(false);
+    expect(guy.item(plain.task.id)?.notes).toBeFalsy();
+    // A repeating ask never waits for an OK.
+    const rep = tool('add_task').run(guy, { folder_id: bills, title: 'Rent', assignee: 'partner', needs_ok: true, repeat: { type: 'monthdays', days: [1] } }, ctx) as { task: { id: string } };
+    expect(guy.item(rep.task.id)?.needsOk).toBeFalsy();
+    // Stars, and the filters that find asks and stars.
+    tool('star').run(guy, { id: task.id, on: true });
+    expect((tool('list_tasks').run(guy, { starred: true }) as { tasks: Array<{ title: string }> }).tasks.map((t) => t.title)).toEqual(['Electricity']);
+    expect((tool('list_tasks').run(guy, { requests: 'asked_by_me', top_level_only: true }) as { tasks: Array<{ title: string }> }).tasks.map((t) => t.title).sort()).toEqual(['Electricity', 'Rent']);
+    tool('complete_task').run(guy, { id: plain.task.id }, ctx);
+    expect(heard).toContain('ticked Water');
+  });
 });

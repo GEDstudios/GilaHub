@@ -2,6 +2,9 @@ import type { Hub, ItemVisibility, NewItem, Undo } from '../src/core/hub';
 import type { Item, List, ListView, RepeatRule, TaskTemplate, ThingColor, Visibility } from '../src/core/model';
 import { storeAt } from '../src/core/replay';
 import type { Session } from '../src/core/session';
+import { addDays, today } from '../src/core/dates';
+import { applyTemplate, startFromTemplate } from '../src/app/template';
+import type { News } from './news';
 
 /**
  * What Claude may do with the hub: read folders and tasks, and change them through the Hub, the
@@ -10,11 +13,16 @@ import type { Session } from '../src/core/session';
  */
 
 type Json = Record<string, unknown>;
+/** What a tool may need beyond the hub: the session (to read the log), and how to tell my person. */
+export interface Ctx {
+  session: Session;
+  news?: News;
+}
 export interface Tool {
   name: string;
   description: string;
   inputSchema: Json;
-  run(hub: Hub, args: Json, ctx?: { session: Session }): unknown;
+  run(hub: Hub, args: Json, ctx?: Ctx): unknown;
   writes?: boolean;
 }
 
@@ -47,6 +55,17 @@ function folderPath(hub: Hub, listId: string): string {
   return [...hub.listPath(listId), hub.list(listId)].map((l) => l?.name ?? '?').join(' / ');
 }
 
+/** My Highlights (the ☆ on a task or a folder): my own preferences, kept in my personal scope (app/userPrefs.ts). */
+const prefsId = (hub: Hub) => `prefs:${hub.meId}`;
+function starred(hub: Hub): string[] {
+  const q = (hub.store.get('settings', prefsId(hub)) as { quick?: string[] } | undefined)?.quick;
+  return Array.isArray(q) ? q : [];
+}
+function setStarred(hub: Hub, ids: string[]): void {
+  if (!hub.store.record('settings', prefsId(hub))) hub.store.init('settings', prefsId(hub), `p:${hub.meId}`);
+  hub.store.mutate('settings', prefsId(hub), { quick: ids } as never);
+}
+
 /** A task as Claude reads it: plain names, nothing left unset. */
 function taskOut(hub: Hub, it: Item, full = false): Json {
   const out: Json = {
@@ -67,6 +86,7 @@ function taskOut(hub: Hub, it: Item, full = false): Json {
     ...(hub.copies(it).length ? { also_in: hub.copies(it).map((c) => folderPath(hub, c.listId)) } : {}),
     ...(it.paused ? { paused: true } : {}),
     ...(it.urgent ? { urgent: true } : {}),
+    ...(starred(hub).includes(it.id) ? { starred: true } : {}),
     ...(it.assignee ? { assignee: who(hub, it.assignee) } : {}),
     ...(it.needsOk ? { needs_ok_from: name(hub, it.requestedBy) } : {}),
     ...(it.submittedAt ? { waiting_for_ok: true } : {}),
@@ -85,7 +105,7 @@ function taskOut(hub: Hub, it: Item, full = false): Json {
     out.history = hub
       .logsFor(it.id)
       .slice(-20)
-      .map((l) => ({ kind: l.kind, at: new Date(l.at).toISOString(), by: name(hub, l.by) }));
+      .map((l) => ({ id: l.id, kind: l.kind, at: new Date(l.at).toISOString(), by: name(hub, l.by), ...(l.thankedBy ? { thanked: true } : {}) }));
   }
   return out;
 }
@@ -102,6 +122,9 @@ function folderOut(hub: Hub, l: List): Json {
     ...(l.personal ? { personal_todo: true } : {}),
     ...(l.shopRoot ? { shopping: true } : {}),
     ...(l.description ? { description: l.description } : {}),
+    ...(starred(hub).includes(l.id) ? { starred: true } : {}),
+    ...(l.template ? { template: l.template } : {}),
+    ...(l.shows?.length ? { shows_tasks_from: l.shows.map((id) => hub.list(id)?.name ?? id) } : {}),
     open_tasks: items.filter((i) => !i.done).length,
     done_tasks: items.filter((i) => i.done).length,
   };
@@ -139,6 +162,12 @@ function assigneeOf(hub: Hub, v: unknown): Item['assignee'] {
 }
 
 const VIS: ItemVisibility[] = ['ours', 'mine', 'private'];
+
+/** A template's "who sees it" as a new task's: "theirs" is Mine, my person's. */
+function tplVis(hub: Hub, v: NonNullable<TaskTemplate['visibility']>): Pick<NewItem, 'visibility' | 'owner'> {
+  if (v === 'theirs') return hub.partner() ? { visibility: 'mine', owner: hub.partner()!.id } : {};
+  return { visibility: v };
+}
 function visOf(v: unknown): ItemVisibility | undefined {
   if (v === undefined) return undefined;
   if (!VIS.includes(v as ItemVisibility)) throw new Error(`visibility is one of ${VIS.join(', ')}`);
@@ -270,6 +299,11 @@ export const TOOLS: Tool[] = [
         undated: { type: 'boolean', description: 'Only tasks with no due day.' },
         assignee: { type: 'string', description: '"me", "partner", "both", or a name.' },
         urgent: { type: 'boolean' },
+        tag: { type: 'string', description: 'Only tasks with this tag (name or id).' },
+        ongoing: { type: 'boolean', description: 'Only tasks in Ongoing.' },
+        requests: { type: 'string', enum: ['asked_by_me', 'asked_of_me', 'waiting_for_my_ok'], description: 'Asks between us: what I asked my person for, what they asked of me, or what they did that waits for my OK.' },
+        starred: { type: 'boolean', description: 'Only my Highlights.' },
+        include_cleared: { type: 'boolean', description: 'With status done or all: also tasks cleared away after being done (the history).' },
         query: { type: 'string', description: 'Words in the title or notes (forgiving of typos).' },
         top_level_only: { type: 'boolean' },
         limit: { type: 'number', description: 'Default 300.' },
@@ -280,9 +314,21 @@ export const TOOLS: Tool[] = [
       const status = (a.status as string) ?? 'open';
       const who = a.assignee !== undefined ? assigneeOf(hub, a.assignee) : undefined;
       let items = a.query ? hub.search(String(a.query), 500) : hub.store.all('item');
+      const tag = a.tag ? (hub.tags().find((t) => t.id === a.tag || t.name.toLowerCase() === String(a.tag).toLowerCase())?.id ?? String(a.tag)) : null;
+      const stars = new Set(starred(hub));
+      const me = hub.meId;
+      const asks: Record<string, (it: Item) => boolean> = {
+        asked_by_me: (it) => it.requestedBy === me && !!it.assignee && it.assignee !== me,
+        asked_of_me: (it) => it.assignee === me && !!it.requestedBy && it.requestedBy !== me,
+        waiting_for_my_ok: (it) => it.requestedBy === me && !!it.submittedAt && !it.done,
+      };
       items = items.filter(
         (it) =>
-          live(hub, it) &&
+          (a.include_cleared ? !it.deleted && hub.isLive(it.listId) : live(hub, it)) &&
+          (!tag || hub.tagsOf(it).includes(tag)) &&
+          (a.ongoing === undefined || !!it.ongoingAt === a.ongoing) &&
+          (!a.requests || (asks[String(a.requests)]?.(it) ?? false)) &&
+          (a.starred === undefined || stars.has(it.id) === a.starred) &&
           (!folders || folders.has(it.listId)) &&
           (status === 'all' || (status === 'done') === it.done) &&
           (!a.due_before || (!!it.due && it.due <= String(a.due_before))) &&
@@ -313,33 +359,65 @@ export const TOOLS: Tool[] = [
         folder_id: { type: 'string' },
         title: { type: 'string' },
         parent_id: { type: 'string', description: 'Make it a subtask of this task.' },
-        visibility: { type: 'string', enum: VIS, description: '"ours" (default in a shared folder), "mine" (seen by both, mine), "private" (only me).' },
+        visibility: { type: 'string', enum: VIS, description: '"ours" (default in a shared folder), "mine" (seen by both, mine), "private" (only me). A subtask takes its parent\'s.' },
         tags: { type: 'array', items: { type: 'string' } },
+        color: { type: 'string', enum: ['lemon', 'pink', 'lilac', 'sky', 'mint', 'amber', 'peach', 'aqua', 'powder', 'gray', 'white'] },
+        before_id: { type: 'string', description: 'Put it just before this sibling (default: last).' },
+        stock: { type: 'number', description: 'Keep it stocked: how many we have (then it is counted, never ticked).' },
+        buy_at: { type: 'number' },
+        ongoing: { type: 'boolean', description: 'Straight into Ongoing.' },
+        starred: { type: 'boolean', description: 'Into my Highlights.' },
+        use_template: { type: 'boolean', description: 'Start from the folder\'s task template, as the app does (default true): what you leave out comes from it, and its note and subtasks are added.' },
         ...dateProps,
       },
       required: ['folder_id', 'title'],
     },
-    run: (hub, a) => {
+    run: (hub, a, ctx) => {
       const list = mustList(hub, a.folder_id);
-      if (a.parent_id) mustItem(hub, a.parent_id);
-      if (a.notify_again && (a.remind_minutes_before == null || !a.due)) throw new Error('notify_again needs a due day and a reminder (remind_minutes_before).');
+      if (a.parent_id && mustItem(hub, a.parent_id).listId !== list.id) throw new Error('parent_id must be a task in that folder.');
+      if (a.before_id) mustItem(hub, a.before_id);
+      // The folder's template, as New in the app uses it: what's said wins, the rest comes from it.
+      const tpl = a.use_template !== false && list.template ? list.template : null;
+      const given = (k: string) => a[k] !== undefined;
+      const due = given('due') ? dateOf(a.due) ?? null : tpl?.dueIn != null ? addDays(today(), tpl.dueIn) : null;
+      const remind = given('remind_minutes_before') ? remindOf(a.remind_minutes_before) ?? null : (tpl?.remind ?? null);
+      const nag = given('notify_again') ? nagOf(a.notify_again) ?? null : (tpl?.nag ?? null);
+      const repeat = given('repeat') ? repeatOf(a.repeat) ?? null : (tpl?.repeat ?? null);
+      const assignee = given('assignee') ? assigneeOf(hub, a.assignee) : (tpl?.assignee ?? null);
+      if (nag && (remind == null || !due)) throw new Error('notify_again needs a due day and a reminder (remind_minutes_before).');
+      const asking = hub.isRequest(assignee);
+      const tagList = given('tags') ? tagIds(hub, a.tags) : tpl?.tags?.length ? [...new Set([...tpl.tags.filter((t) => !!hub.tag(t)), ...hub.suggestTags(String(a.title), list.id).auto])] : undefined;
       const input: NewItem = {
         title: String(a.title),
         parentId: (a.parent_id as string) ?? null,
         notes: (a.notes as string) ?? null,
-        due: dateOf(a.due) ?? null,
-        dueTime: timeOf(a.due_time) ?? null,
-        remind: remindOf(a.remind_minutes_before) ?? null,
-        repeat: repeatOf(a.repeat) ?? null,
-        nag: nagOf(a.notify_again) ?? null,
-        urgent: !!a.urgent,
-        ...(a.assignee !== undefined ? { assignee: assigneeOf(hub, a.assignee) } : {}),
-        ...(a.needs_ok ? { needsOk: true } : {}),
-        ...(a.visibility ? { visibility: visOf(a.visibility) } : {}),
-        ...(a.tags ? { tags: tagIds(hub, a.tags) } : {}),
+        due,
+        dueTime: given('due_time') ? timeOf(a.due_time) ?? null : due && tpl?.dueTime ? tpl.dueTime : null,
+        remind,
+        nag: remind != null ? nag : null,
+        repeat,
+        urgent: !!a.urgent || !!tpl?.urgent,
+        assignee,
+        // Waiting for my OK is for an ask, and never for a repeating one (as the app has it).
+        needsOk: !!(given('needs_ok') ? a.needs_ok : tpl?.needsOk) && asking && !repeat,
+        ...(a.color ? { color: a.color as Item['color'] } : {}),
+        ...(a.before_id ? { before: String(a.before_id) } : {}),
+        ...(a.visibility ? { visibility: visOf(a.visibility) } : !a.parent_id && tpl?.visibility ? tplVis(hub, tpl.visibility) : {}),
+        ...(tagList ? { tags: tagList } : {}),
       };
       const r = hub.add(list.id, input);
-      keep(`add ${input.title}`, () => hub.delete(r.id));
+      const fresh = r.kind === 'added';
+      const steps: Undo[] = [() => void (fresh ? hub.delete(r.id) : undefined)];
+      if (fresh && tpl) startFromTemplate(hub, r.id, tpl);
+      if (a.stock !== undefined) steps.push(hub.setStock(r.id, { stock: Number(a.stock), ...(a.buy_at !== undefined ? { stockAddAt: Number(a.buy_at) } : {}) }));
+      if (a.ongoing) steps.push(hub.setOngoing(r.id, true));
+      if (a.starred && !starred(hub).includes(r.id)) {
+        const before = starred(hub);
+        setStarred(hub, [...before, r.id]);
+        steps.push(() => setStarred(hub, before));
+      }
+      keep(`add ${input.title}`, () => steps.reverse().forEach((u) => u()));
+      if (fresh && asking) ctx?.news?.asked(r.id, assignee);
       return { result: r.kind, task: taskOut(hub, hub.item(r.id)!) };
     },
   },
@@ -352,7 +430,7 @@ export const TOOLS: Tool[] = [
       properties: { id: { type: 'string' }, title: { type: 'string' }, color: { type: ['string', 'null'], description: 'Its own colour (lemon, pink, lilac, sky, mint, amber, peach, aqua, powder, gray, white); null: as it comes.' }, tags: { type: 'array', items: { type: 'string' } }, paused: { type: 'boolean', description: 'Pause a repeating task (seasonal).' }, ...dateProps },
       required: ['id'],
     },
-    run: (hub, a) => {
+    run: (hub, a, ctx) => {
       const it = mustItem(hub, a.id);
       const f: Partial<Item> = {};
       if (a.title !== undefined) f.title = String(a.title);
@@ -374,8 +452,11 @@ export const TOOLS: Tool[] = [
       if (a.assignee !== undefined || a.needs_ok !== undefined) {
         const before = it.assignee ?? null;
         const ok = !!it.needsOk;
-        hub.assign(it.id, a.assignee !== undefined ? assigneeOf(hub, a.assignee) : before, { needsOk: a.needs_ok !== undefined ? !!a.needs_ok : ok });
+        const to = a.assignee !== undefined ? assigneeOf(hub, a.assignee) : before;
+        hub.assign(it.id, to, { needsOk: (a.needs_ok !== undefined ? !!a.needs_ok : ok) && hub.isRequest(to) && !(f.repeat ?? it.repeat) });
         steps.push(() => hub.assign(it.id, before, { needsOk: ok }));
+        // Newly asked of my person: they hear it, as from the app.
+        if (to !== before) ctx?.news?.asked(it.id, to);
       }
       if (a.tags !== undefined) steps.push(hub.setTags(it.id, tagIds(hub, a.tags)!));
       if (a.paused !== undefined) steps.push(hub.setPaused(it.id, !!a.paused));
@@ -387,15 +468,31 @@ export const TOOLS: Tool[] = [
     name: 'complete_task',
     description: 'Tick a task done (done:true) or open it again (done:false). A repeating task moves on to its next time.',
     writes: true,
-    inputSchema: { type: 'object', properties: { id: { type: 'string' }, done: { type: 'boolean', description: 'Default true.' } }, required: ['id'] },
-    run: (hub, a) => {
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        done: { type: 'boolean', description: 'Default true.' },
+        on_date: { type: 'string', description: 'A repeating task: done on this day (YYYY-MM-DD; yesterday, say), counted from then.' },
+        with_subtasks: { type: 'boolean', description: 'Tick its open subtasks too.' },
+      },
+      required: ['id'],
+    },
+    run: (hub, a, ctx) => {
       const it = mustItem(hub, a.id);
+      if (a.on_date !== undefined) {
+        if (!it.repeat) throw new Error('on_date is for a repeating task.');
+        keep(`done ${it.title}`, hub.completeRepeating(it.id, dateOf(a.on_date)!));
+        ctx?.news?.ticked(it.id);
+        return { note: 'Done for that day; it moved on to its next time.', task: taskOut(hub, hub.item(it.id)!) };
+      }
       if (it.stock != null) throw new Error('A kept-stocked thing is never ticked: it is counted. Use set_stock.');
       const want = a.done ?? true;
       if (!it.repeat && it.done === want) return { unchanged: true, task: taskOut(hub, it) };
       if (it.repeat && !want) throw new Error('A repeating task is never left ticked: it already moved on to its next time.');
       const kind = hub.tickKind(it);
-      keep(`tick ${it.title}`, hub.toggle(it.id));
+      keep(`tick ${it.title}`, hub.toggle(it.id, { withChildren: !!a.with_subtasks }));
+      if (want) ctx?.news?.ticked(it.id);
       const said: Record<string, string> = {
         submit: 'Marked as done; it waits for the OK of whoever asked.',
         confirm: 'OK given: it counts as done.',
@@ -411,7 +508,12 @@ export const TOOLS: Tool[] = [
     writes: true,
     inputSchema: {
       type: 'object',
-      properties: { id: { type: 'string' }, folder_id: { type: 'string' }, parent_id: { type: ['string', 'null'] } },
+      properties: {
+        id: { type: 'string' },
+        folder_id: { type: 'string' },
+        parent_id: { type: ['string', 'null'] },
+        apply_template: { type: 'boolean', description: 'Moving into a folder with a task template: give it what the template sets (the app asks this on a move).' },
+      },
       required: ['id'],
     },
     run: (hub, a) => {
@@ -420,7 +522,11 @@ export const TOOLS: Tool[] = [
       if (a.folder_id) mustList(hub, a.folder_id);
       const parent = a.parent_id ? mustItem(hub, a.parent_id) : null;
       hub.move(it.id, { listId: (a.folder_id as string) ?? parent?.listId ?? it.listId, ...(a.parent_id !== undefined ? { parentId: (a.parent_id as string) ?? null } : {}) });
-      keep(`move ${it.title}`, () => hub.move(it.id, from));
+      const tplUndo = a.apply_template && a.folder_id ? applyTemplate(hub, it.id, String(a.folder_id)) : null;
+      keep(`move ${it.title}`, () => {
+        tplUndo?.();
+        hub.move(it.id, from);
+      });
       return taskOut(hub, hub.item(it.id)!);
     },
   },
@@ -708,9 +814,12 @@ function MORE(): Tool[] {
       description: 'For a request I asked for and that waits for my OK: confirm it (ok) or send it back ("Not yet").',
       writes: true,
       inputSchema: { type: 'object', properties: { id: { type: 'string' }, answer: { type: 'string', enum: ['ok', 'not_yet'] } }, required: ['id', 'answer'] },
-      run: (hub, a) => {
+      run: (hub, a, ctx) => {
         const it = mustItem(hub, a.id);
+        if (!it.submittedAt || it.requestedBy !== hub.meId) throw new Error('That isn’t one waiting for my OK (see list_tasks requests: waiting_for_my_ok).');
         keep(`${a.answer} ${it.title}`, a.answer === 'ok' ? hub.confirm(it.id) : hub.sendBack(it.id));
+        // "Not yet" reaches whoever did it, as from the app.
+        if (a.answer !== 'ok') ctx?.news?.sentBack(it);
         return taskOut(hub, hub.item(it.id)!);
       },
     },
@@ -735,6 +844,35 @@ function MORE(): Tool[] {
         const r = hub.addShopping(listId, String(a.text), { urgent: !!a.urgent });
         keep(`buy ${String(a.text)}`, r.kind === 'added' ? () => void hub.delete(r.id) : () => {});
         return { result: r.kind, task: taskOut(hub, hub.item(r.id)!) };
+      },
+    },
+    {
+      name: 'star',
+      description: 'Put a task or a folder in my Highlights (on: true), or take it out.',
+      writes: true,
+      inputSchema: { type: 'object', properties: { id: { type: 'string' }, on: { type: 'boolean' } }, required: ['id', 'on'] },
+      run: (hub, a) => {
+        const id = String(a.id);
+        if (!hub.item(id) && !hub.list(id)) throw new Error('No task or folder with that id.');
+        const before = starred(hub);
+        setStarred(hub, a.on ? [...before.filter((x) => x !== id), id] : before.filter((x) => x !== id));
+        keep(`star ${id}`, () => setStarred(hub, before));
+        return { highlights: starred(hub).map((x) => hub.item(x)?.title ?? hub.list(x)?.name ?? x) };
+      },
+    },
+    {
+      name: 'thank',
+      description: 'A ♡ for something my person did: the history id from get_task (history[].id).',
+      writes: true,
+      inputSchema: { type: 'object', properties: { history_id: { type: 'string' } }, required: ['history_id'] },
+      run: (hub, a) => {
+        const log = hub.store.get('log', String(a.history_id));
+        if (!log) throw new Error('No such history entry. See get_task.');
+        if (log.by === hub.meId) throw new Error('That one is mine: thanks are for what my person did.');
+        const was = { thankedBy: log.thankedBy ?? null, thankedAt: log.thankedAt ?? null };
+        hub.thank(log.id);
+        keep('thanks', () => hub.store.mutate('log', log.id, was));
+        return { thanked: hub.member(log.by)?.name ?? log.by, for: log.name ?? hub.item(log.itemId)?.title };
       },
     },
     {

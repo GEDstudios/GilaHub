@@ -57,8 +57,18 @@ connects.
 | `undo` | Takes back Claude's last change (again to go further) |
 | `my_runs`, `undo_last_run` | Claude's runs of changes; take back the last one (or several) at once |
 
-Everything a person does with tasks and folders, then; not Settings (names, colours of people,
-notifications, devices, backups), and not sticky notes, photos or ideas.
+| `star`, `thank` | My Highlights (☆ on a task or folder); a ♡ for what my person did |
+
+It works as New and a tick do in the app: a task added to a folder with a task template starts
+from it (what Claude says wins; `use_template: false` skips it), and moving one into such a folder
+can take it on (`apply_template`). My person hears what Claude does as they'd hear it from me: an
+ask ("Guy asks"), their ask done ("Guy did it", "OK?"), "not yet", and what's added and ticked
+(gathered into one note as the app does). `list_tasks` finds by tag, Ongoing, stars, asks between
+us, and what's been cleared.
+
+Not included: Settings (people, notifications, devices, backups), how my bar and Today are
+arranged (pins, saved filters, Edit Today), sticky notes, photos and ideas, and the "urgent while
+you're on it" ping (it needs the app open on that folder).
 
 ## Taking back a run of changes
 
