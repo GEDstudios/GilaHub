@@ -60,6 +60,11 @@ function taskOut(hub: Hub, it: Item, full = false): Json {
     ...(it.dueTime ? { due_time: it.dueTime } : {}),
     ...(it.remind != null ? { remind_minutes_before: it.remind } : {}),
     ...(it.repeat ? { repeat: it.repeat } : {}),
+    ...(it.nag ? { notify_again: it.nag } : {}),
+    ...(it.color ? { color: it.color } : {}),
+    ...(it.assignee === 'turns' && it.turn ? { whose_turn: name(hub, it.turn) } : {}),
+    ...(it.sentBackAt ? { sent_back_by: name(hub, it.sentBackBy) } : {}),
+    ...(hub.copies(it).length ? { also_in: hub.copies(it).map((c) => folderPath(hub, c.listId)) } : {}),
     ...(it.paused ? { paused: true } : {}),
     ...(it.urgent ? { urgent: true } : {}),
     ...(it.assignee ? { assignee: who(hub, it.assignee) } : {}),
@@ -187,6 +192,22 @@ function repeatOf(v: unknown): RepeatRule | null | undefined {
   throw new Error('That repeat isn’t one the app knows. ' + repeatSchema.description);
 }
 
+/**
+ * "Notify again until done": a rhythm for the notification only (the task doesn't repeat). The
+ * repeat shapes, or every so many minutes; the app keeps minutes as "every day" plus `mins`, so an
+ * older phone still nags, only more slowly.
+ */
+function nagOf(v: unknown): RepeatRule | null | undefined {
+  if (v === undefined || v === null) return v as null | undefined;
+  const r = v as Record<string, unknown>;
+  if (r?.type === 'interval' && r.mins !== undefined) {
+    if (!Number.isInteger(r.mins) || (r.mins as number) < 5 || (r.mins as number) >= 1440) throw new Error('notify_again mins is a whole number from 5 to 1439.');
+    return { type: 'interval', every: 1, unit: 'day', from: 'schedule', mins: r.mins as number };
+  }
+  if (r?.type === 'interval' && r.from === undefined) return repeatOf({ ...r, from: 'schedule' });
+  return repeatOf(v);
+}
+
 const repeatSchema = {
   description:
     'How it repeats. {type:"interval", every:N, unit:"day"|"week"|"month"|"year", from:"done"|"schedule"} ("done" counts from when it was last done), {type:"weekdays", days:[0-6 with 0=Sunday], every?:N weeks}, or {type:"monthdays", days:[1-31, or -1 for the last day]}. null stops it repeating.',
@@ -198,6 +219,11 @@ const dateProps = {
   due_time: { type: ['string', 'null'], description: 'Time of day, HH:mm (24h). null clears it.' },
   remind_minutes_before: { type: ['number', 'null'], description: 'Remind this many minutes before (0 = at the time). null: no reminder. Needs a due day.' },
   repeat: repeatSchema,
+  notify_again: {
+    type: ['object', 'null'],
+    description:
+      'Notify again until it is done, on this rhythm: the notification repeats, the task does not (ticking it ends it). Needs a reminder (remind_minutes_before). Shapes as repeat: {type:"weekdays", days:[1,3,4]} for Mon/Wed/Thu, {type:"interval", every:2, unit:"day"}, {type:"monthdays", days:[1,15]}, or {type:"interval", mins:30} for every 30 minutes. null stops it.',
+  },
   urgent: { type: 'boolean' },
   notes: { type: ['string', 'null'] },
   assignee: { type: ['string', 'null'], description: '"me", "partner", "both", "turns", a member\'s name, or null for nobody in particular.' },
@@ -296,6 +322,7 @@ export const TOOLS: Tool[] = [
     run: (hub, a) => {
       const list = mustList(hub, a.folder_id);
       if (a.parent_id) mustItem(hub, a.parent_id);
+      if (a.notify_again && (a.remind_minutes_before == null || !a.due)) throw new Error('notify_again needs a due day and a reminder (remind_minutes_before).');
       const input: NewItem = {
         title: String(a.title),
         parentId: (a.parent_id as string) ?? null,
@@ -304,6 +331,7 @@ export const TOOLS: Tool[] = [
         dueTime: timeOf(a.due_time) ?? null,
         remind: remindOf(a.remind_minutes_before) ?? null,
         repeat: repeatOf(a.repeat) ?? null,
+        nag: nagOf(a.notify_again) ?? null,
         urgent: !!a.urgent,
         ...(a.assignee !== undefined ? { assignee: assigneeOf(hub, a.assignee) } : {}),
         ...(a.needs_ok ? { needsOk: true } : {}),
@@ -317,11 +345,11 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'update_task',
-    description: 'Change a task: its title, notes, due day and time, reminder, repeat, urgency, who it is for, tags. Leave out what stays.',
+    description: 'Change a task: its title, notes, due day and time, reminder, notify again until done, repeat, urgency, colour, who it is for, tags. Leave out what stays.',
     writes: true,
     inputSchema: {
       type: 'object',
-      properties: { id: { type: 'string' }, title: { type: 'string' }, tags: { type: 'array', items: { type: 'string' } }, paused: { type: 'boolean', description: 'Pause a repeating task (seasonal).' }, ...dateProps },
+      properties: { id: { type: 'string' }, title: { type: 'string' }, color: { type: ['string', 'null'], description: 'Its own colour (lemon, pink, lilac, sky, mint, amber, peach, aqua, powder, gray, white); null: as it comes.' }, tags: { type: 'array', items: { type: 'string' } }, paused: { type: 'boolean', description: 'Pause a repeating task (seasonal).' }, ...dateProps },
       required: ['id'],
     },
     run: (hub, a) => {
@@ -333,7 +361,14 @@ export const TOOLS: Tool[] = [
       if (a.due_time !== undefined) f.dueTime = timeOf(a.due_time);
       if (a.remind_minutes_before !== undefined) f.remind = remindOf(a.remind_minutes_before);
       if (a.repeat !== undefined) f.repeat = repeatOf(a.repeat);
+      if (a.notify_again !== undefined) f.nag = nagOf(a.notify_again);
+      // Stopping the reminder stops its "again" too (as the app does); "again" alone needs one.
+      if (f.remind === null) f.nag = null;
+      const remindAfter = f.remind !== undefined ? f.remind : it.remind;
+      const dueAfter = f.due !== undefined ? f.due : it.due;
+      if (f.nag && (remindAfter == null || !dueAfter)) throw new Error('notify_again needs a due day and a reminder (remind_minutes_before).');
       if (a.urgent !== undefined) f.urgent = !!a.urgent;
+      if (a.color !== undefined) f.color = (a.color as Item['color']) ?? null;
       const steps: Undo[] = [];
       if (Object.keys(f).length) steps.push(hub.updateItem(it.id, f));
       if (a.assignee !== undefined || a.needs_ok !== undefined) {

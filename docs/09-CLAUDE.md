@@ -48,7 +48,7 @@ connects.
 | `list_folders` | Every folder, nested, with open and done counts |
 | `list_tasks` | Filter by folder (and the ones inside it), open/done, due before/after, undated, whose, urgent, words |
 | `get_task` | One task with its subtasks and history |
-| `add_task`, `update_task` | Title, notes, due day and time, reminder, repeat, urgent, whose, tags, privacy |
+| `add_task`, `update_task` | Title, notes, due day and time, reminder, notify again until done (on set days, or every so many minutes), repeat, urgent, colour, whose, tags, privacy |
 | `complete_task`, `move_task`, `delete_task`, `set_task_privacy`, `create_folder` | As in the app |
 | `update_folder`, `delete_folder`, `set_folder_template`, `show_folder_in` | Rename, recolour, icon, archive, privacy, nest, reorder, view; delete; how new tasks start; show another folder's tasks |
 | `reorder_task`, `duplicate_task`, `also_in`, `remove_copy` | Order, copies, the same task in two places |

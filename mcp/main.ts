@@ -50,7 +50,7 @@ async function serve(): Promise<void> {
           capabilities: { tools: {} },
           serverInfo: { name: 'gila-hub', version: VERSION },
           instructions:
-            "Gila Hub is a shared to-do app for a household of two. Call `household` first to learn who you act as and today's date. Ids come from list_folders and list_tasks. Every change syncs to both people's phones at once; say what you changed, and use `undo` if asked to take it back. Never guess an id.",
+            "Gila Hub is a shared to-do app for a household of two. Call `household` first to learn who you act as and today's date. Ids come from list_folders and list_tasks. A task's repeat makes the task itself come back; notify_again repeats only its notification until it's done (what people usually mean by \"remind me every Monday\"). Every change syncs to both people's phones at once; say what you changed, and use `undo` if asked to take it back. Never guess an id.",
         });
       case 'ping':
         return reply(id, {});

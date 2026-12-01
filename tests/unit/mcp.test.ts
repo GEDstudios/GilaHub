@@ -77,4 +77,26 @@ describe("Claude's connector", () => {
     guy.setStock(flour, { stock: 3 });
     expect(() => tool('complete_task').run(guy, { id: flour })).toThrow(/set_stock/);
   });
+
+  it('notifies again on set days without making the task repeat (notify_again, the app’s nag)', async () => {
+    const guy = await person('guy');
+    const hila = await person('hila');
+    guy.upsertMember('guy', { name: 'Guy', color: 'lilac', createdAt: 1 });
+    hila.upsertMember('hila', { name: 'Hila', color: 'pink', createdAt: 2 });
+    sync(guy, hila);
+    const home = guy.createList({ name: 'Us' });
+    const parent = guy.add(home, { title: 'Day off', due: '2026-11-26', remind: 0, nag: { type: 'weekdays', days: [1, 3, 4] } }).id;
+    // Claude sees it on the parent...
+    expect((tool('get_task').run(guy, { id: parent }) as { notify_again: unknown }).notify_again).toEqual({ type: 'weekdays', days: [1, 3, 4] });
+    // ...and sets the same on a subtask: Mon/Wed/Thu, no repeat.
+    const { task } = tool('add_task').run(guy, { folder_id: home, parent_id: parent, title: 'Ask them', assignee: 'Hila', due: '2026-12-02', remind_minutes_before: 0, notify_again: { type: 'weekdays', days: [4, 1, 3] } }) as { task: { id: string } };
+    expect(guy.item(task.id)).toMatchObject({ nag: { type: 'weekdays', days: [1, 3, 4] }, repeat: null, assignee: 'hila' });
+    // Every 30 minutes, the app's way.
+    tool('update_task').run(guy, { id: task.id, notify_again: { type: 'interval', mins: 30 } });
+    expect(guy.item(task.id)?.nag).toEqual({ type: 'interval', every: 1, unit: 'day', from: 'schedule', mins: 30 });
+    // No reminder, no "again".
+    expect(() => tool('add_task').run(guy, { folder_id: home, title: 'x', due: '2026-12-02', notify_again: { type: 'weekdays', days: [1] } })).toThrow(/reminder/);
+    tool('update_task').run(guy, { id: task.id, remind_minutes_before: null });
+    expect(guy.item(task.id)?.nag).toBeNull();
+  });
 });
