@@ -40,4 +40,25 @@ describe("Claude's connector", () => {
     expect(guy.item(task.id)).toMatchObject({ done: false, urgent: false });
     expect(() => tool('update_task').run(guy, { id: task.id, due: 'tomorrow' })).toThrow(/YYYY-MM-DD/);
   });
+
+  it('works folders as a person does: rename, nest, reorder, template, delete, each undoable', async () => {
+    const guy = await person('guy');
+    guy.upsertMember('guy', { name: 'Guy', color: 'lilac', createdAt: 1 });
+    const home = guy.createList({ name: 'Home' });
+    const work = guy.createList({ name: 'Work' });
+    tool('update_folder').run(guy, { id: work, name: 'Office', parent_id: home, color: 'mint' });
+    expect(guy.list(work)).toMatchObject({ name: 'Office', parentId: home, color: 'mint' });
+    tool('undo').run(guy, {});
+    expect(guy.list(work)).toMatchObject({ name: 'Work', parentId: null });
+    const a = guy.add(home, { title: 'A' }).id;
+    const b = guy.add(home, { title: 'B' }).id;
+    expect((tool('reorder_task').run(guy, { id: b, before_id: a }) as { order: string[] }).order).toEqual(['B', 'A']);
+    tool('set_ongoing').run(guy, { id: a, on: true });
+    expect(guy.item(a)?.ongoingAt).toBeTruthy();
+    tool('delete_folder').run(guy, { id: home });
+    expect(guy.list(home)).toBeUndefined();
+    tool('undo').run(guy, {});
+    expect(guy.list(home)?.name).toBe('Home');
+    expect(TOOLS.map((t) => t.name)).toContain('undo_last_run');
+  });
 });

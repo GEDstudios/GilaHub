@@ -63,7 +63,7 @@ async function serve(): Promise<void> {
         const d = device as Device | null;
         if (!d) return reply(id, { isError: true, content: [{ type: 'text', text: failed ?? 'Gila Hub did not start.' }] });
         try {
-          let result = tool.run(d.hub, params?.arguments ?? {});
+          let result = await tool.run(d.hub, params?.arguments ?? {}, { session: d.session });
           if (tool.writes) {
             const ok = await sent(d);
             // Its reminders, on the relay now: they come on time with no app opened.

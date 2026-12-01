@@ -82,10 +82,20 @@
 
 .devices__row {
   display: flex;
+  flex-direction: column;
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.devices__line {
+  display: flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: var(--ctl-l);
-  border-bottom: 1px solid var(--line);
+  min-height: var(--ctl-m);
+}
+
+.devices__run {
+  justify-content: space-between;
 }
 
 .devices__name {

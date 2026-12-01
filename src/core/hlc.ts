@@ -31,11 +31,25 @@ export class Clock {
   private state: HlcState;
 
   constructor(
-    readonly node: string,
+    public node: string,
     initial: HlcState = { ms: 0, c: 0 },
     private readonly wall: () => number = () => Date.now(),
   ) {
     this.state = { ...initial };
+  }
+
+  /**
+   * Write as another node for a moment: the same device, signing as something else (Claude's
+   * connector signs its undos apart, so taking back "Claude's changes" never counts them).
+   */
+  as<R>(node: string, fn: () => R): R {
+    const was = this.node;
+    this.node = node;
+    try {
+      return fn();
+    } finally {
+      this.node = was;
+    }
   }
 
   /** Issue a new timestamp for a local event. */

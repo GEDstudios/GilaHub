@@ -50,7 +50,28 @@ connects.
 | `get_task` | One task with its subtasks and history |
 | `add_task`, `update_task` | Title, notes, due day and time, reminder, repeat, urgent, whose, tags, privacy |
 | `complete_task`, `move_task`, `delete_task`, `set_task_privacy`, `create_folder` | As in the app |
+| `update_folder`, `delete_folder`, `set_folder_template`, `show_folder_in` | Rename, recolour, icon, archive, privacy, nest, reorder, view; delete; how new tasks start; show another folder's tasks |
+| `reorder_task`, `duplicate_task`, `also_in`, `remove_copy` | Order, copies, the same task in two places |
+| `snooze_task`, `set_ongoing`, `set_stock`, `answer_request`, `clear_done`, `add_shopping` | Put off / later / skip, Ongoing, kept stocked, OK or Not yet, Clear, things to buy |
+| `list_tags`, `edit_tag` | Our tags: make, rename, delete |
 | `undo` | Takes back Claude's last change (again to go further) |
+| `undo_last_run` | Takes back everything of Claude's last run at once |
+
+Everything a person does with tasks and folders, then; not Settings (names, colours of people,
+notifications, devices, backups), and not sticky notes, photos or ideas.
+
+## Taking back a run of changes
+
+A **run** is what Claude changed until it was quiet for 15 minutes. If a run went wrong, take it
+all back at once: ask Claude (`undo_last_run`), or in the app, Settings → **Devices**, where
+Claude's row says what it last changed, with **Undo them**. What Claude made goes, what it deleted
+comes back, what it changed is as it was; anything either of us changed since stays as we left it.
+It reads the log, so it needs the hub online. The toast's Undo puts the run back.
+
+How (`Hub.lastRun`, `Hub.revertRun`): every field carries the clock of the device that wrote it,
+so the fields still standing from Claude's device are its changes; the log read up to just before
+the run says what they were. Claude's own undos are signed apart (its device id + `-u`), and a run
+taken back is marked on my member record (`takenBack`), so the next run starts after it.
 
 Every change goes through the Hub, the same methods the app's screens call, so privacy, twins and
 the log hold, and it reaches both phones at once. In the app it reads as mine.

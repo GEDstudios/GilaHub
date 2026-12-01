@@ -155,6 +155,11 @@ export class Store {
     for (const fn of this.writeWatchers) fn(t, id, before, after, fresh);
   }
 
+  /** Every raw record (deleted ones too, and their per-field clocks): to find who wrote what. */
+  allRecords(): Iterable<EntityRecord> {
+    return this.records.values();
+  }
+
   /** Raw record (including deleted entities) — for undo and debugging. */
   record(t: Table, id: string): EntityRecord | undefined {
     return this.records.get(recKey(t, id));

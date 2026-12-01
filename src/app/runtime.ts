@@ -112,7 +112,7 @@ export async function startRuntime(persistence: Persistence, session: Session): 
         deviceId: session.deviceId,
         memberId: session.memberId,
         keyring: keyring(session),
-        label: deviceLabel(),
+        label: { name: deviceLabel() },
       });
       // Removed from my devices on another of mine: this one forgets the household, as Reset does.
       sync.onRemoved = () => void forget(rt);

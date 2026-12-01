@@ -60,6 +60,8 @@ export interface Member {
   name: string;
   color: LineColor;
   createdAt: number;
+  /** A device's runs of changes taken back up to here (device id → ms): the next run starts after it (Hub.lastRun). */
+  takenBack?: Record<string, number> | null;
   /** Wants a push when the partner starts shopping (default on). */
   shopAlerts?: boolean;
   /** Wants a push when the partner asks for something, or does what I asked (default on). The sender reads it. */

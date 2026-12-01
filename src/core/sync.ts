@@ -13,15 +13,21 @@ interface SyncConfig {
   /** scope → key material (base64url). */
   keyring: Partial<Record<Scope, string>>;
   /** What this device is called in my list of devices ("iPhone", "Claude on studio-mac"), sealed before it's sent. */
-  label?: string;
+  label?: DeviceLabel;
+}
+
+/** A device as it names itself. `kind: 'claude'`: Claude's connector, whose changes can be taken back together. */
+export interface DeviceLabel {
+  name: string;
+  kind?: 'claude';
 }
 
 /** A device's name as the relay keeps it: sealed with the household key, so only we read it. */
-export const sealLabel = (key: string, householdId: string, name: string) => sealJSON(key, { name }, `${householdId}|device`);
-export async function openLabel(key: string, householdId: string, sealed: string | null): Promise<string | null> {
+export const sealLabel = (key: string, householdId: string, label: DeviceLabel) => sealJSON(key, label, `${householdId}|device`);
+export async function openLabel(key: string, householdId: string, sealed: string | null): Promise<DeviceLabel | null> {
   if (!sealed) return null;
   try {
-    return (await openJSON<{ name: string }>(key, sealed, `${householdId}|device`)).name;
+    return await openJSON<DeviceLabel>(key, sealed, `${householdId}|device`);
   } catch {
     return null;
   }

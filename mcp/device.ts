@@ -48,7 +48,7 @@ export async function open(): Promise<Device> {
     deviceId: session.deviceId,
     memberId: session.memberId,
     keyring: keyring(session),
-    label: `Claude on ${hostname().replace(/\.local$/, '')}`,
+    label: { name: `Claude on ${hostname().replace(/\.local$/, '')}`, kind: 'claude' },
   });
   // Removed in the app (Settings → Devices): forget the keys and the copy, and stop.
   sync.onRemoved = () => {

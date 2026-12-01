@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
 import { relativeAgo } from '../../core/dates';
+import { storeAt } from '../../core/replay';
 import { api } from '../../core/session';
 import { openLabel } from '../../core/sync';
 import { useHub, useRt } from '../context';
 import { G } from '../ui/glyphs';
 import { Sheet, useOverlays } from '../ui/overlays';
-import { Choices, IconButton } from '../ui/primitives';
+import { Button, Choices, IconButton } from '../ui/primitives';
 
 interface Row {
   dev: string;
   name: string;
   last: number;
+  claude: boolean;
 }
 
 /**
@@ -31,7 +33,12 @@ export function DevicesSheet({ onAdd, onClose }: { onAdd: () => void; onClose: (
     api<{ devices: Array<{ dev: string; member: string; label: string | null; last: number }> }>(rt.session, 'devices')
       .then(async ({ devices }) => {
         const mine = devices.filter((d) => d.member === hub.meId);
-        const out = await Promise.all(mine.map(async (d) => ({ dev: d.dev, last: d.last, name: (await openLabel(rt.session.householdKey, rt.session.householdId, d.label)) ?? 'A device' })));
+        const out = await Promise.all(
+          mine.map(async (d) => {
+            const label = await openLabel(rt.session.householdKey, rt.session.householdId, d.label);
+            return { dev: d.dev, last: d.last, name: label?.name ?? 'A device', claude: label?.kind === 'claude' };
+          }),
+        );
         if (live) setRows(out.sort((a, b) => b.last - a.last));
       })
       .catch(() => live && setError(true));
@@ -39,6 +46,23 @@ export function DevicesSheet({ onAdd, onClose }: { onAdd: () => void; onClose: (
       live = false;
     };
   }, [rt.session, hub.meId]);
+
+  // Taking back Claude's last run of changes: the log is read up to just before it (online only).
+  const [undoing, setUndoing] = useState<string | null>(null);
+  const takeBack = async (r: Row) => {
+    const run = hub.lastRun([r.dev]);
+    if (!run) return;
+    setUndoing(r.dev);
+    try {
+      const past = await storeAt(rt.session, run.from - 1);
+      const { n, undo } = hub.revertRun(past, run, [r.dev]);
+      toast(n ? `Took back Claude’s ${n === 1 ? 'change' : `${n} changes`}` : 'Nothing of Claude’s left to take back', n ? { undo } : {});
+    } catch {
+      toast('Couldn’t reach your hub. Try again when you’re online.');
+    } finally {
+      setUndoing(null);
+    }
+  };
 
   const remove = (r: Row) => {
     setRows((rs) => rs?.filter((x) => x.dev !== r.dev) ?? null);
@@ -58,13 +82,28 @@ export function DevicesSheet({ onAdd, onClose }: { onAdd: () => void; onClose: (
         <ul className="devices">
           {rows.map((r) => {
             const here = r.dev === rt.session.deviceId;
+            // Claude's: what its last run changed, and a way to take all of it back at once.
+            const run = r.claude ? hub.lastRun([r.dev]) : null;
+            const things = run?.names.length ?? 0;
             return (
               <li key={r.dev} className="devices__row">
-                <span className="devices__name" dir="auto">
-                  {r.name}
+                <span className="devices__line">
+                  <span className="devices__name" dir="auto">
+                    {r.name}
+                  </span>
+                  <span className="devices__meta">{here ? 'This one' : relativeAgo(r.last)}</span>
+                  {here ? null : <IconButton small icon={G.close} label={`Remove ${r.name}`} onClick={() => remove(r)} />}
                 </span>
-                <span className="devices__meta">{here ? 'This one' : relativeAgo(r.last)}</span>
-                {here ? null : <IconButton small icon={G.close} label={`Remove ${r.name}`} onClick={() => remove(r)} />}
+                {run && things ? (
+                  <span className="devices__line devices__run">
+                    <span className="devices__meta" dir="auto">
+                      Last changed {things === 1 ? `“${run.names[0].name}”` : `${things} things`} · {relativeAgo(run.to)}
+                    </span>
+                    <Button quiet small disabled={undoing === r.dev} onClick={() => void takeBack(r)}>
+                      {undoing === r.dev ? 'Taking back…' : 'Undo them'}
+                    </Button>
+                  </span>
+                ) : null}
               </li>
             );
           })}

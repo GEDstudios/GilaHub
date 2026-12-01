@@ -1,5 +1,7 @@
 import type { Hub, ItemVisibility, NewItem, Undo } from '../src/core/hub';
-import type { Item, List, RepeatRule, Visibility } from '../src/core/model';
+import type { Item, List, ListView, RepeatRule, TaskTemplate, ThingColor, Visibility } from '../src/core/model';
+import { storeAt } from '../src/core/replay';
+import type { Session } from '../src/core/session';
 
 /**
  * What Claude may do with the hub: read folders and tasks, and change them through the Hub, the
@@ -12,12 +14,19 @@ export interface Tool {
   name: string;
   description: string;
   inputSchema: Json;
-  run(hub: Hub, args: Json): unknown;
+  run(hub: Hub, args: Json, ctx?: { session: Session }): unknown;
   writes?: boolean;
 }
 
 const undos: Array<{ what: string; undo: Undo }> = [];
 const keep = (what: string, undo: Undo) => undos.push({ what, undo });
+
+/**
+ * Claude's undos are signed apart from its edits (its device id and "-u"): a run of Claude's
+ * changes (Hub.lastRun, Settings → Devices) is what it did, never its taking back.
+ */
+export const undoNode = (hub: Hub) => `${hub.store.deviceId}-u`;
+const asUndo = <R>(hub: Hub, fn: () => R): R => hub.store.batch(() => hub.store.clock.as(undoNode(hub), fn));
 
 // ---------- reading ----------
 
@@ -171,6 +180,7 @@ const dateProps = {
   urgent: { type: 'boolean' },
   notes: { type: ['string', 'null'] },
   assignee: { type: ['string', 'null'], description: '"me", "partner", "both", "turns", a member\'s name, or null for nobody in particular.' },
+  needs_ok: { type: 'boolean', description: 'A request: when the one it is for ticks it, it waits for my OK.' },
 };
 
 // ---------- the tools ----------
@@ -275,6 +285,7 @@ export const TOOLS: Tool[] = [
         repeat: (a.repeat as RepeatRule | null) ?? null,
         urgent: !!a.urgent,
         ...(a.assignee !== undefined ? { assignee: assigneeOf(hub, a.assignee) } : {}),
+        ...(a.needs_ok ? { needsOk: true } : {}),
         ...(a.visibility ? { visibility: visOf(a.visibility) } : {}),
         ...(a.tags ? { tags: tagIds(hub, a.tags) } : {}),
       };
@@ -304,10 +315,11 @@ export const TOOLS: Tool[] = [
       if (a.urgent !== undefined) f.urgent = !!a.urgent;
       const steps: Undo[] = [];
       if (Object.keys(f).length) steps.push(hub.updateItem(it.id, f));
-      if (a.assignee !== undefined) {
+      if (a.assignee !== undefined || a.needs_ok !== undefined) {
         const before = it.assignee ?? null;
-        hub.assign(it.id, assigneeOf(hub, a.assignee));
-        steps.push(() => hub.assign(it.id, before));
+        const ok = !!it.needsOk;
+        hub.assign(it.id, a.assignee !== undefined ? assigneeOf(hub, a.assignee) : before, { needsOk: a.needs_ok !== undefined ? !!a.needs_ok : ok });
+        steps.push(() => hub.assign(it.id, before, { needsOk: ok }));
       }
       if (a.tags !== undefined) steps.push(hub.setTags(it.id, tagIds(hub, a.tags)!));
       if (a.paused !== undefined) steps.push(hub.setPaused(it.id, !!a.paused));
@@ -394,16 +406,287 @@ export const TOOLS: Tool[] = [
       return folderOut(hub, hub.list(id)!);
     },
   },
+  ...MORE(),
+  {
+    name: 'undo_last_run',
+    description:
+      'Take back everything Claude changed in its last run (its changes until it was quiet for 15 minutes), all at once: what it made goes, what it deleted is back, what it changed is as it was. Edits people made since are kept. Use when a batch of changes went wrong.',
+    writes: true,
+    inputSchema: { type: 'object', properties: {} },
+    run: async (hub, _a, ctx) => {
+      const run = hub.lastRun([hub.store.deviceId]);
+      if (!run || !ctx) return { undone: 0, note: 'Nothing of mine to take back.' };
+      const past = await storeAt(ctx.session, run.from - 1);
+      const { n, undo } = asUndo(hub, () => hub.revertRun(past, run, [hub.store.deviceId]));
+      keep('take back my last run', undo);
+      return { undone: n, things: run.names.map((x) => x.name), since: new Date(run.from).toISOString() };
+    },
+  },
   {
     name: 'undo',
     description: 'Take back the last change Claude made in this conversation (repeat to go further back).',
     writes: true,
     inputSchema: { type: 'object', properties: {} },
-    run: () => {
+    run: (hub) => {
       const last = undos.pop();
       if (!last) return { undone: null, note: 'Nothing of mine left to undo.' };
-      last.undo();
+      asUndo(hub, last.undo);
       return { undone: last.what };
     },
   },
 ];
+
+// ---------- everything else a person does with tasks and folders ----------
+
+function MORE(): Tool[] {
+  // Inside, not beside: TOOLS (above) calls this while the module is still loading.
+  const colorProp = { type: 'string', enum: ['lemon', 'pink', 'lilac', 'sky', 'mint', 'amber', 'peach', 'aqua', 'powder', 'gray', 'white'] };
+  return [
+    {
+      name: 'update_folder',
+      description: 'Change a folder: name, description, colour, icon (an emoji), archived, who sees it, where it sits (parent_id, or null for the top), its place among its neighbours (before_id), how it is looked at.',
+      writes: true,
+      inputSchema: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          name: { type: 'string' },
+          description: { type: ['string', 'null'] },
+          color: colorProp,
+          icon: { type: 'string' },
+          archived: { type: 'boolean' },
+          visibility: { type: 'string', enum: ['shared', 'visible', 'private'] },
+          owner: { type: 'string', description: 'For "visible": whose it is ("me", "partner" or a name).' },
+          parent_id: { type: ['string', 'null'] },
+          before_id: { type: ['string', 'null'], description: 'Put it just before this folder (null: last).' },
+          view: { type: 'string', enum: ['list', 'cards', 'tags'] },
+        },
+        required: ['id'],
+      },
+      run: (hub, a) => {
+        const l = mustList(hub, a.id);
+        const was = { ...l };
+        const fields: Partial<List> = {};
+        if (a.name !== undefined) fields.name = String(a.name);
+        if (a.description !== undefined) fields.description = (a.description as string | null) || null;
+        if (a.color !== undefined) fields.color = a.color as ThingColor;
+        if (a.icon !== undefined) fields.icon = String(a.icon);
+        if (a.archived !== undefined) fields.archived = !!a.archived;
+        hub.store.batch(() => {
+          if (Object.keys(fields).length) hub.updateList(l.id, fields as never);
+          if (a.visibility !== undefined || a.owner !== undefined) hub.setListVisibility(l.id, ((a.visibility as Visibility) ?? l.visibility), a.owner !== undefined ? assigneeOf(hub, a.owner) : undefined);
+          if (a.parent_id !== undefined) {
+            if (a.parent_id) mustList(hub, a.parent_id);
+            if (!hub.setListParent(l.id, (a.parent_id as string) ?? null)) throw new Error('A folder can’t go inside itself or its own insides.');
+          }
+          if (a.before_id !== undefined) hub.moveList(l.id, (a.before_id as string) ?? null);
+          if (a.view !== undefined) hub.setListView(l.id, a.view as ListView);
+        });
+        keep(`folder ${l.name}`, () =>
+          hub.store.batch(() => {
+            hub.updateList(l.id, { name: was.name, description: was.description ?? null, color: was.color, icon: was.icon, archived: !!was.archived } as never);
+            if (a.visibility !== undefined || a.owner !== undefined) hub.setListVisibility(l.id, was.visibility, was.owner);
+            if (a.parent_id !== undefined) hub.setListParent(l.id, was.parentId ?? null);
+            if (a.before_id !== undefined) hub.store.mutate('list', l.id, { order: was.order });
+          }),
+        );
+        return folderOut(hub, hub.list(l.id)!);
+      },
+    },
+    {
+      name: 'delete_folder',
+      description: 'Delete a folder and the tasks in it. Undoable.',
+      writes: true,
+      inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+      run: (hub, a) => {
+        const l = mustList(hub, a.id);
+        if (l.personal) throw new Error('This is a private To-Do the app keeps for its person; it can’t be deleted.');
+        keep(`delete folder ${l.name}`, hub.deleteList(l.id));
+        return { deleted: l.name };
+      },
+    },
+    {
+      name: 'set_folder_template',
+      description: 'How new tasks in a folder start (null to clear): assignee, needsOk, urgent, remind (minutes), repeat, visibility (ours/mine/theirs/private), tags (ids), dueIn (days), dueTime, nag.',
+      writes: true,
+      inputSchema: { type: 'object', properties: { id: { type: 'string' }, template: { type: ['object', 'null'] } }, required: ['id', 'template'] },
+      run: (hub, a) => {
+        const l = mustList(hub, a.id);
+        keep(`template ${l.name}`, hub.setListTemplate(l.id, (a.template as Partial<TaskTemplate> | null) ?? null));
+        return { folder: l.name, template: hub.list(l.id)?.template ?? null };
+      },
+    },
+    {
+      name: 'show_folder_in',
+      description: "Show another folder's tasks inside this one too (one way), or stop (on:false).",
+      writes: true,
+      inputSchema: { type: 'object', properties: { id: { type: 'string' }, from: { type: 'string' }, on: { type: 'boolean' } }, required: ['id', 'from'] },
+      run: (hub, a) => {
+        const l = mustList(hub, a.id);
+        mustList(hub, a.from);
+        keep(`show in ${l.name}`, hub.setShows(l.id, String(a.from), a.on !== false));
+        return { folder: l.name, shows: (hub.list(l.id)?.shows ?? []).map((id) => hub.list(id)?.name ?? id) };
+      },
+    },
+    {
+      name: 'reorder_task',
+      description: 'Put a task just before another of its siblings (before_id), or last (before_id: null).',
+      writes: true,
+      inputSchema: { type: 'object', properties: { id: { type: 'string' }, before_id: { type: ['string', 'null'] } }, required: ['id'] },
+      run: (hub, a) => {
+        const it = mustItem(hub, a.id);
+        const sibs = hub.siblings(it.listId, it.parentId).filter((s) => s.id !== it.id);
+        const idx = a.before_id ? sibs.findIndex((s) => s.id === a.before_id) : sibs.length;
+        if (idx < 0) throw new Error('before_id must be a task beside it (same folder, same parent).');
+        const order = it.order;
+        hub.reorder(it.id, sibs[idx - 1]?.id ?? null, sibs[idx]?.id ?? null);
+        keep(`reorder ${it.title}`, () => hub.store.mutate('item', it.id, { order }));
+        return { order: hub.siblings(it.listId, it.parentId).map((s) => s.title) };
+      },
+    },
+    {
+      name: 'duplicate_task',
+      description: 'A copy of a task with its subtasks: next to it, or in another folder / under another task.',
+      writes: true,
+      inputSchema: { type: 'object', properties: { id: { type: 'string' }, folder_id: { type: 'string' }, parent_id: { type: ['string', 'null'] } }, required: ['id'] },
+      run: (hub, a) => {
+        const it = mustItem(hub, a.id);
+        const to = a.folder_id || a.parent_id ? { listId: (a.folder_id as string) ?? (a.parent_id ? mustItem(hub, a.parent_id).listId : it.listId), parentId: (a.parent_id as string) ?? null } : undefined;
+        const id = hub.duplicate(it.id, to);
+        if (!id) throw new Error('It can’t be copied there.');
+        keep(`duplicate ${it.title}`, () => void hub.delete(id));
+        return taskOut(hub, hub.item(id)!, true);
+      },
+    },
+    {
+      name: 'also_in',
+      description: 'The same task in another place as well (linked: ticking one ticks both). On a shopping folder it goes in as the thing to buy.',
+      writes: true,
+      inputSchema: { type: 'object', properties: { id: { type: 'string' }, folder_id: { type: 'string' }, parent_id: { type: ['string', 'null'] } }, required: ['id', 'folder_id'] },
+      run: (hub, a) => {
+        const it = mustItem(hub, a.id);
+        mustList(hub, a.folder_id);
+        const id = hub.alsoIn(it.id, String(a.folder_id), (a.parent_id as string) ?? null);
+        if (!id) throw new Error('It is already there, or that is inside it.');
+        keep(`also in ${it.title}`, () => void hub.removeCopy(id));
+        return { copies: [it, ...hub.copies(it)].map((c) => ({ id: c.id, folder: folderPath(hub, c.listId) })) };
+      },
+    },
+    {
+      name: 'remove_copy',
+      description: 'Take one linked copy out of its place (the others stay).',
+      writes: true,
+      inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+      run: (hub, a) => {
+        const it = mustItem(hub, a.id);
+        keep(`remove copy ${it.title}`, hub.removeCopy(it.id));
+        return { removed: it.title, from: folderPath(hub, it.listId) };
+      },
+    },
+    {
+      name: 'snooze_task',
+      description: 'Put a task off: to a day (to: YYYY-MM-DD), or "later" as a notification does (an hour on, the next time of a fixed repeat, or tomorrow), or skip this time of a repeating one (skip: true).',
+      writes: true,
+      inputSchema: { type: 'object', properties: { id: { type: 'string' }, to: { type: 'string' }, later: { type: 'boolean' }, skip: { type: 'boolean' } }, required: ['id'] },
+      run: (hub, a) => {
+        const it = mustItem(hub, a.id);
+        const undo = a.skip ? hub.skip(it.id) : a.to ? hub.snooze(it.id, dateOf(a.to)!) : hub.later(it.id);
+        keep(`put off ${it.title}`, undo);
+        return taskOut(hub, hub.item(it.id)!);
+      },
+    },
+    {
+      name: 'set_ongoing',
+      description: 'Swipe a task into Ongoing (being done now: my person sees it) or out of it.',
+      writes: true,
+      inputSchema: { type: 'object', properties: { id: { type: 'string' }, on: { type: 'boolean' } }, required: ['id', 'on'] },
+      run: (hub, a) => {
+        const it = mustItem(hub, a.id);
+        keep(`ongoing ${it.title}`, hub.setOngoing(it.id, !!a.on));
+        return taskOut(hub, hub.item(it.id)!);
+      },
+    },
+    {
+      name: 'set_stock',
+      description: 'Keep a thing stocked: how many we have (stock; null stops counting), at or under how many it is to buy (buy_at), and urgent (urgent_at).',
+      writes: true,
+      inputSchema: { type: 'object', properties: { id: { type: 'string' }, stock: { type: ['number', 'null'] }, buy_at: { type: ['number', 'null'] }, urgent_at: { type: ['number', 'null'] } }, required: ['id'] },
+      run: (hub, a) => {
+        const it = mustItem(hub, a.id);
+        const patch: Partial<Item> = {};
+        if (a.stock !== undefined) patch.stock = a.stock as number | null;
+        if (a.buy_at !== undefined) patch.stockAddAt = a.buy_at as number | null;
+        if (a.urgent_at !== undefined) patch.stockUrgentAt = a.urgent_at as number | null;
+        keep(`stock ${it.title}`, hub.setStock(it.id, patch));
+        return taskOut(hub, hub.item(it.id)!);
+      },
+    },
+    {
+      name: 'answer_request',
+      description: 'For a request I asked for and that waits for my OK: confirm it (ok) or send it back ("Not yet").',
+      writes: true,
+      inputSchema: { type: 'object', properties: { id: { type: 'string' }, answer: { type: 'string', enum: ['ok', 'not_yet'] } }, required: ['id', 'answer'] },
+      run: (hub, a) => {
+        const it = mustItem(hub, a.id);
+        keep(`${a.answer} ${it.title}`, a.answer === 'ok' ? hub.confirm(it.id) : hub.sendBack(it.id));
+        return taskOut(hub, hub.item(it.id)!);
+      },
+    },
+    {
+      name: 'clear_done',
+      description: "Clear a folder's ticked tasks away (as Clear in the app; they stay in history).",
+      writes: true,
+      inputSchema: { type: 'object', properties: { folder_id: { type: 'string' } }, required: ['folder_id'] },
+      run: (hub, a) => {
+        const l = mustList(hub, a.folder_id);
+        keep(`clear ${l.name}`, hub.clearDone([l.id]));
+        return folderOut(hub, hub.list(l.id)!);
+      },
+    },
+    {
+      name: 'add_shopping',
+      description: 'Add things to buy, as typed in the app ("milk", "2 lemons"): sorted into an aisle, brought back if already on the list. Without folder_id: the Shopping folder.',
+      writes: true,
+      inputSchema: { type: 'object', properties: { text: { type: 'string' }, folder_id: { type: 'string' }, urgent: { type: 'boolean' } }, required: ['text'] },
+      run: (hub, a) => {
+        const listId = a.folder_id ? mustList(hub, a.folder_id).id : hub.ensureShopRoot();
+        const r = hub.addShopping(listId, String(a.text), { urgent: !!a.urgent });
+        keep(`buy ${String(a.text)}`, r.kind === 'added' ? () => void hub.delete(r.id) : () => {});
+        return { result: r.kind, task: taskOut(hub, hub.item(r.id)!) };
+      },
+    },
+    {
+      name: 'list_tags',
+      description: 'Our tags (aisles among them), in order, with how many tasks carry each.',
+      inputSchema: { type: 'object', properties: {} },
+      run: (hub) => {
+        const counts = hub.tagCounts();
+        return hub.tags().map((t) => ({ id: t.id, name: t.name, ...(t.icon ? { icon: t.icon } : {}), tasks: counts.get(t.id) ?? 0 }));
+      },
+    },
+    {
+      name: 'edit_tag',
+      description: 'Make a tag (no id), rename it or change its icon (id), or delete it (id, delete: true).',
+      writes: true,
+      inputSchema: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, icon: { type: ['string', 'null'] }, delete: { type: 'boolean' } } },
+      run: (hub, a) => {
+        if (!a.id) {
+          const id = hub.createTag(String(a.name ?? ''), (a.icon as string | null) ?? null);
+          if (!id) throw new Error('A tag needs a name, and one that isn’t taken.');
+          keep(`tag ${String(a.name)}`, () => void hub.deleteTag(id));
+          return hub.tag(id);
+        }
+        const t = hub.tag(String(a.id));
+        if (!t) throw new Error('No such tag. See list_tags.');
+        if (a.delete) {
+          keep(`delete tag ${t.name}`, hub.deleteTag(t.id));
+          return { deleted: t.name };
+        }
+        const was = { name: t.name, icon: t.icon ?? null };
+        hub.updateTag(t.id, { ...(a.name !== undefined ? { name: String(a.name) } : {}), ...(a.icon !== undefined ? { icon: a.icon as string | null } : {}) });
+        keep(`tag ${t.name}`, () => hub.updateTag(t.id, was));
+        return hub.tag(t.id);
+      },
+    },
+  ];
+}

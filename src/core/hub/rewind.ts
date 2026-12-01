@@ -156,3 +156,130 @@ Hub.prototype.rewind = function (this: Hub, past: Store, what: 'gone' | 'all'): 
       }),
   };
 };
+
+// ---------------------------------------------------------------- one device's last run
+
+/**
+ * A run of changes one device made (Claude's connector, mostly): every field it wrote that still
+ * stands, from its first write of the run to its last. A run ends where the device was quiet for
+ * longer than `gap`; the last run is the one before now.
+ */
+export interface DeviceRun {
+  from: number;
+  to: number;
+  /** The fields it wrote in the run that nobody has written since, by thing. */
+  touched: Array<{ t: Table; id: string; fields: string[] }>;
+  /** What it touched, named (a task's title, a folder's name), for saying so. */
+  names: RewindEntry[];
+}
+
+/** A device quiet this long has finished: what it does next is another run. */
+export const RUN_GAP = 15 * 60_000;
+
+declare module './base' {
+  interface Hub {
+    /** The last run of changes from these devices (by id) that still stands here, or null. */
+    lastRun(devices: readonly string[], gap?: number): DeviceRun | null;
+
+    /**
+     * Put back what a run changed, as it was just before it (`past`: the log read up to then,
+     * core/replay.ts): only the fields it wrote that nobody has changed since, so my person's
+     * edits in the meantime stay. What it made goes; what it deleted is back. Undoable.
+     */
+    revertRun(past: Store, run: DeviceRun, devices: readonly string[]): { n: number; undo: Undo };
+  }
+}
+
+const nodeOf = (clock: string) => clock.slice(clock.lastIndexOf(':') + 1);
+const timeOf = (clock: string) => parseInt(clock.slice(0, clock.indexOf(':')), 36);
+const TABLES = new Set<Table>(REWIND_TABLES);
+
+Hub.prototype.lastRun = function (this: Hub, devices: readonly string[], gap = RUN_GAP): DeviceRun | null {
+  const devs = new Set(devices);
+  // What's been taken back already is not the last run, even where a trace of it still stands
+  // (a task it made and was then deleted keeps its title's clock).
+  const after = Math.max(0, ...devices.map((d) => this.me()?.takenBack?.[d] ?? 0));
+  const writes: Array<{ t: Table; id: string; field: string; at: number }> = [];
+  for (const rec of this.store.allRecords()) {
+    if (!TABLES.has(rec.t) || !this.store.canRead(this.store.scopeOf(rec.t, rec.id))) continue;
+    for (const [field, clock] of Object.entries(rec.c)) if (field !== '_s' && devs.has(nodeOf(clock)) && timeOf(clock) > after) writes.push({ t: rec.t, id: rec.id, field, at: timeOf(clock) });
+  }
+  if (!writes.length) return null;
+  const times = [...new Set(writes.map((w) => w.at))].sort((a, b) => b - a);
+  let from = times[0];
+  for (const t of times.slice(1)) {
+    if (from - t > gap) break;
+    from = t;
+  }
+  const by = new Map<string, { t: Table; id: string; fields: string[] }>();
+  for (const w of writes) {
+    if (w.at < from) continue;
+    const k = `${w.t}/${w.id}`;
+    if (!by.has(k)) by.set(k, { t: w.t, id: w.id, fields: [] });
+    by.get(k)!.fields.push(w.field);
+  }
+  const touched = [...by.values()];
+  // Only what a person would call a change (not the history rows and remembered aisles under it).
+  const names = touched
+    .filter((e) => e.t === 'item' || e.t === 'list')
+    .map((e) => ({ t: e.t, id: e.id, name: nameOf((this.store.record(e.t, e.id)?.v ?? {}) as Row) }));
+  return { from, to: times[0], touched, names };
+};
+
+Hub.prototype.revertRun = function (this: Hub, past: Store, run: DeviceRun, devices: readonly string[]): { n: number; undo: Undo } {
+  const marks = this.me()?.takenBack ?? null;
+  const written: Array<{ t: Table; id: string; was: Record<string, unknown> }> = [];
+  const write = (t: Table, id: string, fields: Record<string, unknown>) => {
+    if (!Object.keys(fields).length) return;
+    const rec = this.store.record(t, id);
+    written.push({ t, id, was: Object.fromEntries(Object.keys(fields).map((k) => [k, rec?.v[k] ?? null])) });
+    this.store.mutate(t, id, fields as never);
+  };
+  const reseal = () => {
+    for (const e of run.touched) {
+      if (e.t === 'list') {
+        const l = this.list(e.id);
+        if (!l || !this.store.canRead(this.listScope(l))) continue;
+        this.store.setScope('list', l.id, this.listScope(l));
+        this.rescopePhotos(`list:${l.id}`);
+        for (const it of this.children(l.id, null)) if (this.store.canRead(this.scopeForItem(it))) this.rescope(it.id);
+      } else if (e.t === 'item') {
+        const it = this.item(e.id);
+        if (it && this.store.canRead(this.scopeForItem(it))) this.rescope(it.id);
+      }
+    }
+  };
+  this.store.batch(() => {
+    for (const e of run.touched) {
+      const rec = this.store.record(e.t, e.id);
+      if (!rec) continue;
+      const then = past.record(e.t, e.id);
+      const existed = !!then && Object.keys(then.v).some((k) => k !== '_s');
+      // Made in the run: every field it has was written by the run (a past that somehow lacks an
+      // older thing must never be the reason it's deleted).
+      const madeInRun = Object.keys(rec.c).every((f) => f === '_s' || e.fields.includes(f));
+      if (!existed && !madeInRun) continue;
+      if (!existed) {
+        // Made in the run: it goes.
+        if (!rec.v.deleted) write(e.t, e.id, { deleted: true });
+        continue;
+      }
+      // Only what still says what the run wrote (lastRun asked the clocks just now).
+      const fields: Record<string, unknown> = {};
+      for (const f of e.fields) if (!same(rec.v[f] ?? null, then.v[f] ?? null)) fields[f] = then.v[f] ?? null;
+      write(e.t, e.id, fields);
+    }
+    reseal();
+    // Taken back up to here: the next run of these devices starts after it.
+    this.upsertMember(this.meId, { takenBack: { ...(marks ?? {}), ...Object.fromEntries(devices.map((d) => [d, run.to])) } });
+  });
+  return {
+    n: new Set(written.map((w) => `${w.t}/${w.id}`)).size,
+    undo: () =>
+      this.store.batch(() => {
+        for (const w of [...written].reverse()) this.store.mutate(w.t, w.id, w.was as never);
+        reseal();
+        this.upsertMember(this.meId, { takenBack: marks });
+      }),
+  };
+};
