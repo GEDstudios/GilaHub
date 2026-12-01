@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { person } from './_helpers';
 
 describe('notify again until done', () => {
@@ -35,7 +35,15 @@ describe('notify again until done', () => {
     const ids = desiredReminders(hub, now).filter((r) => r.id.startsWith(id)).map((r) => r.id);
     expect(ids.filter((x) => x.includes('.n'))).toEqual(['27', '28', '29', '30'].map((d) => `${id}.n2026-11-${d}`).concat([`${id}.n2026-12-02`, `${id}.n2026-12-03`]));
     expect(ids).toContain(`${id}.1`);
-    hub.toggle(id);
+    // Paid on the 26th (the tick reads today from the clock: held there, or the test goes stale
+    // once that 1st has come).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(now);
+    try {
+      hub.toggle(id);
+    } finally {
+      vi.useRealTimers();
+    }
     // Paid: this month's nagging stops; next month's starts after the 1st.
     expect(hub.item(id)?.due).toBe('2026-12-01');
     expect(desiredReminders(hub, now).filter((r) => r.id.includes('.n'))[0].id).toBe(`${id}.n2026-12-02`);
