@@ -5,7 +5,8 @@ import { useHub } from '../context';
 import { hideHome, queryKey, showHome } from '../home';
 import { getPrefs, setPrefs } from '../prefs';
 import { usePrefs } from '../usePrefs';
-import { DUE_LABEL, runQuery, type DueWindow, type TaskQuery } from '../query';
+import { CREATED_LABEL, DUE_LABEL, runQuery, type CreatedWindow, type DueWindow, type TaskQuery } from '../query';
+import { fromDateStr, today } from '../../core/dates';
 import { haptic } from '../ui/haptics';
 import { Icon } from '../ui/Icon';
 import { Sheet, useOverlays } from '../ui/overlays';
@@ -66,6 +67,20 @@ export function SavedListWidget({ id, settle }: { id: string; settle: Settle<Ite
 }
 
 const DUES: Array<DueWindow | 'any'> = ['any', 'overdue', 'today', 'tomorrow', 'thisweek', 'next7', 'nextweek', 'nodate'];
+const CREATEDS: Array<CreatedWindow | 'any'> = ['any', 'today', 'yesterday', 'thisweek', 'last7', 'last30', 'older30'];
+
+/** How a list's name says when its tasks were written down. */
+const CREATED_NAME: Record<CreatedWindow, string> = {
+  today: 'Created today',
+  yesterday: 'Created yesterday',
+  thisweek: 'Created this week',
+  last7: 'Created in the last 7 days',
+  last30: 'Created in the last 30 days',
+  older30: 'Created over 30 days ago',
+};
+
+/** "3 Nov": a name stays true, so a day in it is a date, never "Yesterday". */
+const shortDay = (d: string) => fromDateStr(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
 /** Its name from what it asks, when I don't give one ("#Work · Next week"). */
 function autoName(hub: Hub, q: TaskQuery): string {
@@ -73,6 +88,7 @@ function autoName(hub: Hub, q: TaskQuery): string {
     ...(q.tags ?? []).map((t) => `#${hub.tag(t)?.name ?? ''}`),
     q.listId ? hub.list(q.listId)?.name : null,
     q.due ? DUE_LABEL[q.due] : null,
+    q.created ? CREATED_NAME[q.created] : q.createdSince ? `Created since ${shortDay(q.createdSince)}` : null,
     q.urgent ? 'Urgent' : null,
     q.side === 'mine' ? 'Mine' : q.side === 'ours' ? 'Ours' : null,
   ].filter(Boolean);
@@ -81,7 +97,7 @@ function autoName(hub: Hub, q: TaskQuery): string {
 
 /**
  * Make (or change) a filtered list for Today: tags, a folder (and the ones inside it), when
- * it's due, urgent only, whose. It shows how many it finds now; Save puts it on Today.
+ * it's due, when it was created (a window back from today, or since a day), urgent only, whose. It shows how many it finds now; Save puts it on Today.
  */
 export function SavedListSheet({ id, onClose }: { id?: string; onClose: () => void }) {
   const hub = useHub();
@@ -161,6 +177,25 @@ export function SavedListSheet({ id, onClose }: { id?: string; onClose: () => vo
         options={DUES.map((d) => ({ value: d, label: d === 'any' ? 'Any time' : DUE_LABEL[d] }))}
         onPick={(v) => setQ({ ...q, due: v === 'any' ? null : v })}
       />
+
+      <p className="panel__head">Created</p>
+      <Options
+        value={q.createdSince ? null : (q.created ?? 'any')}
+        options={CREATEDS.map((c) => ({ value: c, label: c === 'any' ? 'Any time' : CREATED_LABEL[c] }))}
+        onPick={(v) => setQ({ ...q, created: v === 'any' ? null : v, createdSince: null })}
+      >
+        <label className={`option option--input ${q.createdSince ? 'is-on' : ''}`}>
+          <Icon name={G.date} className="icon--sm" />
+          <span>Since</span>
+          <input
+            type="date"
+            max={today()}
+            value={q.createdSince ?? ''}
+            aria-label="Created since a day"
+            onChange={(e) => setQ({ ...q, created: null, createdSince: e.target.value || null })}
+          />
+        </label>
+      </Options>
 
       {hub.partner() ? (
         <>

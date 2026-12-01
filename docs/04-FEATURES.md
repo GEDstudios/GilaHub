@@ -10,6 +10,9 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   Today (with what's left from earlier), Highlights (starred tasks and folders), Us (what my
   person asked, what I asked, done together this week), The week, Coming up, and any folders or
   saved filters I added. **Edit Today** arranges, hides and brings back. Ours ↔ Mine narrows it.
+  A saved filter (a filtered list) picks by folder (and inside), tags, when it's due, when it was
+  created (today, yesterday, this week, the last 7 or 30 days, over 30 days ago, or since a day I
+  pick), whose, and urgent only; its Edit changes it.
 - **Folders**: tilted folder cards, one inside another without limit, drag to reorder, onto
   the bar to pin, or rest one on another to put it inside (out again: onto a step of the path). Kept sticky notes sit under them.
 - **The bar**: Today, my pins, Folders. The ✎ at its end (on a computer, right after the top

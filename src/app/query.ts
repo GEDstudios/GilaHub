@@ -1,5 +1,5 @@
 import type { Hub } from '../core/hub';
-import { addDays, today as todayStr, weekday } from '../core/dates';
+import { addDays, toDateStr, today as todayStr, weekday } from '../core/dates';
 import type { Item } from '../core/model';
 import { nearness, slips, slipsAllowed } from '../smart/fuzzy';
 import { fold } from '../smart/normalize';
@@ -12,6 +12,9 @@ import { isMineSide } from './privacy';
  */
 export type DueWindow = 'overdue' | 'today' | 'tomorrow' | 'thisweek' | 'nextweek' | 'next7' | 'nodate';
 
+/** When it was written down, counted back from today. */
+export type CreatedWindow = 'today' | 'yesterday' | 'thisweek' | 'last7' | 'last30' | 'older30';
+
 export interface TaskQuery {
   /** Words in the title or the note. */
   text?: string;
@@ -20,6 +23,10 @@ export interface TaskQuery {
   /** In this folder, or one inside it. */
   listId?: string | null;
   due?: DueWindow | null;
+  /** Written down in this window... */
+  created?: CreatedWindow | null;
+  /** ...or on this day or after it ("YYYY-MM-DD"). One or the other. */
+  createdSince?: string | null;
   urgent?: boolean;
   /** Mine (Mine and Private) or ours (the rest). */
   side?: 'mine' | 'ours' | null;
@@ -35,6 +42,15 @@ export const DUE_LABEL: Record<DueWindow, string> = {
   nextweek: 'Next week',
   next7: 'Next 7 days',
   nodate: 'No date',
+};
+
+export const CREATED_LABEL: Record<CreatedWindow, string> = {
+  today: 'Today',
+  yesterday: 'Yesterday',
+  thisweek: 'This week',
+  last7: 'Last 7 days',
+  last30: 'Last 30 days',
+  older30: 'Older than 30 days',
 };
 
 /** The calendar week this day is in (from my week's first day), as its first and last day. */
@@ -57,6 +73,21 @@ export function dueMatches(item: Item, w: DueWindow, ref = todayStr(), start: 0 
   return d >= addDays(a, 7) && d <= addDays(b, 7);
 }
 
+/** The day it was written down on, in this device's calendar. */
+export const createdDay = (item: Item): string | null => (item.createdAt ? toDateStr(new Date(item.createdAt)) : null);
+
+export function createdMatches(item: Item, w: CreatedWindow, ref = todayStr(), start: 0 | 1 = weekStart(getPrefs())): boolean {
+  const d = createdDay(item);
+  if (!d) return false;
+  if (w === 'today') return d === ref;
+  if (w === 'yesterday') return d === addDays(ref, -1);
+  // "Last 7 days" counts today as one of them, as "Next 7 days" does.
+  if (w === 'last7') return d >= addDays(ref, -6) && d <= ref;
+  if (w === 'last30') return d >= addDays(ref, -29) && d <= ref;
+  if (w === 'older30') return d < addDays(ref, -29);
+  return d >= weekOf(ref, start)[0] && d <= ref;
+}
+
 /**
  * The tasks it lets through (top-level and subtasks alike), the open ones first, the newest first.
  * `near`: instead, the ones whose words are only nearly there, a typo away (search shows them
@@ -73,6 +104,8 @@ export function runQuery(hub: Hub, q: TaskQuery, ref = todayStr(), near = false)
     if (it.done && !q.done) continue;
     if (q.urgent && !it.urgent) continue;
     if (q.due && !dueMatches(it, q.due, ref, start)) continue;
+    if (q.created && !createdMatches(it, q.created, ref, start)) continue;
+    if (q.createdSince && !((createdDay(it) ?? '') >= q.createdSince)) continue;
     if (q.tags?.length) {
       const own = hub.tagsOf(it);
       if (!q.tags.every((t) => own.includes(t))) continue;
@@ -91,7 +124,7 @@ export function runQuery(hub: Hub, q: TaskQuery, ref = todayStr(), near = false)
 }
 
 /** True when it asks for anything beyond words (then search shows a filtered list). */
-export const hasFilters = (q: TaskQuery) => !!(q.tags?.length || q.listId || q.due || q.urgent || q.side || q.done);
+export const hasFilters = (q: TaskQuery) => !!(q.tags?.length || q.listId || q.due || q.created || q.createdSince || q.urgent || q.side || q.done);
 
 const KEYWORDS: Array<{ re: RegExp; set: (q: TaskQuery) => void; label: string }> = [
   { re: /^(urgent|!)$/, set: (q) => (q.urgent = true), label: 'Urgent' },
