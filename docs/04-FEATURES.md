@@ -152,12 +152,15 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   still sealed. With it and our recovery codes a lost hub is set up again, or the copy is opened
   with no hub at all. Settings says when it last ran. A phone that outlives the hub's storage
   fills it again by itself. How: [08 · Not losing it](08-BACKUP.md).
+- **Claude**: Claude (Desktop or Code, on my computer) can read our folders and tasks and change
+  them, through a connector paired as one of my devices. Same privacy as my phone. How:
+  [09 · Claude](09-CLAUDE.md).
 - **Updates**: a toast when a newer version is ready; Check for updates in Settings.
 - Settings also holds: name and colour, sounds, 12/24-hour clock, week start, when day-only
   reminders come.
 
 ## Deliberately not included
 
-Points, streaks and leaderboards · AI chatbots · ads, analytics or sponsored items · accounts,
+Points, streaks and leaderboards · AI chatbots inside the app (Claude works from outside, through its connector) · ads, analytics or sponsored items · accounts,
 emails or passwords · location tracking · red "overdue" · amounts on items (what you type is the
 name).

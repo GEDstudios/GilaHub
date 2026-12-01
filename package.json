@@ -10,7 +10,7 @@
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "build:fast": "vite build",
     "preview": "vite build && wrangler dev --port 8787",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p worker/tsconfig.json --noEmit && tsc -p tests/tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p worker/tsconfig.json --noEmit && tsc -p tests/tsconfig.json --noEmit && tsc -p mcp/tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "node tests/e2e/run.mjs",
@@ -20,7 +20,8 @@
     "backup:check": "node scripts/backup.mjs check",
     "backup:restore": "node scripts/backup.mjs restore",
     "backup:open": "node scripts/backup-open.mjs",
-    "deploy": "vite build && wrangler deploy"
+    "deploy": "vite build && wrangler deploy",
+    "mcp:build": "esbuild mcp/main.ts --bundle --platform=node --format=esm --target=node20 --outfile=mcp/dist/gila-mcp.mjs"
   },
   "engines": {
     "node": ">=20"

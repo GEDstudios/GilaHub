@@ -12,10 +12,11 @@ import { describe, expect, it } from 'vitest';
  *   app/screens   whole pages; only App.tsx puts them together
  *   worker        the relay: shares no code with the app
  *   sw            the service worker's own bundle: no React in it
+ *   mcp           Claude's connector (a device on a computer): core and smart, never the app
  */
 const root = resolve(__dirname, '../..');
 const walk = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : /\.(ts|tsx)$/.test(n) ? [join(d, n)] : []));
-const files = [...walk(join(root, 'src')), ...walk(join(root, 'worker'))];
+const files = [...walk(join(root, 'src')), ...walk(join(root, 'worker')), ...walk(join(root, 'mcp')).filter((f) => !f.includes('/dist/'))];
 const rel = (f: string) => relative(root, f).replace(/\\/g, '/');
 
 /** What a file imports at run time (type-only imports vanish when built): [what it wrote, the file that is, when it's ours]. */
@@ -59,6 +60,10 @@ describe('the layers hold', () => {
   it('what the app knows (src/app/*.ts) never imports what it draws (components, screens)', () => {
     const logic = (f: string) => /^src\/app\/[^/]+\.tsx?$/.test(f) && f !== 'src/app/App.tsx';
     expect(broken((e) => !logic(e.from) || !(under(e.to, 'src/app/components/') || under(e.to, 'src/app/screens/')))).toEqual([]);
+  });
+
+  it("Claude's connector (mcp/) works the Hub as a device does: never the app", () => {
+    expect(broken((e) => !under(e.from, 'mcp/') || !under(e.to, 'src/app/'))).toEqual([]);
   });
 
   it('the service worker bundle (src/sw/act.ts) never reaches React', () => {

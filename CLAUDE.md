@@ -14,6 +14,7 @@ npm run typecheck
 npm run e2e          # builds, starts the relay, two paired browsers; ~4 min
 npm run icons        # public/icons (app icon, each notification kind's status-bar mark)
 npm run glyphs       # src/app/ui/icons.gen.ts from scripts/build-glyphs.mjs
+npm run mcp:build    # Claude's connector, mcp/dist/gila-mcp.mjs (docs/09-CLAUDE.md)
 npm run backup:pull  # the off-site copy: pull / check / restore / open (docs/08-BACKUP.md)
 ```
 
@@ -27,6 +28,7 @@ Pushing to `main` deploys (`.github/workflows/deploy.yml`). Run unit tests, type
 | `src/smart/` | Parsing, recurrence, categorizing. Pure. |
 | `src/app/` | Logic modules at the top, `ui/` (primitives, gestures, sounds, tokens), `components/`, `screens/`. |
 | `src/sw/` | `sw.js` (offline shell, push, notification pictures) and `act.ts` (a notification's buttons without the app). A separate program: it can be a build behind the page. |
+| `mcp/` | Claude's connector: an MCP server that is one more device of mine. Core and smart only. |
 | `worker/` | The relay: a Durable Object per household. It only ever holds sealed blobs. |
 | `src/styles/` | `tokens.css`, then one file per component family. |
 | `tests/unit/`, `tests/e2e/run.mjs` | Tests. The e2e file is one script of checks, in order. |
