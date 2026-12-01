@@ -13,16 +13,21 @@
   --sky: #24d1fe;
   --mint: #1bb36a;
   --amber: #efb43d;
-  /* Five quiet ones, for a folder, a task or a subtask. Three pastels worked out from the six
-     above (core/color.ts; tests/unit/palette.test.ts keeps them so): the three hues the six leave
-     emptiest on the colour wheel, in pink's own lightness, as strong as a screen can show all
-     three alike. Then gray, and white (on a task, white is "no colour of its own") */
-  --peach: #fcccc6;
-  --aqua: #b0e6e1;
-  --powder: #c5dbff;
+  /* The quiet ones, for a folder, a task or a subtask. A soft twin of each of the six, worked out
+     from it (core/color.ts; tests/unit/palette.test.ts keeps them so): its own hue, half as
+     strong, and light. Then gray, and white (on a task, white is "no colour of its own") */
+  --pale-lemon: #f7ffcf;
+  --pale-pink: #f5daf0;
+  --pale-lilac: #e5d9ff;
+  --pale-sky: #b1ebff;
+  --pale-mint: #b9efcb;
+  --pale-amber: #f9dca9;
   --gray: #dddcd6;
   --white: #ffffff;
   /* Older data only (no longer offered) */
+  --peach: #fcccc6;
+  --aqua: #b0e6e1;
+  --powder: #c5dbff;
   --butter: #fff3b0;
   --lavender: #dcd4ff;
   --sand: #f0dfc8;
@@ -37,6 +42,12 @@
   --sky-soft: #ddf6fe;
   --mint-soft: #dcf3e7;
   --amber-soft: #fbefd5;
+  --pale-lemon-soft: #f8ffc2;
+  --pale-pink-soft: #fdeafa;
+  --pale-lilac-soft: #efe6ff;
+  --pale-sky-soft: #ddf6fe;
+  --pale-mint-soft: #dcf3e7;
+  --pale-amber-soft: #fbefd5;
   --butter-soft: #fffae0;
   --aqua-soft: #e9f8f4;
   --lavender-soft: #f2efff;

@@ -312,7 +312,12 @@ const itemUrl = (url) => /^\/i\/[A-Za-z0-9]+$/.test(url || '');
  * (glyphs-app.json, kept on the phone; glyphs-lib.json for an icon picked from the library,
  * fetched once). No canvas here, or anything goes wrong: the app's icon stands in.
  */
-const HEX = { lemon: '#eaff00', pink: '#fbc6f2', lilac: '#b88efe', sky: '#24d1fe', mint: '#1bb36a', amber: '#efb43d', peach: '#fcccc6', aqua: '#b0e6e1', powder: '#c5dbff', gray: '#dddcd6', white: '#ffffff', butter: '#fff3b0', lavender: '#dcd4ff', sand: '#f0dfc8', sage: '#cfe6c3', orange: '#ff9b3d', ink: '#eaff00' };
+const HEX = {
+  lemon: '#eaff00', pink: '#fbc6f2', lilac: '#b88efe', sky: '#24d1fe', mint: '#1bb36a', amber: '#efb43d',
+  'pale-lemon': '#f7ffcf', 'pale-pink': '#f5daf0', 'pale-lilac': '#e5d9ff', 'pale-sky': '#b1ebff', 'pale-mint': '#b9efcb', 'pale-amber': '#f9dca9',
+  gray: '#dddcd6', white: '#ffffff',
+  peach: '#fcccc6', aqua: '#b0e6e1', powder: '#c5dbff', butter: '#fff3b0', lavender: '#dcd4ff', sand: '#f0dfc8', sage: '#cfe6c3', orange: '#ff9b3d', ink: '#eaff00',
+};
 /** A colour's value: one of the palette's by its name, or one of our own making ("#rrggbb") as it is. */
 const hexOf = (c) => HEX[c] || (/^#[0-9a-f]{6}$/i.test(c || '') ? c : HEX.lemon);
 

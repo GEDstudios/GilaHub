@@ -1,8 +1,8 @@
 /**
  * Colour, as the eye tells colours apart: OKLCH (Björn Ottosson's OKLab, read as lightness,
  * chroma and hue). Equal steps in it look like equal steps, which plain RGB or HSL don't give,
- * so it's where the palette's quiet colours were worked out (tests/unit/palette.test.ts) and
- * where a colour of our own making is kept light enough to read on (`readable`).
+ * so it's where the palette's soft twins are worked out (tests/unit/palette.test.ts) and where a
+ * colour of our own making is kept light enough to read on (`readable`).
  * Pure: hex in, hex out.
  */
 
@@ -107,21 +107,4 @@ export function readable(hex: string, min = 7): `#${string}` {
     else lo = mid;
   }
   return toHex({ ...from, l: hi });
-}
-
-/** Hues to add to a wheel that already has some: each goes to the middle of the widest gap left. */
-export function fillHues(have: number[], n: number): number[] {
-  const all = [...have];
-  const added: number[] = [];
-  for (let i = 0; i < n; i++) {
-    const s = [...all].sort((a, b) => a - b);
-    let wide = { gap: -1, mid: 0 };
-    s.forEach((a, k) => {
-      const b = k + 1 < s.length ? s[k + 1] : s[0] + 360;
-      if (b - a > wide.gap) wide = { gap: b - a, mid: ((a + b) / 2) % 360 };
-    });
-    all.push(wide.mid);
-    added.push(wide.mid);
-  }
-  return added;
 }

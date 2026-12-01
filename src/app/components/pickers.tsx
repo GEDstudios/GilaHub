@@ -61,8 +61,8 @@ export function OptRow({
 /** How many colours of my own making are kept: one row of them. */
 const OWN_COLORS = 6;
 
-/** A colour, in a word: the palette's by their names, one of our own making as that. */
-export const colorName = (c: ThingColor): string => (isHex(c) ? 'your own' : c);
+/** A colour, in words: the palette's by their names ("pale lemon"), one of our own making as that. */
+export const colorName = (c: ThingColor): string => (isHex(c) ? 'your own' : c.replace('-', ' '));
 
 /**
  * The slot for a colour of our own making: the device's own colour picker behind a small wheel
@@ -89,9 +89,10 @@ function OwnColor({ start, onPick }: { start: string | undefined; onPick: (hex: 
 }
 
 /**
- * A folder's colour (a task's or subtask's: TaskSwatches): the palette's eleven, then a slot
- * for one of our own making, and under them the ones I made before, newest first, to use again.
- * One of our own is lightened, if it has to be, until ink reads on it (core/color.ts).
+ * A folder's colour (a task's or subtask's: TaskSwatches), six to a row: the six, the soft twin
+ * of each right under it, then gray, white and a slot for one of our own making; and under them
+ * the ones I made before, newest first, to use again. One of our own is lightened, if it has to
+ * be, until ink reads on it (core/color.ts).
  */
 export function ThingSwatches({ value, onChange }: { value: ThingColor; onChange: (c: ThingColor) => void }) {
   const kept = usePrefs().colors;
@@ -106,8 +107,8 @@ export function ThingSwatches({ value, onChange }: { value: ThingColor; onChange
     <button key={c} type="button" role="radio" aria-checked={c === value} aria-label={label} className={`swatch ${c === value ? 'is-on' : ''}`} style={lineVars(c)} onClick={() => onChange(c)} />
   );
   return (
-    <div className="swatches swatches--big" role="radiogroup" aria-label="Color">
-      {THING_COLORS.map((c) => dot(c, c))}
+    <div className="swatches swatches--big swatches--six" role="radiogroup" aria-label="Color">
+      {THING_COLORS.map((c) => dot(c, colorName(c)))}
       <OwnColor start={own[0]} onPick={made} />
       {own.length ? <span className="swatches__own" aria-hidden="true" /> : null}
       {own.map((c) => dot(c as ThingColor, `Your own, ${c}`))}

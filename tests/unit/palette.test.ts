@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LINE_COLORS, OLD_COLORS, QUIET_COLORS, THING_COLORS } from '../../src/core/model';
-import { fillHues, maxChroma, toHex, toOklch } from '../../src/core/color';
+import { LINE_COLORS, OLD_COLORS, PALE_COLORS, QUIET_COLORS, THING_COLORS } from '../../src/core/model';
+import { maxChroma, toHex, toOklch } from '../../src/core/color';
 
 /**
  * A colour is said in three places: its id (the model), its value (tokens.css), and the value
@@ -13,35 +13,31 @@ describe('the palette', () => {
   const css = readFileSync(resolve(__dirname, '../../src/styles/tokens.css'), 'utf8');
   const sw = readFileSync(resolve(__dirname, '../../src/sw/sw.js'), 'utf8');
   const token = (name: string) => css.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6});`))?.[1];
-  const drawn = Object.fromEntries([...(sw.match(/const HEX = \{([^}]*)\}/)?.[1] ?? '').matchAll(/(\w+):\s*'(#[0-9a-f]{6})'/g)].map((m) => [m[1], m[2]]));
+  const drawn = Object.fromEntries([...(sw.match(/const HEX = \{([^}]*)\}/)?.[1] ?? '').matchAll(/'?([\w-]+)'?:\s*'(#[0-9a-f]{6})'/g)].map((m) => [m[1], m[2]]));
 
-  it('is the six a person can be, and five quiet ones for a folder, a task or a subtask', () => {
+  it('is the six a person can be, a soft twin of each, gray and white', () => {
     expect(LINE_COLORS).toHaveLength(6);
-    expect(QUIET_COLORS).toEqual(['peach', 'aqua', 'powder', 'gray', 'white']);
-    expect(new Set(THING_COLORS).size).toBe(11);
+    expect(PALE_COLORS).toEqual(LINE_COLORS.map((c) => `pale-${c}`));
+    expect(QUIET_COLORS.slice(-2)).toEqual(['gray', 'white']);
+    expect(new Set(THING_COLORS).size).toBe(14);
   });
 
   /**
-   * How the three pastels were found, so they can be found again if one of the six changes.
-   * In OKLCH (where equal steps look equal):
-   *   hue        each goes to the middle of the widest gap the hues so far leave on the wheel
-   *              (pink to amber: a coral; sky to lilac: a periwinkle; mint to sky: an aqua);
-   *   lightness  pink's, the one pastel among the six, so the four read as a family;
-   *   chroma     one for all three: the most a screen can show for every one of them at that
-   *              lightness, and no more than pink's.
+   * How a soft twin is found, so it can be found again if one of the six changes. In OKLCH
+   * (where equal steps look equal), from the bright one:
+   *   hue        its own;
+   *   chroma     half of its own, and no more than 0.075, so the six twins stay level (nor more
+   *              than a screen can show there);
+   *   lightness  0.906, a little lighter than pink, the palest of the six; for one already that
+   *              light (lemon, pink), a step (0.03) lighter than itself.
    */
-  it('has three pastels worked out from the six: the hues they leave emptiest, in pink’s lightness', () => {
-    const six = LINE_COLORS.map((c) => toOklch(token(c)!));
-    const pink = toOklch(token('pink')!);
-    const hues = fillHues(
-      six.map((c) => c.h),
-      3,
-    );
-    const chroma = Math.min(pink.c, ...hues.map((h) => maxChroma(pink.l, h)));
-    const found = hues.map((h) => toHex({ l: pink.l, c: chroma, h }));
-    expect(found).toEqual([token('peach'), token('powder'), token('aqua')]);
-    // And they stand clear of the six: none within 30° of a hue already there.
-    for (const h of hues) for (const c of six) expect(Math.min(Math.abs(h - c.h), 360 - Math.abs(h - c.h))).toBeGreaterThan(30);
+  it('gives each of the six a soft twin: its own hue, half as strong, and light', () => {
+    for (const c of LINE_COLORS) {
+      const main = toOklch(token(c)!);
+      const l = Math.max(0.906, main.l + 0.03);
+      const twin = toHex({ l, c: Math.min(main.c / 2, 0.075, maxChroma(l, main.h)), h: main.h });
+      expect(token(`pale-${c}`), `pale-${c}`).toBe(twin);
+    }
   });
 
   it('still draws the ones no longer offered, for what already has them', () => {

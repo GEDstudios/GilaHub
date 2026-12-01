@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contrast, fillHues, INK, isHex, maxChroma, readable, showable, toHex, toOklch } from '../../src/core/color';
+import { contrast, INK, isHex, maxChroma, readable, showable, toHex, toOklch } from '../../src/core/color';
 
 describe('colour as the eye sees it (OKLCH)', () => {
   it('reads a hex and writes the same one back', () => {
@@ -21,11 +21,6 @@ describe('colour as the eye sees it (OKLCH)', () => {
     const c = maxChroma(0.9, 30);
     expect(showable({ l: 0.9, c, h: 30 })).toBe(true);
     expect(showable({ l: 0.9, c: c + 0.005, h: 30 })).toBe(false);
-  });
-
-  it('fills a wheel where it is emptiest', () => {
-    expect(fillHues([0, 90], 1)).toEqual([225]);
-    expect(fillHues([0, 180], 2)).toEqual([90, 270]);
   });
 
   it('makes a colour of our own fit to write on: light ones stay, dark ones lighten in their own hue', () => {

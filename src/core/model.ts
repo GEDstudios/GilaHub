@@ -11,19 +11,19 @@ export type Table = 'member' | 'list' | 'item' | 'log' | 'memory' | 'store' | 's
 export type Scope = 'h' | `p:${string}`;
 
 /** Palette ids — the Tasky color system (see docs/02-BRAND.md). */
+/** The six the app began with. */
+export type MainColor = 'lemon' | 'pink' | 'lilac' | 'sky' | 'mint' | 'amber';
+
 export type LineColor =
-  | 'lemon'
-  | 'pink'
-  | 'lilac'
-  | 'sky'
-  | 'mint'
-  | 'amber'
-  | 'peach'
-  | 'aqua'
-  | 'powder'
+  | MainColor
+  // A soft twin of each of the six.
+  | `pale-${MainColor}`
   | 'gray'
   | 'white'
   // No longer offered; still drawn for what already has them.
+  | 'peach'
+  | 'aqua'
+  | 'powder'
   | 'butter'
   | 'lavender'
   | 'sand'
@@ -32,19 +32,20 @@ export type LineColor =
   | 'ink';
 
 /**
- * The six the app began with. A person's colour is one of these (it lights their icons and
- * fills their name tag, so it has to show), and a new folder starts on one.
+ * The six. A person's colour is one of these (it lights their icons and fills their name tag, so
+ * it has to show), and a new folder starts on one.
  */
-export const LINE_COLORS: LineColor[] = ['lemon', 'pink', 'lilac', 'sky', 'mint', 'amber'];
+export const LINE_COLORS: MainColor[] = ['lemon', 'pink', 'lilac', 'sky', 'mint', 'amber'];
 
 /**
- * Five quiet ones. Three pastels worked out from the six (tests/unit/palette.test.ts says how:
- * the hues the six leave emptiest, in pink's own lightness), then gray and white.
+ * The quiet ones. Each of the six has a soft twin, in the same order (its own hue, half as
+ * strong, and light: tests/unit/palette.test.ts says exactly how), then gray and white.
  */
-export const QUIET_COLORS: LineColor[] = ['peach', 'aqua', 'powder', 'gray', 'white'];
+export const PALE_COLORS: LineColor[] = LINE_COLORS.map((c) => `pale-${c}` as const);
+export const QUIET_COLORS: LineColor[] = [...PALE_COLORS, 'gray', 'white'];
 
 /** Offered once and since replaced: nothing picks them any more, and what has one keeps it. */
-export const OLD_COLORS: LineColor[] = ['butter', 'lavender', 'sand', 'sage', 'orange', 'ink'];
+export const OLD_COLORS: LineColor[] = ['peach', 'aqua', 'powder', 'butter', 'lavender', 'sand', 'sage', 'orange', 'ink'];
 
 /** The palette's colours a folder, a task or a subtask can be given (besides one of our own making). */
 export const THING_COLORS: LineColor[] = [...LINE_COLORS, ...QUIET_COLORS];

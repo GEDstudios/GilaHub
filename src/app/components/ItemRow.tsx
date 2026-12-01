@@ -23,7 +23,7 @@ import { ticksAway, useTick } from '../tick';
 import { doerOf, requestState, visTagFor } from '../privacy';
 import { Avatar, Check, colorOf, GlyphButton, ListBullet } from '../ui/primitives';
 import { AutoTitle, caretAt } from '../ui/AutoTitle';
-import { TWICE_MS } from '../ui/tokens';
+import { tapTwice } from '../ui/twice';
 import { ReqTag, UrgentTag, VisTag } from './RowTags';
 import { useFresh } from '../ui/fresh';
 import { SettleContext, useSettle, useSettleHold } from '../ui/useSettle';
@@ -68,7 +68,7 @@ interface ItemRowProps {
   dragProps?: Record<string, unknown>;
   /** A subtask unfolded under its task: no swipe; held, it can be dragged anywhere in the list. */
   nested?: boolean;
-  /** Among what a search found: a tap goes to it (everywhere else a tap writes its name, and › goes in). */
+  /** Among what a search found: a tap goes to it (everywhere else a tap writes its name, and a second goes in). */
   tapOpens?: boolean;
   /** Its folder's name goes to the folder (off on Today: there it's only words). */
   listLink?: boolean;
@@ -242,11 +242,11 @@ export const ItemRow = memo(function ItemRow({
   const thumb = photo ? hub.shotOf('photo', photo.id) : null;
 
   // A task or a subtask is renamed where it is: a tap puts the cursor in its name, right where
-  // the finger was. Going in is the › at its end, or a second tap straight after the first.
+  // the finger was. Going in is a second tap straight after the first (ui/twice.ts), and with a
+  // mouse also the › at its end (a phone's row has none: rows.css).
   const rename = !tapOpens && !readonly;
   const [caret, setCaret] = useState<number | null>(null);
   const titleEl = useRef<HTMLSpanElement>(null);
-  const tapped = useRef(0);
   const open = () => {
     // What's written so far is kept first (a phone's tap on a button doesn't take the cursor away).
     const a = document.activeElement;
@@ -255,14 +255,11 @@ export const ItemRow = memo(function ItemRow({
   };
   const onRow = (e: MouseEvent) => {
     if (!rename) return open();
-    if (caret !== null) {
-      if (performance.now() - tapped.current < TWICE_MS) open();
-      return;
-    }
-    tapped.current = performance.now();
+    if (caret !== null) return;
     const at = caretAt(titleEl.current, e.clientX, e.clientY, item.title.length);
     // (At once, inside the tap: the field takes the cursor as it appears, and a phone raises its keyboard.)
     flushSync(() => setCaret(at));
+    tapTwice(e, open);
   };
   const saveTitle = (title: string) => toast('Renamed', { ms: 2200, undo: hub.updateItem(item.id, { title }), group: 'renamed', many: (n) => `${n} renamed` });
 
