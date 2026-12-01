@@ -1,7 +1,7 @@
 
 import type { Item, Scope, Table, Visibility } from '../model';
 import { fold } from '../../smart/normalize';
-import { listKey, listIdOf } from '../keys';
+import { listKey, listIdOf, prefsId, prefsOwnerOf } from '../keys';
 import { Hub } from './base';
 
 /** A backup file: what it holds, and bringing one back in. */
@@ -11,6 +11,13 @@ export const BACKUP_TABLES = ['member', 'list', 'item', 'log', 'memory', 'store'
 
 declare module './base' {
   interface Hub {
+    /**
+     * What a backup file holds: everything this device can read in BACKUP_TABLES, except other
+     * people's preferences (theirs alone; this device only holds one when an older restore put
+     * it in the household's scope).
+     */
+    exportBackup(): BackupData;
+
     /**
      * Whose backup is this, for one that doesn't say (`me` came with newer backups)? Nobody's to
      * map when it has me in it already. Otherwise: whoever its private things belong to (only
@@ -32,16 +39,20 @@ declare module './base' {
      * has (same kind and name) takes the backup's items instead of coming in a second time.
      * Things an earlier restore sealed under that old person's key (unreadable here) are
      * sealed again under mine, so restoring again repairs them.
+     *
+     * Preferences (a `prefs:<member>` settings record) are private like an "Only me" item: the
+     * backup's own person's become my record under my personal key, when this device has none
+     * yet; anyone else's are left out. None ever goes in the household's scope.
      */
     importBackup(data: BackupData, opts?: { me?: string }): number;
-
-    /** Everything this device can read, table by table: what a backup file holds. */
-    exportBackup(): BackupData;
   }
 }
 
 Hub.prototype.exportBackup = function (this: Hub): BackupData {
-  return Object.fromEntries(BACKUP_TABLES.map((t) => [t, this.store.all(t) as unknown as Array<{ id: string } & Record<string, unknown>>]));
+  const data: BackupData = {};
+  for (const t of BACKUP_TABLES) data[t] = this.store.all(t) as unknown as BackupRow[];
+  data.settings = data.settings?.filter((s) => (prefsOwnerOf(s.id) ?? this.meId) === this.meId);
+  return data;
 };
 
 Hub.prototype.backupOwner = function (this: Hub, data: BackupData): string | null {
@@ -126,13 +137,10 @@ Hub.prototype.importBackup = function (this: Hub, data: BackupData, opts: { me?:
     for (const m of data.memory ?? []) put('memory', m, m.id.startsWith('p:') ? `p:${this.meId}` : 'h');
     for (const st of data.store ?? []) put('store', st, 'h');
     for (const st of data.settings ?? []) {
-      // A person's own preferences ("prefs:<them>") are theirs alone: mine come back under my key,
-      // never the household's; anyone else's aren't mine to bring in.
-      if (st.id.startsWith('prefs:')) {
-        if (who(st.id.slice(6)) === this.meId) put('settings', { ...st, id: `prefs:${this.meId}` }, `p:${this.meId}`);
-        continue;
-      }
-      put('settings', fix(st), 'h');
+      const owner = typeof st?.id === 'string' ? prefsOwnerOf(st.id) : null;
+      if (owner === null) put('settings', fix(st), 'h');
+      // Preferences are their owner's alone: mine become my record, under my key; anyone else's stay out.
+      else if (who(owner) === this.meId) put('settings', { ...st, id: prefsId(this.meId) }, `p:${this.meId}`);
     }
     for (const idea of data.idea ?? []) put('idea', fix(idea), 'h');
     for (const m of data.moment ?? []) put('moment', fix(m), 'h');
@@ -152,7 +160,8 @@ Hub.prototype.importBackup = function (this: Hub, data: BackupData, opts: { me?:
   return n;
 };
 
-type BackupData = Partial<Record<string, Array<{ id: string } & Record<string, unknown>>>>;
+export type BackupRow = { id: string } & Record<string, unknown>;
+export type BackupData = Partial<Record<string, BackupRow[]>>;
 
 const PERSON_FIELDS = [
   'by',
