@@ -823,7 +823,7 @@ try {
     await guy.getByRole('button', { name: 'Text size' }).click();
     await guy.getByRole('slider', { name: 'Text size' }).fill('13');
     // A photo on it, drawn on.
-    await guy.locator('.sheet input[type=file]').setInputFiles(new URL('./fixtures/photo.png', import.meta.url).pathname);
+    await guy.locator('.sheet input[type=file]').setInputFiles(fileURLToPath(new URL('./fixtures/photo.png', import.meta.url)));
     await guy.locator('.sheet .nf__photo img').waitFor({ timeout: 5000 });
     // Its tray opens by itself: cut it into a heart.
     const ph = guy.locator('.sheet .nf__photo');
@@ -1526,6 +1526,8 @@ try {
     await cdp.detach();
     await guy.getByText(`${from} is in ${onto}`).waitFor({ timeout: 3000 });
     if ((await names()).includes(from)) throw new Error(`${from} is still among the top folders`);
+    // dnd-kit's sensor eats clicks until 50 ms after a drag ends; a person's tap on Undo comes later.
+    await guy.waitForTimeout(150);
     await guy.locator('.toast__action--undo').first().click();
     await guy.waitForTimeout(600);
     if ((await names()).join() !== before.join()) throw new Error(`Undo left ${(await names()).join(', ')}, not ${before.join(', ')}`);
