@@ -94,6 +94,11 @@
   text-overflow: ellipsis;
 }
 
+/* While searching, the row Enter picks: lit as a pointer over it would light it. */
+.place__pick.is-next {
+  background: var(--press);
+}
+
 @media (hover: hover) {
   .place__pick:hover:not(:disabled) {
     background: var(--press);

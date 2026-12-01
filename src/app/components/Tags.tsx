@@ -1,8 +1,9 @@
-import { useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import type { Tag } from '../../core/model';
 import { fold } from '../../smart/normalize';
 import { useHub } from '../context';
 import { haptic } from '../ui/haptics';
+import { isMouse } from '../ui/pointer';
 import { FindField, TextButton, Button, GlyphButton } from '../ui/primitives';
 import { Icon, type IconName } from '../ui/Icon';
 import { GLYPHS } from '../ui/icons.gen';
@@ -50,12 +51,17 @@ export function tagsLabel(hub: Hub, ids: string[]): { label: string; lead?: stri
 
 /**
  * Pick tags: the ones it wears first, then what the words suggest, then the rest in our order.
- * Type to find one, or to make a new one (Enter). Many at once; each tap saves.
+ * Type to find one, or to make a new one (Enter). Many at once; each tap saves. Picking one that
+ * was searched for empties the search, and with a mouse the cursor stays in it for the next.
  */
 export function TagPicker({ value, onChange, suggested = [] }: { value: string[]; onChange: (tags: string[]) => void; suggested?: string[] }) {
   const hub = useHub();
   const { openSheet } = useOverlays();
   const [q, setQ] = useState('');
+  const find = useRef<HTMLInputElement>(null);
+  const backToFind = () => {
+    if (isMouse()) find.current?.focus();
+  };
   // A new tag's icon, chosen before it's made.
   const [newIcon, setNewIcon] = useState<string | undefined>(undefined);
   const [picking, setPicking] = useState(false);
@@ -76,6 +82,10 @@ export function TagPicker({ value, onChange, suggested = [] }: { value: string[]
   const flip = (id: string) => {
     haptic('tick');
     onChange(on.has(id) ? value.filter((t) => t !== id) : [...value, id]);
+    if (q) {
+      setQ('');
+      backToFind();
+    }
   };
   const make = () => {
     if (!query) return;
@@ -91,7 +101,7 @@ export function TagPicker({ value, onChange, suggested = [] }: { value: string[]
   };
   return (
     <div className="tagpick">
-      <FindField value={q} onChange={setQ} onEnter={make} placeholder="Find or make a tag" enterKeyHint="done" />
+      <FindField ref={find} autoFocus value={q} onChange={setQ} onEnter={make} placeholder="Find or make a tag" enterKeyHint="done" />
       <div className="tagpick__tags" role="group" aria-label="Tags">
         {list.map((t) => (
           <button
@@ -133,6 +143,8 @@ export function TagPicker({ value, onChange, suggested = [] }: { value: string[]
             onChange={(v) => {
               setNewIcon(v);
               setPicking(false);
+              // Its name is still in the field: Enter makes it.
+              backToFind();
             }}
           />
         </div>
@@ -154,6 +166,7 @@ export function TagManager({ onClose }: { onClose: () => void }) {
   const counts = hub.tagCounts();
   const ids = hub.tags().map((t) => t.id);
   const [fresh, setFresh] = useState('');
+  const freshField = useRef<HTMLInputElement>(null);
   const [icon, setIcon] = useState<string | undefined>(undefined);
   const [picking, setPicking] = useState(false);
   useLayer(picking, () => setPicking(false), within('.aislearr__new, .aislearr__new + .aislearr__pick'));
@@ -200,6 +213,9 @@ export function TagManager({ onClose }: { onClose: () => void }) {
           <TagMark icon={icon} className="" />
         </button>
         <input
+          ref={freshField}
+          // The sheet opens with the cursor here (with a mouse), not in the first tag's name.
+          data-autofocus=""
           value={fresh}
           dir="auto"
           onChange={(e) => setFresh(e.target.value)}
@@ -226,6 +242,7 @@ export function TagManager({ onClose }: { onClose: () => void }) {
             onChange={(v) => {
               setIcon(v);
               setPicking(false);
+              if (isMouse()) freshField.current?.focus();
             }}
           />
         </div>

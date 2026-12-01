@@ -18,8 +18,8 @@ const same = (a: Place | null | undefined, b: Place | null | undefined) => !!a &
 /**
  * The one tree for choosing where something goes: folders inside folders (folded into their
  * parent, a ⌄ or a long press opens one), and with `tasks` each folder's open tasks and their
- * subtasks (unfolded from the start). A search field on top narrows it. Tap a row to pick
- * it. Every "where" question in the app asks it this way: moving a task or a folder, Also in,
+ * subtasks (unfolded from the start). A search field on top narrows it (with a mouse the cursor
+ * is in it from the start), and Enter picks the best match. Tap a row to pick it. Every "where" question in the app asks it this way: moving a task or a folder, Also in,
  * a filtered list's folder, a folder on Today, Show tasks from…, the composer's place.
  */
 export function PlaceTree({
@@ -123,6 +123,40 @@ export function PlaceTree({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, hub]);
 
+  // What Enter picks while searching: the first row that can be picked whose name starts with
+  // what's typed (or has a word that does), else the first that has it anywhere. Rows in the
+  // order they're drawn, so it's the one nearest the top.
+  const next = (() => {
+    if (!query) return null;
+    const found: { starts?: Place; inside?: Place } = {};
+    const consider = (name: string, p: Place, ok: boolean) => {
+      if (!ok || found.starts) return;
+      const f = fold(name);
+      if (f.startsWith(query) || f.includes(` ${query}`)) found.starts = p;
+      else if (!found.inside && f.includes(query)) found.inside = p;
+    };
+    const walkTasks = (l: List, under: string | null) => {
+      for (const t of tasksOf(l, under)) {
+        const p = { listId: l.id, parentId: t.id };
+        consider(t.title, p, !same(current, p) && !disabled?.(p));
+        walkTasks(l, t.id);
+      }
+    };
+    const walk = (l: List) => {
+      const p = { listId: l.id, parentId: null };
+      consider(l.name, p, !same(current, p) && offered(l) && !disabled?.(p));
+      for (const sub of subsOf(l.id)) walk(sub);
+      walkTasks(l, null);
+    };
+    for (const l of tops) walk(l);
+    return found.starts ?? found.inside ?? null;
+  })();
+  const pickNext = () => {
+    if (!next) return;
+    haptic('tick');
+    onPick(next);
+  };
+
   const folderOpen = (id: string) => (hits ? hits.has(id) : open.has(id));
   const taskOpen = (id: string) => (hits ? true : !open.has(`shut:${id}`));
   const shown = (key: string) => !hits || hits.has(key);
@@ -145,6 +179,7 @@ export function PlaceTree({
               </>
             }
             on={same(value, p)}
+            next={same(next, p)}
             expandable={kids}
             expanded={taskOpen(t.id)}
             onExpand={() => toggle(`shut:${t.id}`)}
@@ -176,6 +211,7 @@ export function PlaceTree({
               </>
             }
             on={same(value, p)}
+            next={same(next, p)}
             expandable={expandable}
             expanded={folderOpen(l.id)}
             onExpand={() => toggle(l.id)}
@@ -191,7 +227,7 @@ export function PlaceTree({
   const rows = folderRows(tops, 0);
   return (
     <div className={`placetree ${scroll ? 'placetree--scroll' : ''}`}>
-      <FindField value={q} onChange={setQ} placeholder="Find a folder or task" />
+      <FindField autoFocus value={q} onChange={setQ} onEnter={pickNext} enterKeyHint="done" placeholder={tasks ? 'Find a folder or task' : 'Find a folder'} />
       <ul className="place" role="tree" aria-label={label}>
         {root && !hits ? (
           <Row
@@ -218,12 +254,13 @@ export function PlaceTree({
   );
 }
 
-/** One row: its lead, its name (pick), a word after it, and a ⌄ when it holds more. */
+/** One row: its lead, its name (pick), a word after it, and a ⌄ when it holds more. `next`: Enter picks it. */
 function Row({
   depth,
   lead,
   label,
   on,
+  next,
   expandable,
   expanded,
   onExpand,
@@ -236,6 +273,7 @@ function Row({
   lead?: ReactNode;
   label: ReactNode;
   on: boolean;
+  next?: boolean;
   expandable: boolean;
   expanded: boolean;
   onExpand: () => void;
@@ -262,7 +300,7 @@ function Row({
         {lead}
         <button
           type="button"
-          className="place__pick"
+          className={`place__pick ${next ? 'is-next' : ''}`}
           aria-current={on || undefined}
           disabled={disabled}
           onPointerDown={start}

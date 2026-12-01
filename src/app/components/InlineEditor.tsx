@@ -1,11 +1,11 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { today as todayStr } from '../../core/dates';
 import type { Assignee } from '../../core/model';
 import type { Draft, Field } from '../draft';
 import { REMIND_OPTIONS, againText, remindText, ruleShort, whenText, whoInSentence, whoText } from '../labels';
 import { firstDue } from '../../smart/recurrence';
 import { useHub } from '../context';
-import { isTouch } from '../ui/pointer';
+import { isMouse, isTouch } from '../ui/pointer';
 import { usePanel } from '../ui/layers';
 import { use24h } from '../prefs';
 import { usePrefs } from '../usePrefs';
@@ -206,7 +206,10 @@ export function InlineEditor({
   after,
   more,
   later = [],
+  keepTyping,
 }: {
+  /** The editor of something being written (New): see `back` below. */
+  keepTyping?: boolean;
   /** The fields lead; the extras wait behind an expand arrow (those already set stay in sight). */
   more?: boolean;
   /** Fields that wait behind it too, while they're unset (Who). */
@@ -229,7 +232,30 @@ export function InlineEditor({
   const h24 = use24h(prefs);
   const [open, setOpen] = useState<string | null>(null);
   const ref = todayStr();
-  const toggle = (f: string) => setOpen(open === f ? null : f);
+  // `keepTyping`, with a mouse: the chips leave the cursor in the words being written, and it goes
+  // back there once a panel closes. Type a task, pick its folder (type to find it, Enter), go on
+  // typing; Enter then adds it.
+  const back = useRef<HTMLElement | null>(null);
+  const remember = () => {
+    if (!keepTyping || open !== null) return;
+    const a = document.activeElement as HTMLElement | null;
+    back.current = a?.matches('input, textarea') && !a.closest('.panel') ? a : null;
+  };
+  const was = useRef(open);
+  useEffect(() => {
+    const closed = was.current !== null && open === null;
+    was.current = open;
+    if (!closed) return;
+    const to = back.current;
+    back.current = null;
+    const a = document.activeElement;
+    // Only when the focus went nowhere (the panel took it away with it), not to a field just clicked.
+    if (to?.isConnected && isMouse() && (!a || a === document.body || a.closest('.inline'))) to.focus({ preventScroll: true });
+  }, [open]);
+  const toggle = (f: string) => {
+    remember();
+    setOpen(open === f ? null : f);
+  };
   // A panel needs the room the keyboard is holding: on a phone the keyboard steps aside when one
   // opens (a field of the panel's own keeps it, or brings it back).
   useEffect(() => {
@@ -294,6 +320,7 @@ export function InlineEditor({
       const off = value.remind == null;
       // Tapping the chip while it's off turns it on ("When due", today if undated) and shows the options.
       const turnOn = () => {
+        remember();
         onChange({ remind: 0, due: value.due ?? ref });
         setOpen('remind');
       };
@@ -358,7 +385,18 @@ export function InlineEditor({
 
   return (
     <div className="inline">
-      <div className="inline__chips">
+      <div
+        className="inline__chips"
+        // A click on a chip doesn't take the focus (a panel's own field still can).
+        onMouseDown={
+          keepTyping
+            ? (e) => {
+                const t = e.target as Element;
+                if (isMouse() && t.closest('button') && !t.closest('.panel')) e.preventDefault();
+              }
+            : undefined
+        }
+      >
         {chips}
         {after}
       </div>

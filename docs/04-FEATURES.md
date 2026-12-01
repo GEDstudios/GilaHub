@@ -47,6 +47,12 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
 - **On a computer**: a top bar, wider pages, undo/redo, and the keyboard for most things (`?`
   lists them, and so does Settings): new task or folder, search, the arrows through a page's
   tasks with Enter to open, X to tick and U for urgent, Ctrl/⌘ Enter to add from any field.
+  What's opened to be typed in has the cursor already: the search on top of a "where" tree or
+  the tags (Enter there picks the lit best match, or makes the tag), the Tags sheet's "New tag".
+  In New the chips leave the cursor in the words, and it goes back there once their option
+  closes: write, pick the folder by typing its name and Enter, go on writing, Enter adds it. A
+  tag picked from a search empties it for the next; × in a search keeps the cursor. (Not on a
+  phone: its keyboard would cover what's being picked.)
 
 ## Folders and tasks
 

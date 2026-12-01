@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSPropert
 import type { LineColor, List, Member, ThingColor } from '../../core/model';
 import { isHex, luminance } from '../../core/color';
 import { haptic } from './haptics';
+import { isMouse } from './pointer';
 import { Icon, type IconName } from './Icon';
 import { G } from './glyphs';
 
@@ -166,13 +167,43 @@ export function GlyphButton({
 
 /**
  * Type to find, inside a sheet or panel: the one search field (a place, a tag, an icon). A × clears
- * it once there's something in it. Enter runs `onEnter` (e.g. make the tag).
+ * it once there's something in it (and the cursor stays to type again). Enter runs `onEnter` (e.g.
+ * make the tag). `autoFocus`: it was opened to be typed in, so with a mouse the cursor is already
+ * there. Not on a phone: its keyboard would cover what's being searched, and a tap is quicker there.
  */
-export function FindField({ value, onChange, placeholder, onEnter, enterKeyHint = 'search' }: { value: string; onChange: (v: string) => void; placeholder: string; onEnter?: () => void; enterKeyHint?: 'search' | 'done' }) {
+export function FindField({
+  value,
+  onChange,
+  placeholder,
+  onEnter,
+  enterKeyHint = 'search',
+  autoFocus,
+  ref,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+  onEnter?: () => void;
+  enterKeyHint?: 'search' | 'done';
+  autoFocus?: boolean;
+  ref?: Ref<HTMLInputElement>;
+}) {
+  const field = useRef<HTMLInputElement | null>(null);
+  const setField = (el: HTMLInputElement | null) => {
+    field.current = el;
+    if (typeof ref === 'function') ref(el);
+    else if (ref) ref.current = el;
+  };
+  // Once, as it shows (not per render: the panel under it re-renders as things are picked).
+  useEffect(() => {
+    if (autoFocus && isMouse()) field.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <label className="findfield">
       <Icon name={G.search} className="icon--sm" />
       <input
+        ref={setField}
         value={value}
         dir="auto"
         onChange={(e) => onChange(e.target.value)}
@@ -188,7 +219,14 @@ export function FindField({ value, onChange, placeholder, onEnter, enterKeyHint 
         autoComplete="off"
       />
       {value ? (
-        <GlyphButton icon={G.close} label="Clear" onClick={() => onChange('')} />
+        <GlyphButton
+          icon={G.close}
+          label="Clear"
+          onClick={() => {
+            onChange('');
+            field.current?.focus();
+          }}
+        />
       ) : null}
     </label>
   );

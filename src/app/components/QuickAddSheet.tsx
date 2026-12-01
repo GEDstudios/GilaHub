@@ -462,6 +462,7 @@ function Composer({
 
       <InlineEditor
         whoMode="compose"
+        keepTyping
         value={draft}
         onChange={c.change}
         fields={fields}
