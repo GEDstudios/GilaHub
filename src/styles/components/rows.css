@@ -197,15 +197,19 @@ li.row.is-lit {
   }
 }
 
-/* While it's written its name is a white field, right where the words were (drawn round them, so
-   nothing moves). */
+/* While it's written its name stays as it was, no box round it: the blinking cursor says enough.
+   (A ticked one loses its line: it's being written, not read as done.) */
 .row.is-writing > .row__body > .row__title {
-  border-radius: 4px;
-  background: var(--card);
-  box-shadow:
-    0 0 0 6px var(--card),
-    0 0 0 7px var(--line);
   text-decoration: none;
+}
+
+/* Under it, how to go in instead. */
+.row__hint {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--type-caption);
+  color: var(--text-3);
+  animation: fade-in var(--dur-base) var(--ease) both;
 }
 
 .row__open {

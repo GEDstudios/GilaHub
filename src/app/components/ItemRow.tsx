@@ -24,6 +24,7 @@ import { doerOf, requestState, visTagFor } from '../privacy';
 import { Avatar, Check, colorOf, GlyphButton, ListBullet } from '../ui/primitives';
 import { AutoTitle, caretAt } from '../ui/AutoTitle';
 import { tapTwice } from '../ui/twice';
+import { useMouse } from '../ui/pointer';
 import { ReqTag, UrgentTag, VisTag } from './RowTags';
 import { useFresh } from '../ui/fresh';
 import { SettleContext, useSettle, useSettleHold } from '../ui/useSettle';
@@ -74,6 +75,16 @@ interface ItemRowProps {
   listLink?: boolean;
   /** In the Ongoing card: swipe it left to take it out (no "Ongoing" mark: it's where it says). */
   inTray?: boolean;
+}
+
+/** Under a name being written: the way in is a second tap (a click, with a mouse). Mounted only then. */
+function EnterHint() {
+  const mouse = useMouse();
+  return (
+    <span className="row__hint" aria-hidden="true">
+      {mouse ? 'Double-click' : 'Double-tap'} to enter
+    </span>
+  );
 }
 
 export const ItemRow = memo(function ItemRow({
@@ -297,6 +308,7 @@ export const ItemRow = memo(function ItemRow({
             item.title || 'Untitled'
           )}
         </span>
+        {caret !== null ? <EnterHint /> : null}
         {(showList && list) || req || vis || due || item.repeat || steps.total || twin || tags.length || ongoing ? (
           <span className="row__meta">
             {twin ? <TwinTag twin={twin} more={hub.copies(item).length - 1} /> : null}

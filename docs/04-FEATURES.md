@@ -67,9 +67,10 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
 - **Subtasks** nest without limit; a task shows n/m and unfolds its open ones in a list, and each
   of those unfolds its own the same way, as deep as they go (a level stays folded until opened).
 - **Renaming where it is**: a tap on a task or a subtask, in any list, puts the cursor in its
-  name, right where the finger was; Enter keeps it (with Undo), Esc puts it back. A second tap
-  straight after the first goes in (a double tap); on a computer there's also a › at the row's
-  end. (Among what a search found, a tap goes to it.)
+  name, right where the finger was (no box round it: the name stays as it was, with the cursor
+  in it, and "Double-tap to enter" under it); Enter keeps it (with Undo), Esc puts it back. A
+  second tap straight after the first goes in (a double tap; a double click with a mouse, which
+  the hint then says); on a computer there's also a › at the row's end. (Among what a search found, a tap goes to it.)
 - **Colours**: a folder, a task or a subtask can be any of the six, the soft twin of any of
   them (its own lighter version, right under it in the picker), gray or white, or one of our own
   making: the last dot opens the phone's colour picker, a colour too dark to read on comes back
