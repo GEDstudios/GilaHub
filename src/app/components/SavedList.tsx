@@ -5,19 +5,19 @@ import { useHub } from '../context';
 import { hideHome, queryKey, showHome } from '../home';
 import { getPrefs, setPrefs } from '../prefs';
 import { usePrefs } from '../usePrefs';
-import { CREATED_LABEL, DUE_LABEL, runQuery, type CreatedWindow, type DueWindow, type TaskQuery } from '../query';
-import { fromDateStr, today } from '../../core/dates';
+import { DUE_LABEL, runQuery, SORT_LABEL, type DueWindow, type TaskQuery, type TaskSort } from '../query';
+import { humanDate, toDateStr } from '../../core/dates';
 import { haptic } from '../ui/haptics';
 import { Icon } from '../ui/Icon';
 import { Sheet, useOverlays } from '../ui/overlays';
-import { ListBullet, Section, TextButton, Button } from '../ui/primitives';
+import { ListBullet, Section, Switch, TextButton, Button } from '../ui/primitives';
 import type { Settle } from '../ui/useSettle';
 import { Options } from './chips';
 import { PlaceTree } from './PlaceTree';
 import { ItemRow } from './ItemRow';
 import { TagPicker } from './Tags';
 import { G } from '../ui/glyphs';
-import { SwitchRow } from './pickers';
+import { WhenRow } from './WhenCard';
 import { howMany } from '../labels';
 import type { Hub } from '../../core/hub';
 
@@ -67,20 +67,8 @@ export function SavedListWidget({ id, settle }: { id: string; settle: Settle<Ite
 }
 
 const DUES: Array<DueWindow | 'any'> = ['any', 'overdue', 'today', 'tomorrow', 'thisweek', 'next7', 'nextweek', 'nodate'];
-const CREATEDS: Array<CreatedWindow | 'any'> = ['any', 'today', 'yesterday', 'thisweek', 'last7', 'last30', 'older30'];
-
-/** How a list's name says when its tasks were written down. */
-const CREATED_NAME: Record<CreatedWindow, string> = {
-  today: 'Created today',
-  yesterday: 'Created yesterday',
-  thisweek: 'Created this week',
-  last7: 'Created in the last 7 days',
-  last30: 'Created in the last 30 days',
-  older30: 'Created over 30 days ago',
-};
-
-/** "3 Nov": a name stays true, so a day in it is a date, never "Yesterday". */
-const shortDay = (d: string) => fromDateStr(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+const SORTS: TaskSort[] = ['due', 'newest', 'oldest'];
+const PEEK = 3;
 
 /** Its name from what it asks, when I don't give one ("#Work · Next week"). */
 function autoName(hub: Hub, q: TaskQuery): string {
@@ -88,16 +76,25 @@ function autoName(hub: Hub, q: TaskQuery): string {
     ...(q.tags ?? []).map((t) => `#${hub.tag(t)?.name ?? ''}`),
     q.listId ? hub.list(q.listId)?.name : null,
     q.due ? DUE_LABEL[q.due] : null,
-    q.created ? CREATED_NAME[q.created] : q.createdSince ? `Created since ${shortDay(q.createdSince)}` : null,
     q.urgent ? 'Urgent' : null,
     q.side === 'mine' ? 'Mine' : q.side === 'ours' ? 'Ours' : null,
   ].filter(Boolean);
   return bits.join(' · ') || 'Everything open';
 }
 
+/** What a found task shows beside its name: the day it's due, or (sorted by age) the day it was created. */
+function peekDay(i: Item, sort: TaskSort): string {
+  if (sort !== 'due') return humanDate(toDateStr(new Date(i.createdAt)));
+  return i.due ? humanDate(i.due) : '';
+}
+
+type Part = 'folder' | 'tags' | 'due' | 'whose' | 'sort';
+
 /**
- * Make (or change) a filtered list for Today: tags, a folder (and the ones inside it), when
- * it's due, when it was created (a window back from today, or since a day), urgent only, whose. It shows how many it finds now; Save puts it on Today.
+ * Make (or change) a filtered list for Today. One card of rows, each saying what it's set to
+ * (Any, when it isn't): the folder (and the ones inside it), tags, when it's due, whose, urgent
+ * only; then the order. A tap opens one row's choices at a time. Under them, the first few it
+ * finds now, in that order, so what it does is seen, not described. Save puts it on Today.
  */
 export function SavedListSheet({ id, onClose }: { id?: string; onClose: () => void }) {
   const hub = useHub();
@@ -105,9 +102,19 @@ export function SavedListSheet({ id, onClose }: { id?: string; onClose: () => vo
   const was = id ? getPrefs().savedLists[id] : undefined;
   const [q, setQ] = useState<TaskQuery>(was?.query ?? {});
   const [name, setName] = useState(was?.name ?? '');
-  const [part, setPart] = useState<'folder' | 'tags' | null>(null);
-  const n = runQuery(hub, q).length;
+  const [part, setPart] = useState<Part | null>(null);
+  const flip = (p: Part) => setPart(part === p ? null : p);
+  /** Set a part and fold its row: one tap picks. */
+  const pick = (next: TaskQuery) => {
+    haptic('select');
+    setQ(next);
+    setPart(null);
+  };
+  const found = runQuery(hub, q);
   const folder = hub.list(q.listId);
+  const tagNames = (q.tags ?? []).map((t) => hub.tag(t)?.name).filter(Boolean);
+  const partner = hub.partner();
+  const sort = q.sort ?? 'due';
   const save = () => {
     const key = id ?? newId(10);
     const lists = getPrefs().savedLists;
@@ -134,89 +141,77 @@ export function SavedListSheet({ id, onClose }: { id?: string; onClose: () => vo
   };
   return (
     <Sheet onClose={onClose} title={id ? 'Filtered list' : 'A filtered list on Today'}>
-      <input className="field savedlist__name" dir="auto" value={name} placeholder="List name" onChange={(e) => setName(e.target.value)} aria-label="List name" />
+      {/* Unnamed, it's called what it asks for: the placeholder says so as it changes. */}
+      <input className="field savedlist__name" dir="auto" value={name} placeholder={autoName(hub, q)} onChange={(e) => setName(e.target.value)} aria-label="List name" />
 
+      <p className="panel__head">Show</p>
       <div className="group savedlist__rows">
-        <button type="button" className={`whenrow__btn savedlist__row ${part === 'folder' ? 'is-open' : ''}`} onClick={() => setPart(part === 'folder' ? null : 'folder')}>
-          <Icon name={G.folder} className="icon--sm" />
-          <span className="whenrow__title">Folder</span>
-          <span className="whenrow__value" dir="auto">
-            {folder ? (
-              <>
-                <ListBullet list={folder} size="xs" /> {folder.name} and inside
-              </>
-            ) : (
-              'Any folder'
-            )}
-          </span>
-        </button>
-        {part === 'folder' ? (
+        <WhenRow icon={G.folder} title="Folder" value={folder ? `${folder.name} and inside` : 'Any'} on={!!folder} open={part === 'folder'} onOpen={() => flip('folder')}>
           <PlaceTree
             value={q.listId ? { listId: q.listId, parentId: null } : null}
             root={{ label: 'Any folder', icon: G.folders, on: !q.listId }}
-            onPick={(p) => {
-              setQ({ ...q, listId: p?.listId ?? null });
-              setPart(null);
-            }}
+            onPick={(p) => pick({ ...q, listId: p?.listId ?? null })}
           />
+        </WhenRow>
+        <WhenRow icon={G.tag} title="Tags" value={tagNames.length ? tagNames.join(', ') : 'Any'} on={!!tagNames.length} open={part === 'tags'} onOpen={() => flip('tags')}>
+          {/* Several tags: it stays open to pick more. */}
+          <TagPicker value={q.tags ?? []} onChange={(tags) => setQ({ ...q, tags })} />
+        </WhenRow>
+        <WhenRow icon={G.date} title="Due" value={q.due ? DUE_LABEL[q.due] : 'Any'} on={!!q.due} open={part === 'due'} onOpen={() => flip('due')}>
+          <Options
+            value={q.due ?? 'any'}
+            options={DUES.map((d) => ({ value: d, label: d === 'any' ? 'Any' : DUE_LABEL[d] }))}
+            onPick={(v) => pick({ ...q, due: v === 'any' ? null : v })}
+          />
+        </WhenRow>
+        {partner ? (
+          <WhenRow icon={G.ours} title="Whose" value={q.side === 'mine' ? 'Mine' : q.side === 'ours' ? 'Ours' : 'Any'} on={!!q.side} open={part === 'whose'} onOpen={() => flip('whose')}>
+            <Options
+              value={q.side ?? 'all'}
+              options={[
+                { value: 'all', label: 'Any' },
+                { value: 'mine', label: 'Mine', icon: G.mine },
+                { value: 'ours', label: 'Ours', icon: G.ours },
+              ]}
+              onPick={(v) => pick({ ...q, side: v === 'all' ? null : (v as 'mine' | 'ours') })}
+            />
+          </WhenRow>
         ) : null}
-
-        <button type="button" className={`whenrow__btn savedlist__row ${part === 'tags' ? 'is-open' : ''}`} onClick={() => setPart(part === 'tags' ? null : 'tags')}>
-          <Icon name={G.tag} className="icon--sm" />
-          <span className="whenrow__title">Tags</span>
-          <span className="whenrow__value" dir="auto">
-            {q.tags?.length ? q.tags.map((t) => hub.tag(t)?.name).filter(Boolean).join(', ') : 'Any'}
-          </span>
-        </button>
-        {part === 'tags' ? <TagPicker value={q.tags ?? []} onChange={(tags) => setQ({ ...q, tags })} /> : null}
+        <WhenRow
+          icon={G.urgent}
+          title="Urgent only"
+          value=""
+          on={!!q.urgent}
+          open={false}
+          onOpen={() => setQ({ ...q, urgent: !q.urgent || undefined })}
+          trail={<Switch on={!!q.urgent} label="Urgent only" onChange={(v) => setQ({ ...q, urgent: v || undefined })} />}
+        />
       </div>
 
-      <p className="panel__head">Due</p>
-      <Options
-        value={q.due ?? 'any'}
-        options={DUES.map((d) => ({ value: d, label: d === 'any' ? 'Any time' : DUE_LABEL[d] }))}
-        onPick={(v) => setQ({ ...q, due: v === 'any' ? null : v })}
-      />
+      <div className="group savedlist__rows">
+        <WhenRow icon={G.sort} title="Sort by" value={SORT_LABEL[sort]} on={sort !== 'due'} open={part === 'sort'} onOpen={() => flip('sort')}>
+          <Options value={sort} options={SORTS.map((o) => ({ value: o, label: SORT_LABEL[o] }))} onPick={(v) => pick({ ...q, sort: v === 'due' ? null : v })} />
+        </WhenRow>
+      </div>
 
-      <p className="panel__head">Created</p>
-      <Options
-        value={q.createdSince ? null : (q.created ?? 'any')}
-        options={CREATEDS.map((c) => ({ value: c, label: c === 'any' ? 'Any time' : CREATED_LABEL[c] }))}
-        onPick={(v) => setQ({ ...q, created: v === 'any' ? null : v, createdSince: null })}
-      >
-        <label className={`option option--input ${q.createdSince ? 'is-on' : ''}`}>
-          <Icon name={G.date} className="icon--sm" />
-          <span>Since</span>
-          <input
-            type="date"
-            max={today()}
-            value={q.createdSince ?? ''}
-            aria-label="Created since a day"
-            onChange={(e) => setQ({ ...q, created: null, createdSince: e.target.value || null })}
-          />
-        </label>
-      </Options>
+      <div className="savedlist__peek" aria-live="polite">
+        <p className="panel__head">{found.length ? `${howMany(found.length, 'task')} right now` : 'Nothing right now'}</p>
+        {found.length ? (
+          <ul className="savedlist__found">
+            {found.slice(0, PEEK).map((i) => (
+              <li key={i.id} className="savedlist__hit">
+                <ListBullet list={hub.list(i.listId)} size="xs" />
+                <span className="savedlist__title" dir="auto">
+                  {i.title}
+                </span>
+                <span className="savedlist__day num">{peekDay(i, sort)}</span>
+              </li>
+            ))}
+            {found.length > PEEK ? <li className="savedlist__also">and {found.length - PEEK} more</li> : null}
+          </ul>
+        ) : null}
+      </div>
 
-      {hub.partner() ? (
-        <>
-          <p className="panel__head">Whose</p>
-          <Options
-            value={q.side ?? 'all'}
-            options={[
-              { value: 'all', label: 'Everyone’s' },
-              { value: 'mine', label: 'Mine' },
-              { value: 'ours', label: 'Ours' },
-            ]}
-            onPick={(v) => setQ({ ...q, side: v === 'all' ? null : (v as 'mine' | 'ours') })}
-          />
-        </>
-      ) : null}
-
-      <SwitchRow panel icon={G.urgent} title="Urgent only" on={!!q.urgent} onChange={(v) => setQ({ ...q, urgent: v || undefined })} />
-
-      <p className="savedlist__count">
-        {howMany(n, 'task')} right now
-      </p>
       <Button icon={id ? G.done : G.add} block onClick={save}>
         {id ? 'Save' : 'Put it on Today'}
       </Button>

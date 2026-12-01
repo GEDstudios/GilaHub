@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, today } from '../../src/core/dates';
-import { createdMatches, dueMatches, parseSearch, runQuery } from '../../src/app/query';
-import { fromDateStr } from '../../src/core/dates';
+import { dueMatches, parseSearch, runQuery } from '../../src/app/query';
 import { person } from './_helpers';
 
 describe('Search words and filters', () => {
@@ -85,37 +84,22 @@ describe('Search words and filters', () => {
     expect(dueMatches(it('2026-11-25'), 'overdue', '2026-11-26', 0)).toBe(true);
   });
 
-  it('finds by when it was created: a window back from today, or since a day', async () => {
+  it('sorts by due date, or by when each was created (newest or oldest first); done ones last', async () => {
     const guy = await person('guy');
     const home = guy.createList({ name: 'Home' });
     const ref = today();
-    // Noon of a day some days back, so no clock change moves it to another day.
-    const madeOn = (title: string, back: number) => {
-      const id = guy.addItem(home, { title });
-      const at = fromDateStr(addDays(ref, -back));
-      at.setHours(12);
-      guy.updateItem(id, { createdAt: at.getTime() });
+    const made = (title: string, at: number, due?: string) => {
+      const id = guy.addItem(home, { title, due });
+      guy.updateItem(id, { createdAt: at });
+      return id;
     };
-    madeOn('Now', 0);
-    madeOn('Yesterday', 1);
-    madeOn('Last week', 6);
-    madeOn('A month ago', 29);
-    madeOn('Long ago', 30);
-    const titles = (q: Parameters<typeof runQuery>[1]) => runQuery(guy, q, ref).map((i) => i.title).sort();
-    expect(titles({ created: 'today' })).toEqual(['Now']);
-    expect(titles({ created: 'yesterday' })).toEqual(['Yesterday']);
-    expect(titles({ created: 'last7' })).toEqual(['Last week', 'Now', 'Yesterday']);
-    expect(titles({ created: 'last30' })).toEqual(['A month ago', 'Last week', 'Now', 'Yesterday']);
-    expect(titles({ created: 'older30' })).toEqual(['Long ago']);
-    expect(titles({ createdSince: addDays(ref, -6) })).toEqual(['Last week', 'Now', 'Yesterday']);
-    expect(titles({ createdSince: ref })).toEqual(['Now']);
-  });
-
-  it('this week of creation follows my week start', () => {
-    // Thu 26 Nov 2026; week from Sunday 22 Nov, from Monday 23 Nov.
-    const made = (d: string) => ({ createdAt: fromDateStr(d).getTime() + 12 * 3600e3 }) as never;
-    expect(createdMatches(made('2026-11-22'), 'thisweek', '2026-11-26', 0)).toBe(true);
-    expect(createdMatches(made('2026-11-22'), 'thisweek', '2026-11-26', 1)).toBe(false);
-    expect(createdMatches(made('2026-11-21'), 'thisweek', '2026-11-26', 0)).toBe(false);
+    made('First written', 1000, addDays(ref, 5));
+    made('Second written', 2000);
+    made('Third written', 3000, addDays(ref, 1));
+    guy.toggle(made('Done one', 4000));
+    const order = (q: Parameters<typeof runQuery>[1]) => runQuery(guy, { done: true, ...q }, ref).map((i) => i.title);
+    expect(order({})).toEqual(['Third written', 'First written', 'Second written', 'Done one']);
+    expect(order({ sort: 'newest' })).toEqual(['Third written', 'Second written', 'First written', 'Done one']);
+    expect(order({ sort: 'oldest' })).toEqual(['First written', 'Second written', 'Third written', 'Done one']);
   });
 });

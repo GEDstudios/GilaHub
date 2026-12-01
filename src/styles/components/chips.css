@@ -374,12 +374,6 @@
   min-width: 0;
 }
 
-/* On, the pill is dark: the field's own text and calendar mark go light with it. */
-.option--input.is-on input {
-  color: inherit;
-  color-scheme: dark;
-}
-
 .stepper {
   display: inline-flex;
   align-items: center;

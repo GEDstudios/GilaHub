@@ -41,6 +41,8 @@ export const G = {
   search: 'search',
   /** A filtered list on Today. */
   filter: 'funnel',
+  /** The order a list is shown in. */
+  sort: 'sort',
   pinToBar: 'pin',
   share: 'share',
   download: 'download',

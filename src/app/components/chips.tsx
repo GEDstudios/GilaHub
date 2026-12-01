@@ -57,17 +57,14 @@ export function PanelPart({ children }: { children: ReactNode }) {
   return <div className="panel__part">{children}</div>;
 }
 
-/** One choice of several, as pills. `children` end the row (a field for a value of my own). */
 export function Options<T extends string>({
   value,
   options,
   onPick,
-  children,
 }: {
   value: T | null;
   options: Array<{ value: T; label: ReactNode; icon?: IconName }>;
   onPick: (v: T) => void;
-  children?: ReactNode;
 }) {
   return (
     <div className="options" role="radiogroup">
@@ -77,7 +74,6 @@ export function Options<T extends string>({
           {o.label}
         </button>
       ))}
-      {children}
     </div>
   );
 }

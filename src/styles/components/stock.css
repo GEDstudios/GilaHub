@@ -25,41 +25,70 @@
   box-shadow: var(--lift-1);
 }
 
-/* A filtered list: making it, and its block on Today */
+/* A filtered list: making it (a name, a card of rows, what it finds now), and its block on Today */
 .savedlist__name {
   width: 100%;
-  margin-bottom: 14px;
+  margin-bottom: var(--space-4);
 }
 
 .savedlist__rows {
-  margin-bottom: 20px;
+  margin-bottom: var(--space-2);
+  padding: 0 var(--space-3);
 }
 
-.savedlist__row {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 50px;
-  padding: 0 14px;
-  text-align: start;
-}
-
-.savedlist__row + .savedlist__row,
-.savedlist__rows .place + .savedlist__row {
-  border-top: 1px solid var(--line);
+.savedlist__rows .whenrow__body {
+  padding-bottom: var(--space-2);
 }
 
 .savedlist__rows .place,
 .savedlist__rows .tagpick {
-  padding: 4px 10px 12px;
+  margin: 0 -8px;
 }
 
-.savedlist__count {
-  margin: 20px 0 10px;
-  text-align: center;
-  font-size: var(--type-label);
+/* The card is gray: its choices sit on white to be seen */
+.savedlist__rows .option:not(.is-on) {
+  background: var(--card);
+}
+
+/* What it finds now: the first few, as it will show them */
+.savedlist__peek {
+  margin: var(--space-4) 2px var(--space-3);
+}
+
+.savedlist__found {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.savedlist__hit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  font-size: var(--type-chip);
+}
+
+.savedlist__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.savedlist__day {
+  flex: none;
   color: var(--text-3);
+  font-size: var(--type-meta);
+}
+
+.savedlist__also {
+  padding-inline-start: 24px;
+  color: var(--text-3);
+  font-size: var(--type-meta);
 }
 
 .savedlist__remove {

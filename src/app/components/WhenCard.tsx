@@ -200,8 +200,11 @@ function MonthPicker({ value, onPick }: { value: string | null; onPick: (d: stri
   );
 }
 
-/** One line of the When card: what it is, what it's set to; a tap opens its choices under it. */
-function WhenRow({
+/**
+ * One line of a card of settings (the When card, a filtered list): what it is, what it's set to;
+ * a tap opens its choices under it. With a `trail` (a switch) it has no chevron.
+ */
+export function WhenRow({
   icon,
   title,
   value,
@@ -221,7 +224,7 @@ function WhenRow({
   trail?: ReactNode;
   /** Belongs to the row above (Again until done, under Notify). */
   sub?: boolean;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <div className={`whenrow ${open ? 'is-open' : ''} ${on ? 'is-set' : ''} ${sub ? 'whenrow--sub' : ''}`}>

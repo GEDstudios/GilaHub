@@ -37,7 +37,7 @@ const MAP = {
   snooze: ['bell-z', 'duo'], skip: ['skip-forward', 'duo'], pause: ['pause', 'duo'], play: ['play', 'duo'], 'play-circle': ['play-circle', 'duo'], funnel: ['funnel-simple', 'duo'], tag: ['tag', 'duo'],
   cart: ['shopping-cart-simple', 'duo'], link: ['link', 'duo'], eye: ['eye', 'duo'], 'eye-off': ['eye-slash', 'duo'],
   moon: ['moon', 'duo'], hand: ['hand', 'duo'], pin: ['push-pin', 'duo'], urgent: ['lightning', 'duo'],
-  layout: ['layout', 'duo'], sliders: ['sliders-horizontal', 'duo'], inbox: ['tray', 'duo'], stack: ['rows', 'duo'],
+  layout: ['layout', 'duo'], sliders: ['sliders-horizontal', 'duo'], sort: ['sort-descending', 'duo'], inbox: ['tray', 'duo'], stack: ['rows', 'duo'],
   request: ['hand-waving', 'duo'], cards: ['cards', 'duo'], history: ['clock-counter-clockwise', 'duo'],
   rewind: ['rewind', 'duo'], 'cloud-up': ['cloud-arrow-up', 'duo'],
   'bell-ringing': ['bell-ringing', 'duo'], eraser: ['eraser', 'duo'], key: ['key', 'duo'], speaker: ['speaker-high', 'duo'],
