@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { LineColor, Member } from '../../../core/model';
 import { PairSheet } from '../../components/PairSheet';
+import { DevicesSheet } from '../../components/DevicesSheet';
 import { Swatches } from '../../components/pickers';
 import { PersonCursor } from '../../ui/PersonCursor';
 import { useHub, useRt, useSync } from '../../context';
@@ -18,7 +19,7 @@ const wide = () => typeof matchMedia === 'function' && matchMedia('(min-width: 9
 
 /**
  * My card: my name in the serif (edit in place), a sync pill, one line about us, and my
- * person's tag on its edge (or an invitation). The name is changed right on the card. Under it: Color, Add a device.
+ * person's tag on its edge (or an invitation). The name is changed right on the card. Under it: Color, Devices (mine, to add or remove).
  */
 export function MeCard({ me, partner }: { me: Member; partner: Member | undefined }) {
   const hub = useHub();
@@ -158,12 +159,20 @@ export function MeCard({ me, partner }: { me: Member; partner: Member | undefine
       <div className="inline__chips">
         <EChip label="Color" lead={<span className="echip__dot" style={lineVars(me.color)} />} set open={colors} onToggle={() => setColors(!colors)} />
         <EChip
-          label="Add a device"
+          label="Devices"
           icon={G.device}
           set={false}
           onToggle={() => {
             setColors(false);
-            openSheet((close) => <PairSheet kind="device" onClose={close} />);
+            openSheet((close) => (
+              <DevicesSheet
+                onClose={close}
+                onAdd={() => {
+                  close();
+                  openSheet((done) => <PairSheet kind="device" onClose={done} />);
+                }}
+              />
+            ));
           }}
         />
         {colors ? (

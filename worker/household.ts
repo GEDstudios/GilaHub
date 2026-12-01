@@ -66,6 +66,7 @@ export class Household extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS reminders (id TEXT PRIMARY KEY, at INTEGER NOT NULL, members TEXT NOT NULL, payload TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS reminders_at ON reminders(at);
       CREATE TABLE IF NOT EXISTS recs (rid TEXT PRIMARY KEY, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS devices (dev TEXT PRIMARY KEY, member TEXT NOT NULL, label TEXT, first INTEGER NOT NULL, last INTEGER NOT NULL, gone INTEGER NOT NULL DEFAULT 0);
     `);
     // What a phone's app understands (2: several notes in one push, bundle.ts). Added later:
     // phones from before it are 1 until their app says otherwise.
@@ -149,6 +150,24 @@ export class Household extends DurableObject<Env> {
       const dev = url.searchParams.get('dev') ?? '';
       const on = this.sql.exec('SELECT 1 FROM subs WHERE dev = ?', dev).toArray().length > 0;
       return json({ on, last: JSON.parse(this.kv(`push:${dev}`) ?? 'null') });
+    }
+
+    // Our devices: each says who it is when it connects (its name sealed: the relay can't read
+    // it). A removed one is turned away from then on, and told so, and its pushes stop.
+    if (action === 'devices' && req.method === 'GET') {
+      const rows = this.sql.exec<{ dev: string; member: string; label: string | null; first: number; last: number }>('SELECT dev, member, label, first, last FROM devices WHERE gone = 0 ORDER BY first').toArray();
+      return json({ devices: rows });
+    }
+
+    if (action === 'unpair' && req.method === 'POST') {
+      const body = (await req.json()) as { dev?: string };
+      const dev = String(body?.dev ?? '').slice(0, 64);
+      if (!dev) return json({ error: 'no device' }, 400);
+      this.sql.exec("INSERT INTO devices (dev, member, first, last, gone) VALUES (?, '', ?, ?, 1) ON CONFLICT(dev) DO UPDATE SET gone = 1", dev, Date.now(), Date.now());
+      this.sql.exec('DELETE FROM subs WHERE dev = ?', dev);
+      for (const ws of this.ctx.getWebSockets()) if (this.att(ws).dev === dev) this.turnAway(ws);
+      this.broadcastPresence();
+      return json({ ok: true });
     }
 
     if (action === 'unsubscribe' && req.method === 'POST') {
@@ -393,6 +412,21 @@ export class Household extends DurableObject<Env> {
     this.send(ws, { type: 'ops', ops: rows, cursor: next, more, epoch: this.kv('created') });
   }
 
+  private isGone(dev: string): boolean {
+    return !!dev && this.sql.exec('SELECT 1 FROM devices WHERE dev = ? AND gone = 1', dev).toArray().length > 0;
+  }
+
+  /** A removed device: told so (it forgets the household), and let go. */
+  private turnAway(ws: WebSocket): void {
+    this.send(ws, { type: 'error', error: 'removed' });
+    ws.serializeAttachment({ ...this.att(ws), dev: '' });
+    try {
+      ws.close(4003, 'removed');
+    } catch {
+      /* already closed */
+    }
+  }
+
   private presenceList() {
     return this.ctx
       .getWebSockets()
@@ -421,6 +455,17 @@ export class Household extends DurableObject<Env> {
       case 'hello': {
         const dev = String(msg.dev ?? '').slice(0, 64);
         const member = String(msg.member ?? '').slice(0, 64);
+        if (this.isGone(dev)) return this.turnAway(ws);
+        const label = typeof msg.label === 'string' ? msg.label.slice(0, 2000) : null;
+        const now = Date.now();
+        this.sql.exec(
+          'INSERT INTO devices (dev, member, label, first, last) VALUES (?, ?, ?, ?, ?) ON CONFLICT(dev) DO UPDATE SET member = excluded.member, label = COALESCE(excluded.label, devices.label), last = excluded.last',
+          dev,
+          member,
+          label,
+          now,
+          now,
+        );
         ws.serializeAttachment({ ...a, dev, member, ready: false });
         this.page(ws, Number(msg.cursor) || 0);
         this.broadcastPresence();
@@ -430,7 +475,7 @@ export class Household extends DurableObject<Env> {
         this.page(ws, Number(msg.cursor) || 0);
         break;
       case 'push': {
-        if (!a.dev) return;
+        if (!a.dev || this.isGone(a.dev)) return;
         const ops = Array.isArray(msg.ops) ? (msg.ops as Array<{ cid: string; k: string; c: string }>) : [];
         const acks: Array<[string, number]> = [];
         const fresh: Array<{ seq: number; k: string; c: string }> = [];

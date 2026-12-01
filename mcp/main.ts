@@ -1,6 +1,8 @@
 import { createInterface } from 'node:readline';
 import { caughtUp, dataPath, open, pair, sent, type Device } from './device';
 import { TOOLS } from './tools';
+import { reminderSync } from './reminders';
+import type { ReminderSync } from '../src/app/reminders';
 
 /**
  * Gila Hub for Claude: a Model Context Protocol server on stdio, for Claude Desktop or Claude Code
@@ -20,11 +22,13 @@ const VERSION = '1';
 
 async function serve(): Promise<void> {
   let device: Device | null = null;
+  let reminders: ReminderSync | null = null;
   let failed: string | null = null;
   const ready = open()
     .then(async (d) => {
       device = d;
       await caughtUp(d);
+      reminders = reminderSync(d);
       log(`ready as ${d.hub.me()?.name ?? d.session.memberId}, sync ${d.sync.status}`);
     })
     .catch((e: Error) => {
@@ -62,6 +66,8 @@ async function serve(): Promise<void> {
           let result = tool.run(d.hub, params?.arguments ?? {});
           if (tool.writes) {
             const ok = await sent(d);
+            // Its reminders, on the relay now: they come on time with no app opened.
+            await reminders?.run();
             if (!ok) result = { ...(result as object), sync: 'Saved here; not yet on the relay (offline?). It goes the next time this runs.' };
           }
           return reply(id, { content: [{ type: 'text', text: JSON.stringify(result, null, 1) }] });

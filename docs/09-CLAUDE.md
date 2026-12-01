@@ -22,7 +22,7 @@ relay could then read everything: not done, on purpose.
    ```bash
    npm ci && npm run mcp:build
    ```
-2. In the app: Settings → my card → **Add a device**. Keep the code on screen.
+2. In the app: Settings → my card → **Devices** → **Add a device**. Keep the code on screen.
 3. Pair, with the address the app is served from (the relay):
    ```bash
    node mcp/dist/gila-mcp.mjs pair https://<our-hub-address> K7QM-2XPA
@@ -36,8 +36,9 @@ relay could then read everything: not done, on purpose.
      then restart Claude Desktop.
    - **Claude Code**: `claude mcp add gila-hub -s user -- node /full/path/to/GilaHub/mcp/dist/gila-mcp.mjs`
 
-`node mcp/dist/gila-mcp.mjs status` says whether it still syncs. To take it away: delete
-`~/.gila-hub/claude-device.json`.
+`node mcp/dist/gila-mcp.mjs status` says whether it still syncs. To take it away: Settings →
+**Devices**, and remove *Claude on <your computer>*. It forgets its keys and stops the next time it
+connects.
 
 ## What Claude can do
 
@@ -57,7 +58,7 @@ the log hold, and it reaches both phones at once. In the app it reads as mine.
 ## Good to know
 
 - Claude acts as me. Its changes show as mine, and Hila sees them as from me.
-- A reminder Claude sets is put on the relay the next time one of our apps opens (the app is what
-  schedules reminders).
+- A reminder Claude sets is put on the relay as soon as it's made, so it comes on time with no app
+  opened (the app's own reminder code, run on the computer).
 - The connector syncs while Claude runs it. Offline, a change waits on the computer and goes the
   next time.

@@ -112,7 +112,10 @@ export async function startRuntime(persistence: Persistence, session: Session): 
         deviceId: session.deviceId,
         memberId: session.memberId,
         keyring: keyring(session),
+        label: deviceLabel(),
       });
+      // Removed from my devices on another of mine: this one forgets the household, as Reset does.
+      sync.onRemoved = () => void forget(rt);
       rt.sync = sync;
       await sync.start();
       // A device that has been here before has what's mine already: no waiting (it may be offline).
@@ -136,6 +139,27 @@ export async function startRuntime(persistence: Persistence, session: Session): 
   await saveSession(persistence, session);
   void rt.ensureSync();
   return rt;
+}
+
+/** What this device is called in my list of devices: its kind, and the browser when it's a computer. */
+export function deviceLabel(ua = typeof navigator !== 'undefined' ? navigator.userAgent : ''): string {
+  const touchMac = /Macintosh/.test(ua) && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1;
+  const kind = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || touchMac ? 'iPad' : /Android/.test(ua) ? (/Mobile/.test(ua) ? 'Android phone' : 'Android tablet') : /Macintosh/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'Chromebook' : /Linux/.test(ua) ? 'Linux' : 'A device';
+  if (/iPhone|iPad|Android/.test(ua) || touchMac) return kind;
+  const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
+  return browser ? `${kind} · ${browser}` : kind;
+}
+
+/** This device was removed (from another of mine): forget everything here and start over. */
+async function forget(rt: Runtime): Promise<void> {
+  await disablePush(rt).catch(() => {});
+  await rt.persistence.wipe();
+  try {
+    localStorage.clear();
+  } catch {
+    /* storage blocked */
+  }
+  location.href = '/';
 }
 
 /**

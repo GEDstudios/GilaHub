@@ -144,7 +144,8 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
 
 - **Works offline**; every field syncs on its own, so two people editing never overwrite each
   other. Honest sync status on my card in Settings.
-- **Devices**: add my own with a code. A **recovery code** brings me back on a brand-new phone.
+- **Devices**: add my own with a code; see them all (each named, when last here) and remove one,
+  which then forgets the household the next time it goes online. A **recovery code** brings me back on a brand-new phone.
 - **Backup** to a file and restore (adds what's missing, never deletes). Reset this device.
 - **Go back in time**: pick a moment, see what has gone or changed since, and bring back what's
   gone, or put it all back as it was. What was added since stays; there's an Undo.

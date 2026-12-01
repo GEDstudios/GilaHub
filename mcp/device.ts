@@ -1,4 +1,4 @@
-import { homedir } from 'node:os';
+import { homedir, hostname } from 'node:os';
 import { join } from 'node:path';
 import { Hub } from '../src/core/hub';
 import { Store } from '../src/core/store';
@@ -48,7 +48,15 @@ export async function open(): Promise<Device> {
     deviceId: session.deviceId,
     memberId: session.memberId,
     keyring: keyring(session),
+    label: `Claude on ${hostname().replace(/\.local$/, '')}`,
   });
+  // Removed in the app (Settings → Devices): forget the keys and the copy, and stop.
+  sync.onRemoved = () => {
+    void persistence.wipe().then(() => {
+      console.error('[gila-mcp] This device was removed in the app. Pair again to use it.');
+      process.exit(2);
+    });
+  };
   await sync.start();
   return { session, store, hub, sync, persistence };
 }

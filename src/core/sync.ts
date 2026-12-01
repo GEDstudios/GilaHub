@@ -12,6 +12,19 @@ interface SyncConfig {
   memberId: string;
   /** scope → key material (base64url). */
   keyring: Partial<Record<Scope, string>>;
+  /** What this device is called in my list of devices ("iPhone", "Claude on studio-mac"), sealed before it's sent. */
+  label?: string;
+}
+
+/** A device's name as the relay keeps it: sealed with the household key, so only we read it. */
+export const sealLabel = (key: string, householdId: string, name: string) => sealJSON(key, { name }, `${householdId}|device`);
+export async function openLabel(key: string, householdId: string, sealed: string | null): Promise<string | null> {
+  if (!sealed) return null;
+  try {
+    return (await openJSON<{ name: string }>(key, sealed, `${householdId}|device`)).name;
+  } catch {
+    return null;
+  }
 }
 
 export type SyncStatus = 'local' | 'connecting' | 'syncing' | 'synced' | 'offline';
@@ -67,6 +80,10 @@ export class SyncClient {
   private reseed = false;
   /** Bumped per connection: a message from one that's been dropped is never handled. */
   private gen = 0;
+  /** My name, sealed (start). */
+  private label: string | null = null;
+  /** Called once if the relay says this device was removed (from my list of devices, elsewhere). */
+  onRemoved: (() => void) | null = null;
   private caughtUp!: () => void;
   private readonly firstBacklog = new Promise<void>((done) => (this.caughtUp = done));
 
@@ -107,6 +124,8 @@ export class SyncClient {
     this.cursor = (await this.persistence.getMeta<number>('cursor')) ?? 0;
     this.epoch = (await this.persistence.getMeta<string>('epoch')) ?? null;
     this.reseed = (await this.persistence.getMeta<boolean>('reseed')) ?? false;
+    const h = this.cfg.keyring.h;
+    if (this.cfg.label && h && !this.label) this.label = await sealLabel(h, this.cfg.householdId, this.cfg.label).catch(() => null);
     this.unsubOutbox = this.store.onOutbox(() => void this.flush());
     this.connect();
   }
@@ -155,7 +174,8 @@ export class SyncClient {
     const gen = ++this.gen;
     ws.onopen = () => {
       this.attempts = 0;
-      this.send({ type: 'hello', dev: this.cfg.deviceId, member: this.cfg.memberId, cursor: this.cursor });
+      const label = this.label;
+      this.send({ type: 'hello', dev: this.cfg.deviceId, member: this.cfg.memberId, cursor: this.cursor, ...(label ? { label } : {}) });
       if (this.myPresence) this.send({ type: 'presence', state: this.myPresence });
     };
     ws.onmessage = (ev) => {
@@ -256,6 +276,13 @@ export class SyncClient {
         break;
       }
       case 'error':
+        if (msg.error === 'removed') {
+          // Taken off my list of devices: stop for good, and let the owner of this client forget.
+          this.stop();
+          this.setStatus('offline');
+          this.onRemoved?.();
+          break;
+        }
         console.warn('[gila] relay error', msg.error);
         break;
     }

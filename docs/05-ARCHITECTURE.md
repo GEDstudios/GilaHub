@@ -47,7 +47,7 @@
 - **One thing in several places** (`core/hub/twins.ts`): every copy carries the same `linkKey`; `copies()` finds the others, and ticking, renaming and deleting go through them. The first two also point at each other with `linkId`, which is all an older build reads.
 - **Menus** ([`components/ItemMenu.tsx`](../src/app/components/ItemMenu.tsx)): a task's "…" stands on its own (give it the id), so its page and a right click on its row open the same one. A folder's menu lives with its screen; App provides it to cards through [`menus.ts`](../src/app/menus.ts).
 - **Smart layer (`src/smart/`)**: quick-add parser, bilingual categorizer, recurrence engine, buy-again suggestions, loose matching for search (`fuzzy.ts`: typos forgiven by the slip). All pure functions with unit tests and no network.
-- **Claude's connector (`mcp/`)**: an MCP server on stdio for Claude Desktop / Claude Code, run on our own computer. It is a device of mine (paired with an *Add a device* code; keys and its copy in one JSON file, `FilePersistence`), a `Store` + `SyncClient` + `Hub` as the app has, with tools that call Hub methods and keep their Undo. Core and smart only, never the app (`architecture.test.ts`). Bundled to `mcp/dist/gila-mcp.mjs` by `npm run mcp:build`. See [09 · Claude](09-CLAUDE.md).
+- **Claude's connector (`mcp/`)**: an MCP server on stdio for Claude Desktop / Claude Code, run on our own computer. It is a device of mine (paired with an *Add a device* code; keys and its copy in one JSON file, `FilePersistence`), a `Store` + `SyncClient` + `Hub` as the app has, with tools that call Hub methods and keep their Undo. Core and smart; of the app only `reminders.ts`, so what Claude dates is put on the relay at once, as an app would (`architecture.test.ts`). Bundled to `mcp/dist/gila-mcp.mjs` by `npm run mcp:build`. See [09 · Claude](09-CLAUDE.md).
 - **Service worker (`src/sw/sw.js`)**: precaches the app shell for offline use, receives push and decrypts it with the household or personal key from IndexedDB, and handles notification taps. A notification's Done / Tomorrow run in `src/sw/act.ts`, bundled on its own with the core it needs (and no React: the test above keeps it so).
 
 ## Data model
@@ -95,7 +95,7 @@ A device that meets a table it doesn't know yet (an op from a newer version) kee
 ## Sync protocol (WebSocket, JSON)
 
 ```
-client → {type:"hello", dev, member, cursor}
+client → {type:"hello", dev, member, cursor, label?}           // label: its name, sealed
 server → {type:"ops", ops:[{seq, k, c}], cursor, more}      // paginated backlog
 client → {type:"pull", cursor}                              // next page while more=true
 client → {type:"push", ops:[{cid, k, c}]}                   // sealed outbox entries
@@ -109,6 +109,7 @@ back in time: its own scopes; the off-site copy, with its own read-only key: eve
 `POST backup` sets or takes away that key, and `POST import` puts a copy into a hub that holds
 nothing yet.
 
+- **My devices** (`devices` on the relay, `DevicesSheet`): each device names itself in `hello` (`label`, sealed with the household key, `sealLabel`), and the relay keeps when it was last seen. `GET devices` lists them; `POST unpair` marks one gone: its sockets are told `removed` and closed, its push subscription dropped, and every later `hello` or `push` from it turned away. A client told `removed` wipes itself (`SyncClient.onRemoved`). This stops a device of ours, not someone who copied its keys: they could connect under a new device id. That would take a new household key, which we don't do.
 - The relay only sends a device the scopes it may read (`h` + its member's personal scope).
 - Pages are small (≤ 250 ops) to stay well inside the free plan's 10 ms CPU per invocation.
 - WebSocket Hibernation keeps the Durable Object asleep between messages, so idle connections cost nothing.
