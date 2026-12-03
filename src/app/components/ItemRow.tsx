@@ -25,6 +25,7 @@ import { Avatar, Check, colorOf, GlyphButton, ListBullet } from '../ui/primitive
 import { AutoTitle, caretAt } from '../ui/AutoTitle';
 import { tapTwice } from '../ui/twice';
 import { pressedByMouse, useMouse } from '../ui/pointer';
+import { isIOS } from '../runtime';
 import { WRITE_WAIT_MS } from '../ui/tokens';
 import { ReqTag, UrgentTag, VisTag } from './RowTags';
 import { useFresh } from '../ui/fresh';
@@ -265,7 +266,7 @@ export const ItemRow = memo(function ItemRow({
     if (a instanceof HTMLElement && a.parentElement === titleEl.current) a.blur();
     navigate({ name: 'item', id: item.id });
   };
-  // A mouse's click that hasn't written the name yet (WRITE_WAIT_MS).
+  // A tap that hasn't written the name yet (WRITE_WAIT_MS).
   const pending = useRef<number>(0);
   useEffect(() => () => clearTimeout(pending.current), []);
   const onRow = (e: MouseEvent) => {
@@ -273,18 +274,18 @@ export const ItemRow = memo(function ItemRow({
     if (caret !== null) return;
     const at = caretAt(titleEl.current, e.clientX, e.clientY, item.title.length);
     clearTimeout(pending.current);
-    if (pressedByMouse()) {
-      // A mouse waits a beat: a double click goes straight in, never through a field.
+    const stop = () => clearTimeout(pending.current);
+    if (pressedByMouse() || !isIOS()) {
+      // It waits a beat: a double tap goes straight in, never through a field (or a keyboard
+      // coming up and sliding the page under the second tap).
       pending.current = window.setTimeout(() => setCaret(at), WRITE_WAIT_MS);
-      tapTwice(e, () => {
-        clearTimeout(pending.current);
-        open();
-      });
+      tapTwice(e, open, stop);
       return;
     }
-    // (A finger's at once, inside the tap: the field takes the cursor as it appears, and a phone raises its keyboard.)
+    // (An iPhone's finger at once, inside the tap: it only raises its keyboard for a field that
+    // takes the cursor there.)
     flushSync(() => setCaret(at));
-    tapTwice(e, open);
+    tapTwice(e, open, stop);
   };
   const saveTitle = (title: string) => toast('Renamed', { ms: 2200, undo: hub.updateItem(item.id, { title }), group: 'renamed', many: (n) => `${n} renamed` });
 

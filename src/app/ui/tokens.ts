@@ -45,9 +45,9 @@ export const DIST = {
 export const TWICE_MS = 400;
 
 /**
- * With a mouse, a click on a row waits this long (ms) before it writes the name, so the second
- * click of a double click goes in rather than landing in a field built under it. A finger's tap
- * can't wait: a phone only raises its keyboard for a field focused inside the tap itself.
+ * A tap on a row waits this long (ms) before it writes the name, so the second tap of a double tap
+ * goes in rather than landing in a field built under it, with a keyboard sliding the page. Not on
+ * an iPhone: it only raises its keyboard for a field focused inside the tap itself.
  */
 export const WRITE_WAIT_MS = 250;
 

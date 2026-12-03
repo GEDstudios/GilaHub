@@ -1601,7 +1601,7 @@ try {
     const here = guy.url();
     if (!(await row('Invite people').count())) throw new Error('the task’s subtasks are not unfolded');
     await name('Invite people').tap();
-    await guy.waitForTimeout(250);
+    await guy.locator('.row__titleinput').waitFor({ timeout: 3000 }); // (a tap writes the name after a beat: WRITE_WAIT_MS)
     if (guy.url() !== here) throw new Error('a tap on a subtask left the page');
     if (!(await guy.evaluate(() => document.activeElement?.matches('li.row--nested .row__titleinput')))) throw new Error('a tap on a subtask did not put the cursor in its name');
     await shot(guy, '38a-subtask-rename');
@@ -1616,6 +1616,7 @@ try {
     // Esc: what was typed is dropped.
     await guy.waitForTimeout(500);
     await name('Invite people').tap();
+    await guy.locator('.row__titleinput').waitFor({ timeout: 3000 });
     await guy.keyboard.type('zzz');
     await guy.keyboard.press('Escape');
     await guy.waitForTimeout(300);
@@ -1625,7 +1626,7 @@ try {
     // A task is written the same way (and on its page, so are its subtasks); two taps go in.
     await guy.goto(here);
     await name('Plan the party').tap();
-    await guy.waitForTimeout(250);
+    await guy.locator('.row__titleinput').waitFor({ timeout: 3000 }); // (a tap writes the name after a beat: WRITE_WAIT_MS)
     if (guy.url() !== here || !(await guy.evaluate(() => document.activeElement?.matches('.row__titleinput')))) throw new Error('a tap on a task did not write its name');
     await guy.keyboard.press('Escape');
     await guy.waitForTimeout(500);
@@ -1634,15 +1635,22 @@ try {
     const page = guy.url();
     const box = await name('Invite people').boundingBox();
     await guy.touchscreen.tap(box.x + 20, box.y + box.height / 2);
-    await guy.waitForTimeout(250);
+    await guy.locator('.row__titleinput').waitFor({ timeout: 3000 }); // (a tap writes the name after a beat: WRITE_WAIT_MS)
     if (guy.url() !== page || !(await guy.evaluate(() => document.activeElement?.matches('.row__titleinput')))) throw new Error('on its task’s page a tap on a subtask did not write its name');
     await guy.keyboard.press('Escape');
     await guy.waitForTimeout(600);
+    // Two taps go straight in: no field (and no keyboard) comes up between them.
+    await guy.evaluate(() => {
+      const w = window;
+      w.__wrote = false;
+      new MutationObserver(() => document.querySelector('.row__titleinput') && (w.__wrote = true)).observe(document.body, { subtree: true, childList: true });
+    });
     await guy.touchscreen.tap(box.x + 20, box.y + box.height / 2);
     await guy.waitForTimeout(120);
     await guy.touchscreen.tap(box.x + 20, box.y + box.height / 2);
     await guy.waitForURL((u) => u.href !== page, { timeout: 5000 });
     if ((await guy.locator('.hero__titleinput').inputValue()) !== 'Invite people') throw new Error('two taps on a subtask did not go into it');
+    if (await guy.evaluate(() => window.__wrote)) throw new Error('two taps wrote the name on the way in');
   });
 
   await check('A colour of its own: a task and a subtask are coloured from their "…" menus; its card takes it; white takes it off; one of our own making is kept to use again; Hila sees them', async () => {
