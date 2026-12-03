@@ -44,6 +44,13 @@ export const DIST = {
 /** Two taps this close together (ms) are a double tap: on a row, the first writes its name and the second goes in (ui/twice.ts). */
 export const TWICE_MS = 400;
 
+/**
+ * With a mouse, a click on a row waits this long (ms) before it writes the name, so the second
+ * click of a double click goes in rather than landing in a field built under it. A finger's tap
+ * can't wait: a phone only raises its keyboard for a field focused inside the tap itself.
+ */
+export const WRITE_WAIT_MS = 250;
+
 /** After a drag or swipe ends, the click it would cause is swallowed for this long (ms). */
 export const CLICK_SWALLOW_MS = 350;
 

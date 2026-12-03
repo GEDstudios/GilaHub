@@ -6,7 +6,7 @@ import { taskKey } from '../../core/keys';
 import { onRightClick } from '../menus';
 import { ItemMenu } from './ItemMenu';
 import { movedTo } from './TemplateAsk';
-import { memo, useCallback, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type Ref } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { flushSync } from 'react-dom';
 import { humanTime, sinceDate, weekdayName } from '../../core/dates';
 import { isStocked, type Item } from '../../core/model';
@@ -24,7 +24,8 @@ import { doerOf, requestState, visTagFor } from '../privacy';
 import { Avatar, Check, colorOf, GlyphButton, ListBullet } from '../ui/primitives';
 import { AutoTitle, caretAt } from '../ui/AutoTitle';
 import { tapTwice } from '../ui/twice';
-import { useMouse } from '../ui/pointer';
+import { isMouse, useMouse } from '../ui/pointer';
+import { WRITE_WAIT_MS } from '../ui/tokens';
 import { ReqTag, UrgentTag, VisTag } from './RowTags';
 import { useFresh } from '../ui/fresh';
 import { SettleContext, useSettle, useSettleHold } from '../ui/useSettle';
@@ -264,11 +265,25 @@ export const ItemRow = memo(function ItemRow({
     if (a instanceof HTMLElement && a.parentElement === titleEl.current) a.blur();
     navigate({ name: 'item', id: item.id });
   };
+  // A mouse's click that hasn't written the name yet (WRITE_WAIT_MS).
+  const pending = useRef<number>(0);
+  useEffect(() => () => clearTimeout(pending.current), []);
   const onRow = (e: MouseEvent) => {
     if (!rename) return open();
     if (caret !== null) return;
     const at = caretAt(titleEl.current, e.clientX, e.clientY, item.title.length);
-    // (At once, inside the tap: the field takes the cursor as it appears, and a phone raises its keyboard.)
+    clearTimeout(pending.current);
+    const native = e.nativeEvent as PointerEvent;
+    if (native.pointerType ? native.pointerType === 'mouse' : isMouse()) {
+      // A mouse waits a beat: a double click goes straight in, never through a field.
+      pending.current = window.setTimeout(() => setCaret(at), WRITE_WAIT_MS);
+      tapTwice(e, () => {
+        clearTimeout(pending.current);
+        open();
+      });
+      return;
+    }
+    // (A finger's at once, inside the tap: the field takes the cursor as it appears, and a phone raises its keyboard.)
     flushSync(() => setCaret(at));
     tapTwice(e, open);
   };
