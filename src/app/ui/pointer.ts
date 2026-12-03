@@ -15,6 +15,14 @@ export const hasMouse = () => ask(ANY_MOUSE);
 /** A finger is the main pointer. */
 export const isTouch = () => ask('(pointer: coarse)');
 
+// What pressed last, heard as it pressed: a click's own pointerType can't be trusted (an iPhone's
+// tap arrives as a click saying "mouse").
+let pressedBy = '';
+if (typeof document !== 'undefined') document.addEventListener('pointerdown', (e) => (pressedBy = e.pointerType), true);
+
+/** The press that led here was a mouse's (no press heard yet: is a mouse the main pointer). */
+export const pressedByMouse = () => (pressedBy ? pressedBy === 'mouse' : isMouse());
+
 /** isMouse(), kept up to date (a tablet's keyboard and trackpad come and go). */
 export function useMouse(): boolean {
   const [on, setOn] = useState(isMouse);

@@ -24,7 +24,7 @@ import { doerOf, requestState, visTagFor } from '../privacy';
 import { Avatar, Check, colorOf, GlyphButton, ListBullet } from '../ui/primitives';
 import { AutoTitle, caretAt } from '../ui/AutoTitle';
 import { tapTwice } from '../ui/twice';
-import { isMouse, useMouse } from '../ui/pointer';
+import { pressedByMouse, useMouse } from '../ui/pointer';
 import { WRITE_WAIT_MS } from '../ui/tokens';
 import { ReqTag, UrgentTag, VisTag } from './RowTags';
 import { useFresh } from '../ui/fresh';
@@ -273,8 +273,7 @@ export const ItemRow = memo(function ItemRow({
     if (caret !== null) return;
     const at = caretAt(titleEl.current, e.clientX, e.clientY, item.title.length);
     clearTimeout(pending.current);
-    const native = e.nativeEvent as PointerEvent;
-    if (native.pointerType ? native.pointerType === 'mouse' : isMouse()) {
+    if (pressedByMouse()) {
       // A mouse waits a beat: a double click goes straight in, never through a field.
       pending.current = window.setTimeout(() => setCaret(at), WRITE_WAIT_MS);
       tapTwice(e, () => {
