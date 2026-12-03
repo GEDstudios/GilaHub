@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { TOOLS } from '../../mcp/tools';
+import { TOOLS, toolsFor } from '../../mcp/tools';
+import { sessionFromInvite, type InvitePayload, type Session } from '../../src/core/session';
 import { person, sync } from './_helpers';
 
 /** Claude's connector: what it reads, what it may change, and that it never sees my person's private things. */
@@ -132,5 +133,41 @@ describe("Claude's connector", () => {
     expect((tool('list_tasks').run(guy, { requests: 'asked_by_me', top_level_only: true }) as { tasks: Array<{ title: string }> }).tasks.map((t) => t.title).sort()).toEqual(['Electricity', 'Rent']);
     tool('complete_task').run(guy, { id: plain.task.id }, ctx);
     expect(heard).toContain('ticked Water');
+  });
+
+  it('read only: a read-only code makes a reader, which looks and changes nothing', async () => {
+    const base: InvitePayload = { v: 1, kind: 'device', householdId: 'h1', householdKey: 'k', apiBase: '', from: 'guy', memberId: 'guy', personalKey: 'p' };
+    expect(sessionFromInvite({ ...base, readOnly: true }).readOnly).toBe(true);
+    expect(sessionFromInvite(base).readOnly).toBeUndefined();
+    // A partner code can't make a reader: it was never a device of mine.
+    expect(sessionFromInvite({ ...base, kind: 'partner', readOnly: true }).readOnly).toBeUndefined();
+
+    // Offered: only the tools that look.
+    const offered = toolsFor(true).map((t) => t.name);
+    expect(offered).toEqual(expect.arrayContaining(['household', 'list_folders', 'list_tasks', 'get_task', 'list_tags']));
+    expect(toolsFor(true).some((t) => t.writes)).toBe(false);
+    expect(offered).not.toContain('my_runs');
+    expect(toolsFor(false)).toBe(TOOLS);
+
+    const guy = await person('guy');
+    const reader = await person('guy', { device: 'dev-agent' });
+    guy.upsertMember('guy', { name: 'Guy', color: 'lilac', createdAt: 1 });
+    const home = guy.createList({ name: 'Home' });
+    const t = guy.add(home, { title: 'Fix the tap' }).id;
+    sync(guy, reader);
+    reader.store.readOnly = true;
+    const ctx = { session: { readOnly: true } as Session };
+    // What others write still comes in.
+    guy.updateItem(t, { notes: 'washer' });
+    sync(guy, reader);
+    expect(JSON.stringify(tool('get_task').run(reader, { id: t }, ctx))).toContain('washer');
+    expect(tool('household').run(reader, {}, ctx)).toMatchObject({ read_only: true });
+    // Every write is refused before it touches anything, even through a tool the reader isn't offered.
+    expect(() => tool('complete_task').run(reader, { id: t }, ctx)).toThrow(/Read only/);
+    expect(() => reader.createList({ name: 'Mine' })).toThrow(/Read only/);
+    expect(() => reader.updateItem(t, { title: 'Gone' })).toThrow(/Read only/);
+    expect(reader.item(t)).toMatchObject({ title: 'Fix the tap', done: false });
+    expect(reader.store.outboxSize()).toBe(0);
+    expect(reader.store.reseed()).toBe(0);
   });
 });

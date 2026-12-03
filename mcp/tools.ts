@@ -266,12 +266,15 @@ export const TOOLS: Tool[] = [
     name: 'household',
     description: "Who is in this household, which of them Claude is acting as, and today's date. Call first.",
     inputSchema: { type: 'object', properties: {} },
-    run: (hub) => ({
+    run: (hub, _a, ctx) => ({
       acting_as: hub.me()?.name ?? hub.meId,
       members: hub.members().map((m) => ({ id: m.id, name: m.name, you: m.id === hub.meId })),
       today: new Date().toLocaleDateString('sv'),
       now: new Date().toString(),
-      note: "Claude sees shared things and the acting member's private things, never the partner's private things.",
+      ...(ctx?.session.readOnly ? { read_only: true } : {}),
+      note: ctx?.session.readOnly
+        ? "Read only: Claude sees shared things and this member's private things (never the partner's), and can change nothing."
+        : "Claude sees shared things and the acting member's private things, never the partner's private things.",
     }),
   },
   {
@@ -616,6 +619,12 @@ export const TOOLS: Tool[] = [
     },
   },
 ];
+
+/**
+ * What a connection may use. A read-only one (paired with a read-only code) gets only the tools
+ * that look; `my_runs` goes too, as a reader never has a run of changes.
+ */
+export const toolsFor = (readOnly: boolean): Tool[] => (readOnly ? TOOLS.filter((t) => !t.writes && t.name !== 'my_runs') : TOOLS);
 
 // ---------- everything else a person does with tasks and folders ----------
 

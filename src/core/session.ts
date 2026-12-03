@@ -14,6 +14,11 @@ export interface Session {
   /** '' = the relay is the same origin that served the app. */
   apiBase: string;
   createdAt: number;
+  /**
+   * A device that reads and never writes: an AI agent's connector, paired with a read-only code.
+   * Set by the code, sealed, so the agent can't widen it through the connector.
+   */
+  readOnly?: true;
 }
 
 export function newSession(apiBase = ''): Session {
@@ -89,9 +94,17 @@ export interface InvitePayload {
   /** device invites only */
   memberId?: string;
   personalKey?: string;
+  /** device invites only: the device joining may read and never change anything (`Session.readOnly`). */
+  readOnly?: true;
 }
 
-export async function createInvite(s: Session, kind: InvitePayload['kind'], fromName?: string, fromColor?: string): Promise<{ code: string }> {
+export async function createInvite(
+  s: Session,
+  kind: InvitePayload['kind'],
+  fromName?: string,
+  fromColor?: string,
+  opts: { readOnly?: boolean } = {},
+): Promise<{ code: string }> {
   const code = newInviteCode();
   const { inviteId, key } = await deriveInviteSecrets(code);
   const payload: InvitePayload = {
@@ -103,7 +116,7 @@ export async function createInvite(s: Session, kind: InvitePayload['kind'], from
     from: s.memberId,
     fromName,
     fromColor,
-    ...(kind === 'device' ? { memberId: s.memberId, personalKey: s.personalKey } : {}),
+    ...(kind === 'device' ? { memberId: s.memberId, personalKey: s.personalKey, ...(opts.readOnly ? { readOnly: true as const } : {}) } : {}),
   };
   const blob = await sealJSON(key, payload, 'gila-hub/invite');
   await api(s, 'invite', { method: 'POST', body: JSON.stringify({ iid: inviteId, blob }) });
@@ -142,6 +155,7 @@ export function sessionFromInvite(inv: InvitePayload): Session {
     personalKey: inv.kind === 'device' && inv.personalKey ? inv.personalKey : newKeyMaterial(),
     deviceId: newId(12),
     createdAt: Date.now(),
+    ...(inv.kind === 'device' && inv.readOnly ? { readOnly: true as const } : {}),
   };
 }
 

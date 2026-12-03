@@ -87,7 +87,7 @@ A device that meets a table it doesn't know yet (an op from a newer version) kee
 1. Guy taps **Invite Hila**. His device makes an 8-symbol code (`K7QM-2XPA`, ~40 bits) and stretches it with **PBKDF2-SHA-256 (210k iterations)** into an AES key *and* a lookup id.
 2. It uploads `seal(invite, key)` under that id. Invites expire after 30 minutes and are deleted when claimed.
 3. Hila types the code, or opens the link, inside her installed app. Her device derives the same id and key, fetches and opens the invite, and joins with her name and color.
-4. **Partner invites** carry the household key only. **Add-my-device invites** also carry your personal key and member id.
+4. **Partner invites** carry the household key only. **Add-my-device invites** also carry your personal key and member id, and may say `readOnly` (for an AI agent's connector: `Session.readOnly`, the connector offers only reading tools and its `Store.readOnly` refuses every local write, `ReadOnlyError`). It is said inside the sealed invite, so the agent can't widen it through the connector; it is not a key of its own (see [09 · Claude](09-CLAUDE.md#read-only)).
 5. The server-visible id comes from the same slow derivation, so the code can't be brute-forced from server data. Online guessing is bounded by expiry and the platform's request limits.
 
 > iOS note: home-screen web apps have storage separate from Safari. That's why joining happens *inside the installed app*, by typing the code, rather than only through a link.

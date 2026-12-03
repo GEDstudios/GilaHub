@@ -109,3 +109,23 @@
   font-size: var(--type-meta);
   color: var(--text-3);
 }
+
+/* Adding a device: everything, or read only (an AI agent's connector) */
+.pairkind {
+  display: flex;
+  margin-bottom: var(--space-2);
+}
+
+/* The command the agent's computer runs to join: one line to copy, wrapped where it must */
+.paircmd {
+  display: block;
+  margin-top: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--r-s);
+  background: var(--tile);
+  color: var(--text);
+  font-family: ui-monospace, monospace;
+  font-size: var(--type-meta);
+  overflow-wrap: anywhere;
+  user-select: all;
+}

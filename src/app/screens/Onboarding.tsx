@@ -62,6 +62,8 @@ export function Onboarding({ onDone }: { onDone: (r: OnboardResult) => Promise<v
     setBusy(true);
     try {
       const inv = await claimInvite('', code);
+      // A read-only code is for an AI agent's connector, which looks and changes nothing: not for the app.
+      if (inv.readOnly) throw new InviteError('That code is read only, for an AI agent’s connector. Make an “Everything” code for this device.');
       setInvite(inv);
       setBusy(false);
       if (inv.kind === 'device') await finish({ kind: 'device', invite: inv });

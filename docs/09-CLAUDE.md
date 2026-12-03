@@ -36,7 +36,7 @@ relay could then read everything: not done, on purpose.
      then restart Claude Desktop.
    - **Claude Code**: `claude mcp add gila-hub -s user -- node /full/path/to/GilaHub/mcp/dist/gila-mcp.mjs`
 
-`node mcp/dist/gila-mcp.mjs status` says whether it still syncs. To take it away: Settings →
+`node mcp/dist/gila-mcp.mjs status` says whether it still syncs (and *read only*, if it is). To take it away: Settings →
 **Devices**, and remove *Claude on <your computer>*. It forgets its keys and stops the next time it
 connects.
 
@@ -69,6 +69,28 @@ us, and what's been cleared.
 Not included: Settings (people, notifications, devices, backups), how my bar and Today are
 arranged (pins, saved filters, Edit Today), sticky notes, photos and ideas, and the "urgent while
 you're on it" ping (it needs the app open on that folder).
+
+## Read only
+
+For an agent that should look and never change anything (Claude, or any agent that speaks MCP):
+in step 2, after **Add a device**, pick **Read only** at the top. The sheet then shows the whole
+command to run, with the code in it, and a **Copy** button. Pair with it as above.
+
+- The connector then offers only `household`, `list_folders`, `list_tasks`, `get_task` and
+  `list_tags`, and answers any other tool with "Read only". `household` says `read_only: true`.
+- Below the tools, its copy of the hub refuses every write (`Store.readOnly`), so nothing it does
+  reaches the relay: it puts no reminders there and tells my person nothing. What we change still
+  comes to it.
+- It sees what my phone sees: ours and my private things, never my person's.
+- Settings → **Devices** lists it as *Claude on <computer>* · **Read only**. Remove it there as any
+  device. A phone that is given a read-only code is turned away: it's for the connector only.
+- To let it change things, remove it and pair again with an **Everything** code.
+
+What it guards against: an agent that reaches Gila Hub only through the connector. It is said in
+the sealed code, so the agent can't widen it from there. It isn't a separate key: the connector
+still holds ours, in `~/.gila-hub/`, as every device does. An agent that can also run commands on
+that computer and read that file could get around it; for such an agent, keep the folder out of
+its reach.
 
 ## Taking back a run of changes
 
