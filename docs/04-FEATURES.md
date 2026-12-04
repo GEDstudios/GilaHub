@@ -165,6 +165,10 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   devices. Same privacy as my phone. Its last run of changes (or the last few) is taken back at
   once from Settings → Devices (**Undo them**, **Undo from here**), or by asking it. How:
   [09 · Claude](09-CLAUDE.md).
+- **Read only for an AI agent**: *Add a device* → **Read only** makes a code for the connector
+  that lets an agent look and change nothing: it is offered only the tools that read, and its
+  copy refuses every write. Settings → Devices marks it *Read only*; the app won't take such a
+  code. How: [09 · Claude](09-CLAUDE.md#read-only).
 - **Updates**: a toast when a newer version is ready; Check for updates in Settings.
 - Settings also holds: name and colour, sounds, 12/24-hour clock, week start, when day-only
   reminders come.

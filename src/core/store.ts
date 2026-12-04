@@ -49,6 +49,13 @@ export function inParts(fields: Record<string, unknown>): Array<Record<string, u
  *   between scopes, the store announces the move under the old scope and replays
  *   its full state under the new one; devices that can't read the new scope purge it.
  */
+/** A write on a read-only device (`Store.readOnly`). */
+export class ReadOnlyError extends Error {
+  constructor() {
+    super('Read only: this device can see everything here but change nothing.');
+  }
+}
+
 export class Store {
   private records = new Map<string, EntityRecord>();
   private views = Object.fromEntries(TABLES.map((t) => [t, new Map()])) as Views;
@@ -69,6 +76,12 @@ export class Store {
   private readable: Set<Scope>;
   readonly clock: Clock;
   version = 0;
+  /**
+   * A reader (an AI agent's read-only connector): every local write is refused before it touches
+   * anything, so nothing is changed here and nothing is queued for the relay. What others write
+   * still comes in.
+   */
+  readOnly = false;
 
   private constructor(
     private readonly persistence: Persistence,
@@ -180,6 +193,7 @@ export class Store {
 
   /** Set fields on an entity (creating it if needed). `undefined` values are stored as null. */
   mutate<T extends Table>(t: T, id: string, fields: Partial<TableTypes[T]> & Record<string, unknown>): Op {
+    if (this.readOnly) throw new ReadOnlyError();
     const h = this.clock.now();
     const k = recKey(t, id);
     let rec = this.records.get(k);
@@ -215,6 +229,7 @@ export class Store {
    * first op is already sealed with the right key (nothing ever leaks under 'h').
    */
   init(t: Table, id: string, scope: Scope): void {
+    if (this.readOnly) throw new ReadOnlyError();
     if (this.records.has(recKey(t, id))) {
       this.setScope(t, id, scope);
       return;
@@ -237,6 +252,7 @@ export class Store {
    * a person did: nobody is told (`onWrite`, `watchWrites`), so it is never an undo step.
    */
   amend<T extends Table>(t: T, id: string, fields: Partial<TableTypes[T]> & Record<string, unknown>, h: string): boolean {
+    if (this.readOnly) throw new ReadOnlyError();
     const rec = this.records.get(recKey(t, id));
     if (!rec) return false;
     const f: Record<string, unknown> = {};
@@ -256,6 +272,7 @@ export class Store {
 
   /** Move an entity to another privacy scope (see class docs). */
   setScope(t: Table, id: string, next: Scope): void {
+    if (this.readOnly) throw new ReadOnlyError();
     const rec = this.records.get(recKey(t, id));
     if (!rec) return;
     const prev = this.scopeOf(t, id);
@@ -291,6 +308,8 @@ export class Store {
    * me") goes as the note that it left, where that was said: to the household. Returns how many.
    */
   reseed(): number {
+    // A reader gives nothing back: the devices that can write refill the relay.
+    if (this.readOnly) return 0;
     let n = 0;
     this.batch(() => {
       for (const rec of this.records.values()) {

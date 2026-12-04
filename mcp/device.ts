@@ -21,6 +21,7 @@ export interface Device {
  * Join as one more device of mine, from an "Add my device" code made in the app
  * (Settings → Devices). The invite carries the household key and my personal key, so this
  * device reads what my phone reads: ours, and my private things. Never my person's private ones.
+ * A read-only code (the app's "Read only") makes it a reader: it says so in the session it saves.
  */
 export async function pair(relay: string, code: string): Promise<Session> {
   const apiBase = relay.replace(/\/$/, '');
@@ -34,12 +35,19 @@ export async function pair(relay: string, code: string): Promise<Session> {
   return session;
 }
 
+/** Whether this device was paired read only, without opening it (what `tools/list` answers from). */
+export async function pairedReadOnly(): Promise<boolean> {
+  return !!(await loadSession(FilePersistence.open(dataPath())))?.readOnly;
+}
+
 /** Open this device's copy and start syncing it with the relay, as the app does. */
 export async function open(): Promise<Device> {
   const persistence = FilePersistence.open(dataPath());
   const session = await loadSession(persistence);
   if (!session) throw new Error(`Not paired yet. Run: node mcp/dist/gila-mcp.mjs pair <relay-url> <code>`);
   const store = await Store.load(persistence, session.deviceId, readableScopes(session));
+  // Paired with a read-only code: the store refuses every write, whatever asks for it.
+  store.readOnly = !!session.readOnly;
   const hub = new Hub(store, session.memberId);
   const sync = new SyncClient(store, persistence, {
     apiBase: session.apiBase,
@@ -48,7 +56,7 @@ export async function open(): Promise<Device> {
     deviceId: session.deviceId,
     memberId: session.memberId,
     keyring: keyring(session),
-    label: { name: `Claude on ${hostname().replace(/\.local$/, '')}`, kind: 'claude' },
+    label: { name: `Claude on ${hostname().replace(/\.local$/, '')}`, kind: 'claude', ...(session.readOnly ? { readOnly: true as const } : {}) },
   });
   // Removed in the app (Settings → Devices): forget the keys and the copy, and stop.
   sync.onRemoved = () => {

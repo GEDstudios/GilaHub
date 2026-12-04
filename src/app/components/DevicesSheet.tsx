@@ -13,6 +13,8 @@ interface Row {
   name: string;
   last: number;
   claude: boolean;
+  /** Paired with a read-only code: it looks and changes nothing. */
+  readOnly: boolean;
 }
 
 /**
@@ -36,7 +38,7 @@ export function DevicesSheet({ onAdd, onClose }: { onAdd: () => void; onClose: (
         const out = await Promise.all(
           mine.map(async (d) => {
             const label = await openLabel(rt.session.householdKey, rt.session.householdId, d.label);
-            return { dev: d.dev, last: d.last, name: label?.name ?? 'A device', claude: label?.kind === 'claude' };
+            return { dev: d.dev, last: d.last, name: label?.name ?? 'A device', claude: label?.kind === 'claude', readOnly: !!label?.readOnly };
           }),
         );
         if (live) setRows(out.sort((a, b) => b.last - a.last));
@@ -92,7 +94,10 @@ export function DevicesSheet({ onAdd, onClose }: { onAdd: () => void; onClose: (
                   <span className="devices__name" dir="auto">
                     {r.name}
                   </span>
-                  <span className="devices__meta">{here ? 'This one' : relativeAgo(r.last)}</span>
+                  <span className="devices__meta">
+                    {r.readOnly ? 'Read only · ' : ''}
+                    {here ? 'This one' : relativeAgo(r.last)}
+                  </span>
                   {here ? null : <IconButton small icon={G.close} label={`Remove ${r.name}`} onClick={() => remove(r)} />}
                 </span>
                 {runs.map((run, i) => {

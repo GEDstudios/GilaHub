@@ -16,10 +16,14 @@ interface SyncConfig {
   label?: DeviceLabel;
 }
 
-/** A device as it names itself. `kind: 'claude'`: Claude's connector, whose changes can be taken back together. */
+/**
+ * A device as it names itself. `kind: 'claude'`: Claude's connector, whose changes can be taken back
+ * together. `readOnly`: paired with a read-only code, so it changes nothing (`Session.readOnly`).
+ */
 export interface DeviceLabel {
   name: string;
   kind?: 'claude';
+  readOnly?: true;
 }
 
 /** A device's name as the relay keeps it: sealed with the household key, so only we read it. */
