@@ -38,13 +38,14 @@
   --s: 15;
 }
 
-/* The arrow on what opens in place: down while closed, up while open. Its button says which. */
+/* The arrow on what opens in place: down while closed, up while open. Its button says which:
+   the nearest one, since a closed folder sits inside an open one in a tree. */
 .chev {
   flex: none;
   transition: transform var(--dur-base) var(--ease);
 }
 
-[aria-expanded='true'] .chev {
+[aria-expanded='true'] .chev:not([aria-expanded='false'] .chev) {
   transform: rotate(180deg);
 }
 
