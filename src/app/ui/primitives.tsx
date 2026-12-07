@@ -149,6 +149,7 @@ export function GlyphButton({
   filled,
   disabled,
   className,
+  keepFocus,
 }: {
   icon: IconName;
   label: string;
@@ -156,9 +157,22 @@ export function GlyphButton({
   filled?: boolean;
   disabled?: boolean;
   className?: string;
+  /**
+   * Pressing it leaves the field being written alone until the click: a field that lost the
+   * cursor on the press can change the layout under the mouse, and the click lands elsewhere.
+   */
+  keepFocus?: boolean;
 }) {
   return (
-    <button type="button" className={`glyphbtn${filled ? ' glyphbtn--filled' : ''}${className ? ` ${className}` : ''}`} aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+    <button
+      type="button"
+      className={`glyphbtn${filled ? ' glyphbtn--filled' : ''}${className ? ` ${className}` : ''}`}
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onMouseDown={keepFocus ? (e) => e.preventDefault() : undefined}
+      onClick={onClick}
+    >
       <Icon name={icon} />
     </button>
   );

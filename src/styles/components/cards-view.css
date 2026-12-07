@@ -30,7 +30,8 @@
   box-shadow: 0 1px 2px rgb(10 10 4 / 0.12);
 }
 
-/* The cards: the tick and its tags along the top, the title and its details under them */
+/* The cards: the tick and its tags along the top, the title and its details right under them
+   (at the top whether or not it has subtasks unfolded: cards in a row read along one line) */
 .rows.rows--cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -46,7 +47,7 @@
   grid-template-areas:
     'check trail'
     'body body';
-  align-content: space-between;
+  align-content: start;
   align-items: start;
   gap: 12px 8px;
   min-height: 128px;
@@ -71,7 +72,6 @@
 
 .rows--cards .row__body {
   grid-area: body;
-  align-self: end;
 }
 
 .rows--cards .row__title {

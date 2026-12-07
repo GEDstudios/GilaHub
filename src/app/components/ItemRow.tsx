@@ -427,6 +427,9 @@ export const ItemRow = memo(function ItemRow({
           icon={G.go}
           label={`Open ${item.title}`}
           className="row__open"
+          // (Its name being written: a press that took the cursor away would drop the "Double-click
+          // to enter" line, and a subtask's tile in a card would shrink from under the mouse.)
+          keepFocus
           onClick={(e) => {
             e.stopPropagation();
             open();
