@@ -5,7 +5,7 @@ import { navigate } from '../router';
 import { haptic } from '../ui/haptics';
 import { Icon } from '../ui/Icon';
 import { useOverlays } from '../ui/overlays';
-import { Button, FoldButton, ListBullet, DropChip, PullHint } from '../ui/primitives';
+import { Button, FoldButton, GlyphButton, ListBullet, DropChip, PullHint } from '../ui/primitives';
 import { Sortable, type Point } from '../ui/Sortable';
 import { SettleContext, useSettle } from '../ui/useSettle';
 import type { FolderGroup } from '../views';
@@ -355,11 +355,26 @@ export function FolderItems({
 
 /**
  * Ongoing: what we're doing now (a task swiped right). The ones still to do are real rows, the
- * ticked ones chips that tap back out, the bar how far along it is, and Clear files the ticked away.
+ * ticked ones chips that tap back out, the bar how far along it is, and Clear files the ticked away;
+ * the × empties it all at once (the rest go back to their lists, not ticked).
  * A kept-stocked thing is counted, not ticked: bought (enough in again), its chip carries its
  * count, which opens right there; counted back down, it's a row again.
  */
-export function OngoingTray({ open, done, onOut, onClear }: { open: Item[]; done: Item[]; onOut: (i: Item) => void; onClear: () => void }) {
+export function OngoingTray({
+  open,
+  done,
+  onOut,
+  onClear,
+  onEmpty,
+}: {
+  open: Item[];
+  done: Item[];
+  onOut: (i: Item) => void;
+  /** Clear: the ticked ones filed away. */
+  onClear: () => void;
+  /** All of it out at once: the ticked filed, the rest back in their lists, not ticked. */
+  onEmpty: () => void;
+}) {
   const hub = useHub();
   const total = open.length + done.length;
   const pct = total ? Math.round((done.length / total) * 100) : 0;
@@ -381,11 +396,15 @@ export function OngoingTray({ open, done, onOut, onClear }: { open: Item[]; done
             {done.length}/{total}
           </span>
         </div>
-        {done.length ? (
-          <Button small quiet={open.length > 0} className="ongoing__clear" onClick={onClear}>
-            Clear
-          </Button>
-        ) : null}
+        <div className="ongoing__acts">
+          {done.length ? (
+            <Button small quiet={open.length > 0} className="ongoing__clear" onClick={onClear}>
+              Clear
+            </Button>
+          ) : null}
+          {/* With some still to do, Clear leaves them: the × takes everything out at once. */}
+          {open.length ? <GlyphButton icon={G.close} label="Take everything out of Ongoing" className="ongoing__empty" onClick={onEmpty} /> : null}
+        </div>
         {rows.length ? (
           <ul className="rows ongoing__rows">
             {rows.map(({ row: i, settling }) => (

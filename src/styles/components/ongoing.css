@@ -1,7 +1,8 @@
 /* ============================================================ Ongoing: what's being done now
  * A task swiped right comes in here and leaves the list below. A white card: how many are still
  * to do, a bar that fills as they're ticked, the ones in it as real rows (tick them here; swipe
- * one left: not now), the ticked ones as chips you can tap back out, and Clear to file those away.
+ * one left, or its × with a mouse: not now), the ticked ones as chips you can tap back out, Clear
+ * to file those away, and an × that takes everything out at once.
  */
 
 .ongoing {
@@ -93,8 +94,16 @@
   color: var(--text-3);
 }
 
-.ongoing__clear {
+.ongoing__acts {
   grid-area: clear;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Everything out at once: a quiet × at the card's corner, after Clear. */
+.ongoing__empty {
+  color: var(--text-3);
 }
 
 .ongoing__rows {

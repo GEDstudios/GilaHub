@@ -123,6 +123,30 @@ describe('Ongoing (swiped right)', () => {
     expect(guy.item(oil)).toMatchObject({ stock: 4, ongoingAt: null });
   });
 
+  it('emptied in one go: the ticked filed, the rest back in their lists not ticked; one Undo puts it all back', async () => {
+    const guy = await person('guy');
+    const l = guy.createList({ name: 'To do' });
+    const call = guy.addItem(l, { title: 'Call the bank' });
+    const shelf = guy.addItem(l, { title: 'Fix the shelf' });
+    const hall = guy.addItem(l, { title: 'Paint the hall' });
+    const paint = guy.addItem(l, { title: 'Buy paint', parentId: hall });
+    for (const id of [call, shelf, paint]) guy.setOngoing(id, true);
+    guy.toggle(call);
+    const view = () => folderView(guy, l, false, 'list', {});
+    const o = ongoingOf(view());
+    expect(o.open.map((i) => i.title).sort()).toEqual(['Buy paint', 'Fix the shelf']);
+    const undo = guy.emptyOngoing([l], o.open.map((i) => i.id), o.done.map((i) => i.id));
+    expect(ongoingOf(view())).toEqual({ open: [], done: [] });
+    expect(guy.item(call)).toMatchObject({ done: true, archived: true });
+    expect(guy.item(shelf)).toMatchObject({ ongoingAt: null });
+    expect(guy.item(shelf)?.done ?? false).toBe(false);
+    expect(guy.item(paint)?.done ?? false).toBe(false);
+    expect(view().open.map((i) => i.title)).toContain('Fix the shelf');
+    undo();
+    const back = ongoingOf(view());
+    expect({ open: back.open.map((i) => i.title).sort(), done: back.done.map((i) => i.title) }).toEqual({ open: ['Buy paint', 'Fix the shelf'], done: ['Call the bank'] });
+  });
+
   it('my person sees what I am on, and who is on it', async () => {
     const guy = await person('guy');
     const hila = await person('hila');

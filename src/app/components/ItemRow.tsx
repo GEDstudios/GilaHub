@@ -75,7 +75,7 @@ interface ItemRowProps {
   tapOpens?: boolean;
   /** Its folder's name goes to the folder (off on Today: there it's only words). */
   listLink?: boolean;
-  /** In the Ongoing card: swipe it left to take it out (no "Ongoing" mark: it's where it says). */
+  /** In the Ongoing card (no "Ongoing" mark: it's where it says). */
   inTray?: boolean;
 }
 
@@ -139,7 +139,7 @@ export const ItemRow = memo(function ItemRow({
   const tags = hub.tagsOf(item).filter((t) => t !== skipTag);
 
   // Swipe right: it's ongoing (I'm doing it now), a task or a subtask (unfolded under its task
-  // too). In the Ongoing card, swipe left: not now.
+  // too). Swipe left, wherever it shows as ongoing (its card, or under its task): not now.
   // (A kept-stocked thing too, while it's one to buy: stocked up, it isn't a task.)
   const bought = isStocked(item);
   const canGo = !item.done && !settling && !bought && hub.canEdit(item);
@@ -151,7 +151,7 @@ export const ItemRow = memo(function ItemRow({
         }
       : undefined;
   const outOfOngoing =
-    inTray && !nested && item.ongoingAt && !item.done
+    item.ongoingAt && !item.done && !bought && !settling
       ? () => {
           const undo = hub.setOngoing(item.id, false);
           toast(`Not now: ${item.title}`, { ms: 2200, undo });
@@ -386,7 +386,7 @@ export const ItemRow = memo(function ItemRow({
         ) : null}
         {below}
       </div>
-      {(item.urgent && !inUrgent && !item.done) || avatar || thumb || intoOngoing ? (
+      {(item.urgent && !inUrgent && !item.done) || avatar || thumb || intoOngoing || outOfOngoing ? (
         <span className="row__trail">
           {intoOngoing ? (
             // With a mouse (no swipe): the same, from a button that shows on hover.
@@ -401,6 +401,20 @@ export const ItemRow = memo(function ItemRow({
               }}
             >
               <Icon name={G.ongoing} />
+            </button>
+          ) : outOfOngoing ? (
+            // In it: the same place takes it out (the swipe left's ×).
+            <button
+              type="button"
+              className="row__ongo row__ongo--out"
+              aria-label={`Take ${item.title} out of Ongoing`}
+              title="Not now"
+              onClick={(e) => {
+                e.stopPropagation();
+                outOfOngoing();
+              }}
+            >
+              <Icon name={G.close} />
             </button>
           ) : null}
           {item.urgent && !inUrgent && !item.done ? <UrgentTag /> : null}

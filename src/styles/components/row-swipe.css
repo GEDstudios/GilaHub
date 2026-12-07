@@ -64,7 +64,8 @@
 }
 
 /*
- * With a mouse: Ongoing from a small button that shows on hover (touch swipes instead). Its place
+ * With a mouse: Ongoing from a small button that shows on hover (touch swipes instead), and once
+ * it's in, an × in the same place takes it out. Its place
  * is kept while it's hidden, and it adds nothing to the row's height, so nothing moves as the
  * mouse passes over.
  */
@@ -96,6 +97,11 @@
   .row__ongo:hover {
     --light: var(--me-light, var(--lemon));
     color: var(--ink);
+  }
+
+  /* In Ongoing, the same place takes it out: an × on gray, as the swipe left shows. */
+  .row__ongo--out:hover {
+    --light: var(--tile-2);
   }
 }
 

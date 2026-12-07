@@ -597,6 +597,17 @@ export function FolderScreen({ id }: { id: string }) {
     toast(`Cleared ${k}`, { undo });
   };
 
+  // All of it out at once (the ticked filed, the rest back in their lists), with one Undo.
+  const emptyOngoing = () => {
+    const undo = hub.emptyOngoing(
+      v.lists.map((l) => l.id),
+      ongoingOpen.map((i) => i.id),
+      ongoingDone.map((i) => i.id),
+    );
+    haptic('success');
+    toast('Ongoing emptied', { undo });
+  };
+
   const shopper = partnerHere && partnerHere.listId === id ? hub.member(partnerHere.member) : undefined;
 
   const again = (name: string) => {
@@ -656,7 +667,7 @@ export function FolderScreen({ id }: { id: string }) {
 
         <Photos on={`list:${id}`} />
 
-        {ongoingOpen.length || ongoingDone.length ? <OngoingTray open={ongoingOpen} done={ongoingDone} onOut={(i) => hub.toggle(i.id)} onClear={clearOngoing} /> : null}
+        {ongoingOpen.length || ongoingDone.length ? <OngoingTray open={ongoingOpen} done={ongoingDone} onOut={(i) => hub.toggle(i.id)} onClear={clearOngoing} onEmpty={emptyOngoing} /> : null}
 
         <FolderItems
           pageId={id}

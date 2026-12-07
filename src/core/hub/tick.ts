@@ -51,6 +51,12 @@ declare module './base' {
      */
     setOngoing(id: string, on: boolean): Undo;
 
+    /**
+     * Empty Ongoing in one go: what's done there is cleared (as Clear), and what's still to do
+     * there leaves it, not ticked: back in its list as it was. One Undo puts it all back.
+     */
+    emptyOngoing(listIds: string[], open: string[], done: string[]): Undo;
+
     /** Housekeeping: a tray left for 12h is cleared by itself (what was bought in Ongoing leaves it too). */
     autoArchive(now?: number): void;
 
@@ -222,6 +228,15 @@ Hub.prototype.clearDone = function (this: Hub, listIds: string[], only?: string[
       for (const i of done) this.store.mutate('item', i.id, { archived: false });
       for (const i of out) this.store.mutate('item', i.id, { ongoingAt: i.ongoingAt ?? null, ongoingBy: i.ongoingBy ?? null });
     });
+};
+
+Hub.prototype.emptyOngoing = function (this: Hub, listIds: string[], open: string[], done: string[]): Undo {
+  const undos: Undo[] = [];
+  this.store.batch(() => {
+    if (done.length) undos.push(this.clearDone(listIds, done));
+    for (const id of open) undos.push(this.setOngoing(id, false));
+  });
+  return () => this.store.batch(() => undos.reverse().forEach((u) => u()));
 };
 
 Hub.prototype.autoArchive = function (this: Hub, now = Date.now()): void {
