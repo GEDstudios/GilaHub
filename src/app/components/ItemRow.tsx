@@ -77,6 +77,8 @@ interface ItemRowProps {
   listLink?: boolean;
   /** In the Ongoing card (no "Ongoing" mark: it's where it says). */
   inTray?: boolean;
+  /** The task whose page this is: a subtask under it needn't say so. */
+  pageTask?: string;
 }
 
 /** Under a name being written: the way in is a second tap (a click, with a mouse). Mounted only then. */
@@ -106,6 +108,7 @@ export const ItemRow = memo(function ItemRow({
   tapOpens,
   listLink = true,
   inTray,
+  pageTask,
 }: ItemRowProps) {
   const hub = useHub();
   const prefs = usePrefs();
@@ -161,8 +164,8 @@ export const ItemRow = memo(function ItemRow({
   const onBy = item.ongoingAt && !item.done && !bought && item.ongoingBy && item.ongoingBy !== hub.meId ? hub.member(item.ongoingBy) : undefined;
   // (In the Ongoing card every row is ongoing: there it only says when it's my person's.)
   const ongoing = !!item.ongoingAt && !item.done && !bought && (!inTray || !!onBy);
-  // A subtask in the Ongoing card, away from its task: which task it's part of.
-  const partOf = inTray && !nested ? hub.item(item.parentId) : undefined;
+  // A subtask in an Ongoing card, a step away from the page's task: which task it's part of.
+  const partOf = inTray && !nested && item.parentId !== pageTask ? hub.item(item.parentId) : undefined;
   // A subtask unfolded here can be dragged anywhere in the list, outliner style (outline.ts says
   // where it lands; the rows part and a gap opens there, and the copy in the hand settles into it).
   // Onto a group, a folder's card, a step of the path or a folder's tab, it's its own task there.

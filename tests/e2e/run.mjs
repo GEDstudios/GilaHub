@@ -1595,23 +1595,36 @@ try {
     if (await row('Write the list').count()) throw new Error('folding a subtask left its own in sight');
   });
 
-  await check('A subtask swiped right where it is unfolded goes into Ongoing by itself (its task stays); swiped left in the card, it comes out', async () => {
-    if (!(await guy.locator('li.row--nested', { hasText: 'Invite people' }).count())) throw new Error('the task’s subtasks are not unfolded');
+  await check('A subtask swiped right where it is unfolded goes into Ongoing inside its task (its own card on the task’s page, not the folder’s); swiped left there, it comes out', async () => {
+    const folder = guy.url();
+    const sub = () => guy.locator('li.row--nested', { has: guy.locator(':scope > .row__body .row__title', { hasText: 'Invite people' }) });
+    if (!(await sub().count())) throw new Error('the task’s subtasks are not unfolded');
     // (By its name: mid-row is its own "0/1", and a swipe never starts on a control.)
-    await swipeRow(guy, guyCtx, guy.locator('li.row--nested > .row__body .row__title', { hasText: 'Invite people' }).first(), 150);
-    const card = guy.locator('.ongoing');
-    await card.locator('li.row', { hasText: 'Invite people' }).waitFor({ timeout: 3000 });
-    const inCard = await card.locator('.row__title').allTextContents();
-    if (inCard.includes('Plan the party')) throw new Error(`its task went into the card with it: ${JSON.stringify(inCard)}`);
-    // In the card it says which task it's part of; under its task it stays, marked.
-    await card.locator('li.row .meta', { hasText: 'Plan the party' }).waitFor({ timeout: 3000 });
-    await guy.locator('li.row--nested', { has: guy.locator(':scope > .row__body .row__title', { hasText: 'Invite people' }) }).locator(':scope > .row__body .meta--ongoing').first().waitFor({ timeout: 3000 });
+    await swipeRow(guy, guyCtx, sub().locator(':scope > .row__body .row__title').first(), 150);
+    // Under its task it stays, marked; the folder's card doesn't take it.
+    await sub().locator(':scope > .row__body .meta--ongoing').first().waitFor({ timeout: 3000 });
+    if (await guy.locator('.ongoing li.row', { hasText: 'Invite people' }).count()) throw new Error('the subtask went into the folder’s Ongoing card');
     await shot(guy, '38b-subtask-ongoing');
-    await swipeRow(guy, guyCtx, card.locator('li.row > .row__body .row__title', { hasText: 'Invite people' }).first(), -150);
-    await card.locator('li.row', { hasText: 'Invite people' }).waitFor({ state: 'detached', timeout: 3000 });
-    if (!(await guy.locator('li.row--nested', { hasText: 'Invite people' }).count())) throw new Error('the subtask is no longer under its task');
-    // (Its toasts go before the next check reaches for an Undo.)
     await waitFor(async () => (await guy.locator('.toast').count()) === 0, 8000, 'the toasts to go');
+    // Inside its task: the task's page has its own Ongoing card, and the subtask is there, not in the list.
+    await into(guy, guy.locator('li.row:not(.row--nested)', { has: guy.locator(':scope > .row__body .row__title', { hasText: 'Plan the party' }) }).first());
+    await guy.waitForURL((u) => u.href !== folder, { timeout: 5000 });
+    const card = guy.locator('.ongoing');
+    await card.locator('li.row', { hasText: 'Invite people' }).waitFor({ timeout: 5000 });
+    const outside = await guy.locator('li.row:not(.ongoing li.row) > .row__body .row__title', { hasText: 'Invite people' }).count();
+    if (outside) throw new Error('the subtask is in its task’s card and in the list of subtasks too');
+    await shot(guy, '38c-task-ongoing');
+    await swipeRow(guy, guyCtx, card.locator('li.row > .row__body .row__title', { hasText: 'Invite people' }).first(), -150);
+    await card.waitFor({ state: 'detached', timeout: 3000 });
+    await guy.locator('li.row > .row__body .row__title', { hasText: 'Invite people' }).first().waitFor({ timeout: 3000 });
+    // (Back where the next check starts: the folder, the task unfolded, no toasts.)
+    await waitFor(async () => (await guy.locator('.toast').count()) === 0, 8000, 'the toasts to go');
+    await guy.goto(folder);
+    await guy.locator('li.row:not(.row--nested)', { hasText: 'Plan the party' }).first().waitFor({ timeout: 5000 });
+    if (!(await sub().count())) {
+      await guy.locator('li.row:not(.row--nested)', { has: guy.locator(':scope > .row__body .row__title', { hasText: 'Plan the party' }) }).locator(':scope > .row__body .meta--fold').first().click();
+      await sub().first().waitFor({ timeout: 3000 });
+    }
   });
 
   await check('A task or a subtask is renamed where it is: a tap writes its name (Enter keeps it, Undo and Esc put it back); a second tap goes in', async () => {

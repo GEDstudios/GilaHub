@@ -160,7 +160,8 @@ export function Children({
 }) {
   const hub = useHub();
   const settle = useSettle<Item>();
-  const all = hub.siblings(listId, parentId);
+  // (A task's subtasks in Ongoing are in its Ongoing card above, until they're cleared from it.)
+  const all = hub.siblings(listId, parentId).filter((i) => !parentId || !i.ongoingAt);
   const open = all.filter((i) => !i.done);
   const done = all.filter((i) => i.done).sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0));
   const rows = settle.view('open', open);

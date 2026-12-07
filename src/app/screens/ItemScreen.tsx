@@ -10,6 +10,8 @@ import { useEffect, useRef, useState } from 'react';
 import { addDays, humanDate, relativeAgo, today as todayStr } from '../../core/dates';
 import { isFlexible } from '../../smart/recurrence';
 import { Children } from '../components/Children';
+import { OngoingTray } from '../components/FolderItems';
+import { taskOngoing } from '../views';
 import { InlineEditor, useSummary } from '../components/InlineEditor';
 import { TaskSwatches } from '../components/pickers';
 import { notifyAsked, setUpReminders } from '../notify';
@@ -224,7 +226,9 @@ export function ItemScreen({ id }: { id: string }) {
       ? { name: 'list' as const, id: list.id }
       : { name: 'today' as const };
   upToRef.current = () => back(upTo);
-  const steps = hub.childrenOf(id);
+  // (Those in Ongoing are in its Ongoing card, not the list of subtasks.)
+  const steps = hub.childrenOf(id).filter((i) => !i.ongoingAt);
+  const ongoing = taskOngoing(hub, id);
 
   // One thing, several places: "Also in Home shopping" (a tap lists them, to go there or stop).
   const copies = hub.copies(item);
@@ -452,6 +456,26 @@ export function ItemScreen({ id }: { id: string }) {
           onBlur={() => notes !== (item.notes ?? '') && hub.updateItem(id, { notes })}
           aria-label="Notes"
         />
+
+        {/* Its subtasks in Ongoing: in its own card, inside it (not its folder's), out of the list below. */}
+        {ongoing.open.length || ongoing.done.length ? (
+          <OngoingTray
+            taskId={id}
+            open={ongoing.open}
+            done={ongoing.done}
+            onOut={(i) => hub.toggle(i.id)}
+            onClear={() => {
+              const undo = hub.clearDone([item.listId], ongoing.done.map((i) => i.id));
+              haptic('success');
+              toast(`Cleared ${ongoing.done.length}`, { undo });
+            }}
+            onEmpty={() => {
+              const undo = hub.emptyOngoing([item.listId], ongoing.open.map((i) => i.id), ongoing.done.map((i) => i.id));
+              haptic('success');
+              toast('Ongoing emptied', { undo });
+            }}
+          />
+        ) : null}
 
         {steps.length ? (
           <Section title="Subtasks" count={steps.length}>

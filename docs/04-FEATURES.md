@@ -102,8 +102,10 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   Ongoing card with a progress bar. Tick there; ticked ones wait as chips until Clear. Swipe
   left takes it out (with a mouse, the × where ▷ was). The card's × empties it in one go: the
   ticked ones cleared, the rest back in their lists, not ticked (one Undo). A subtask goes in the same way (swiped right where it's unfolded, on its
-  task's page, or its own Ongoing chip): in the card it says which task it's part of, and it
-  stays under its task, marked Ongoing; Clear only takes it out, still ticked under its task. A kept-stocked thing to buy goes in the same way: counted back up there
+  task's page, or its own Ongoing chip), and it's ongoing inside its task, not the whole folder:
+  its task's page has an Ongoing card of its own (out of the list of subtasks, and in the card
+  of every task it's under, saying which one it's part of when that's not this one). In the
+  folder it stays under its task, marked Ongoing. Clear only takes it out, still ticked under its task. A kept-stocked thing to buy goes in the same way: counted back up there
   (bought), it's done, a chip carrying its count that opens in place; Clear sends it to In stock.
 - **Dragging** in a list: up and down places it; pulled right it goes under the task above;
   a subtask pulled left comes out. As cards: drag to reorder, rest one on another to nest it.

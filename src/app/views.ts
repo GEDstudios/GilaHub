@@ -187,7 +187,7 @@ interface FolderView {
   cleared: Item[];
   /** Again? Things done here before, about due again. */
   again: BuyAgainSuggestion[];
-  /** Subtasks put in Ongoing by themselves (their task isn't there already), until cleared. */
+  /** Subtasks in Ongoing here: on their task's page, not in this card (but I'm on it all the same). */
   steps: Item[];
 }
 
@@ -195,32 +195,39 @@ interface FolderView {
  * A folder's Ongoing card, apart from the rest of its page: what's still to do there, and what's
  * done there until cleared (ticked, or a kept-stocked thing bought: enough in again).
  */
-export function ongoingOf(v: Pick<FolderView, 'open' | 'tray' | 'stocked' | 'steps'>): { open: Item[]; done: Item[] } {
-  return {
-    open: [...v.open.filter((i) => i.ongoingAt), ...v.steps.filter(isTodo)],
-    done: [...v.tray, ...v.stocked, ...v.steps].filter(ongoingDone),
-  };
+export function ongoingOf(v: Pick<FolderView, 'open' | 'tray' | 'stocked'>): { open: Item[]; done: Item[] } {
+  return { open: v.open.filter((i) => i.ongoingAt), done: [...v.tray, ...v.stocked].filter(ongoingDone) };
 }
 
-/**
- * Subtasks in Ongoing on their own, in these folders. Not one whose task is open in Ongoing too
- * (it's there already, under that task's row), nor one whose task was cleared away.
- */
+/** Neither it nor a task it's under was cleared away. */
+function live(hub: Hub, item: Item): boolean {
+  const seen = new Set<string>();
+  for (let p: Item | undefined = item; p && !seen.has(p.id); p = hub.item(p.parentId)) {
+    if (p.archived) return false;
+    seen.add(p.id);
+  }
+  return true;
+}
+
+/** Subtasks in Ongoing, in these folders. */
 function ongoingSteps(hub: Hub, ids: Set<string>): Item[] {
   return hub.store
     .all('item')
-    .filter((i) => i.parentId && i.ongoingAt && !i.archived && ids.has(i.listId))
-    .filter((i) => {
-      const seen = new Set([i.id]);
-      for (let p = hub.item(i.parentId); p; p = hub.item(p.parentId)) {
-        if (seen.has(p.id)) break;
-        seen.add(p.id);
-        if (p.archived || (p.ongoingAt && isTodo(p))) return false;
-      }
-      return true;
-    })
+    .filter((i) => i.parentId && i.ongoingAt && ids.has(i.listId) && live(hub, i))
     .sort((a, b) => (a.ongoingAt ?? 0) - (b.ongoingAt ?? 0));
 }
+
+/**
+ * A task's own Ongoing card, on its page: the subtasks under it (at any depth) in Ongoing, still
+ * to do and done there until cleared. A subtask is ongoing inside its task, not its whole folder.
+ */
+export const taskOngoing = memo((hub: Hub, id: string): { open: Item[]; done: Item[] } => {
+  const under = hub
+    .descendants(id)
+    .filter((i) => i.ongoingAt && !i.archived)
+    .sort((a, b) => (a.ongoingAt ?? 0) - (b.ongoingAt ?? 0));
+  return { open: under.filter(isTodo), done: under.filter(ongoingDone) };
+});
 
 /** A folder and everything inside it. */
 function shopTree(hub: Hub, id: string): List[] {

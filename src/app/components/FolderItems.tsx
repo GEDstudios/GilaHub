@@ -366,7 +366,10 @@ export function OngoingTray({
   onOut,
   onClear,
   onEmpty,
+  taskId,
 }: {
+  /** On a task's page: its subtasks in Ongoing (each says which task it's part of when not this one). */
+  taskId?: string;
   open: Item[];
   done: Item[];
   onOut: (i: Item) => void;
@@ -408,7 +411,7 @@ export function OngoingTray({
         {rows.length ? (
           <ul className="rows ongoing__rows">
             {rows.map(({ row: i, settling }) => (
-              <ItemRow key={i.id} item={i} inTray settling={settling} />
+              <ItemRow key={i.id} item={i} inTray pageTask={taskId} settling={settling} />
             ))}
           </ul>
         ) : null}

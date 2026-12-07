@@ -3,6 +3,7 @@ import { PathCrumbs, folderPath } from '../components/PathCrumbs';
 import { openSearch } from '../search';
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { Item, List, TaskTemplate } from '../../core/model';
+import { isTodo } from '../../core/model';
 import { Lens, useFilter } from '../components/Filter';
 import { useAddAction } from '../addAction';
 import { ListVisOptions } from '../components/FolderFields';
@@ -557,8 +558,9 @@ export function FolderScreen({ id }: { id: string }) {
   // Ongoing (swiped right): in its own card above, not in the lists below. Done there: ticked,
   // or a kept-stocked thing bought (it waits there, not under In stock, until cleared).
   const { open: ongoingOpen, done: ongoingDone } = ongoingOf(v);
-  // On it: something I put in Ongoing here (a task or a subtask) is still open, and I'm looking at it.
-  const focus = ongoingOpen.some((i) => i.ongoingBy === hub.meId);
+  // On it: something I put in Ongoing here (a task, or a subtask: that's in its task's own card)
+  // is still open, and I'm looking at it.
+  const focus = [...ongoingOpen, ...v.steps.filter(isTodo)].some((i) => i.ongoingBy === hub.meId);
   useOnIt(focus, id, list?.name ?? '');
   const flash = usePartnerNews(v.open, focus);
   const partnerHere = usePartnerHere();
@@ -575,7 +577,7 @@ export function FolderScreen({ id }: { id: string }) {
     );
   }
 
-  // (A subtask in Ongoing stays under its task below too, marked: its task is still to do.)
+  // (A subtask in Ongoing stays under its task below, marked: its own card is on its task's page.)
   const stocked = v.stocked.filter((i) => !i.ongoingAt);
   const keep = (i: Item) => !i.ongoingAt && filter.test(i, true);
   const groups = v.groups.map((g) => ({ ...g, items: g.items.filter(keep) })).filter((g) => g.items.length || g.listId === id || !filter.active);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { folderView, ongoingOf } from '../../src/app/views';
+import { folderView, ongoingOf, taskOngoing } from '../../src/app/views';
 import { person, sync } from './_helpers';
 
 describe('Ongoing (swiped right)', () => {
@@ -14,48 +14,44 @@ describe('Ongoing (swiped right)', () => {
     expect(guy.item(id)?.ongoingAt).toBeNull();
   });
 
-  it('a subtask goes in by itself; ticked it waits in the card, and Clear only takes it out (still ticked, under its task)', async () => {
+  it('a subtask goes in by itself, into its task’s own card (not its folder’s); Clear only takes it out, still ticked under its task', async () => {
     const guy = await person('guy');
     const l = guy.createList({ name: 'To do' });
     const hall = guy.addItem(l, { title: 'Paint the hall' });
     const paint = guy.addItem(l, { title: 'Buy paint', parentId: hall });
-    const tape = guy.addItem(l, { title: 'Tape the edges', parentId: hall });
-    const card = () => {
-      const o = ongoingOf(folderView(guy, l, false, 'list', {}));
-      return { open: o.open.map((i) => i.title), done: o.done.map((i) => i.title) };
-    };
+    const brush = guy.addItem(l, { title: 'Find a brush', parentId: paint });
+    const names = (o: { open: { title: string }[]; done: { title: string }[] }) => ({ open: o.open.map((i) => i.title), done: o.done.map((i) => i.title) });
+    const folder = () => names(ongoingOf(folderView(guy, l, false, 'list', {})));
+    const task = (id = hall) => names(taskOngoing(guy, id));
     const undo = guy.setOngoing(paint, true);
     expect(guy.item(paint)).toMatchObject({ ongoingBy: 'guy' });
-    expect(card()).toEqual({ open: ['Buy paint'], done: [] });
-    // Its task stays where it was: it isn't the one in Ongoing.
+    expect(task()).toEqual({ open: ['Buy paint'], done: [] });
+    expect(folder()).toEqual({ open: [], done: [] });
+    // Its task stays where it was: it isn't the one in Ongoing. I'm on that folder all the same.
     expect(guy.item(hall)?.ongoingAt ?? null).toBeNull();
+    expect(folderView(guy, l, false, 'list', {}).steps.map((i) => i.title)).toEqual(['Buy paint']);
     undo();
-    expect(card()).toEqual({ open: [], done: [] });
+    expect(task()).toEqual({ open: [], done: [] });
+
+    // Deeper down, it's in the card of every task it's under.
+    guy.setOngoing(brush, true);
+    expect(task()).toEqual({ open: ['Find a brush'], done: [] });
+    expect(task(paint)).toEqual({ open: ['Find a brush'], done: [] });
+    guy.setOngoing(brush, false);
 
     guy.setOngoing(paint, true);
     guy.toggle(paint);
-    expect(card()).toEqual({ open: [], done: ['Buy paint'] });
+    expect(task()).toEqual({ open: [], done: ['Buy paint'] });
     const unclear = guy.clearDone([l], [paint]);
     expect(guy.item(paint)).toMatchObject({ done: true, ongoingAt: null });
     expect(guy.item(paint)?.archived ?? false).toBe(false);
-    expect(card()).toEqual({ open: [], done: [] });
+    expect(task()).toEqual({ open: [], done: [] });
     unclear();
-    expect(card()).toEqual({ open: [], done: ['Buy paint'] });
+    expect(task()).toEqual({ open: [], done: ['Buy paint'] });
     // Left there half a day, it leaves by itself, the same way.
     guy.autoArchive(Date.now() + 13 * 3600_000);
     expect(guy.item(paint)).toMatchObject({ done: true, ongoingAt: null });
     expect(guy.item(paint)?.archived ?? false).toBe(false);
-
-    // With its task in Ongoing too, it's there once: under its task's row.
-    guy.setOngoing(tape, true);
-    guy.setOngoing(hall, true);
-    expect(card()).toEqual({ open: ['Paint the hall'], done: [] });
-    // Its task cleared away, it goes with it.
-    guy.setOngoing(hall, false);
-    expect(card()).toEqual({ open: ['Tape the edges'], done: [] });
-    guy.toggle(hall);
-    guy.clearDone([l], [hall]);
-    expect(card()).toEqual({ open: [], done: [] });
   });
 
   it('a ticked one stays in until cleared; Clear files it away', async () => {
@@ -134,8 +130,9 @@ describe('Ongoing (swiped right)', () => {
     guy.toggle(call);
     const view = () => folderView(guy, l, false, 'list', {});
     const o = ongoingOf(view());
-    expect(o.open.map((i) => i.title).sort()).toEqual(['Buy paint', 'Fix the shelf']);
-    const undo = guy.emptyOngoing([l], o.open.map((i) => i.id), o.done.map((i) => i.id));
+    expect(o.open.map((i) => i.title).sort()).toEqual(['Fix the shelf']);
+    // (A subtask's card is its task's: emptied from there, the same way.)
+    const undo = guy.emptyOngoing([l], [...o.open.map((i) => i.id), paint], o.done.map((i) => i.id));
     expect(ongoingOf(view())).toEqual({ open: [], done: [] });
     expect(guy.item(call)).toMatchObject({ done: true, archived: true });
     expect(guy.item(shelf)).toMatchObject({ ongoingAt: null });
@@ -144,7 +141,8 @@ describe('Ongoing (swiped right)', () => {
     expect(view().open.map((i) => i.title)).toContain('Fix the shelf');
     undo();
     const back = ongoingOf(view());
-    expect({ open: back.open.map((i) => i.title).sort(), done: back.done.map((i) => i.title) }).toEqual({ open: ['Buy paint', 'Fix the shelf'], done: ['Call the bank'] });
+    expect({ open: back.open.map((i) => i.title).sort(), done: back.done.map((i) => i.title) }).toEqual({ open: ['Fix the shelf'], done: ['Call the bank'] });
+    expect(guy.item(paint)?.ongoingAt).toBeGreaterThan(0);
   });
 
   it('my person sees what I am on, and who is on it', async () => {
