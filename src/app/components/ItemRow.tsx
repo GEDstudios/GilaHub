@@ -69,7 +69,7 @@ interface ItemRowProps {
   liStyle?: CSSProperties;
   liClass?: string;
   dragProps?: Record<string, unknown>;
-  /** A subtask unfolded under its task: no swipe; held, it can be dragged anywhere in the list. */
+  /** A subtask unfolded under its task: held, it can be dragged anywhere in the list. */
   nested?: boolean;
   /** Among what a search found: a tap goes to it (everywhere else a tap writes its name, and a second goes in). */
   tapOpens?: boolean;
@@ -138,10 +138,11 @@ export const ItemRow = memo(function ItemRow({
   const twin = hub.linked(item);
   const tags = hub.tagsOf(item).filter((t) => t !== skipTag);
 
-  // Swipe right: it's ongoing (I'm doing it now). In the Ongoing card, swipe left: not now.
+  // Swipe right: it's ongoing (I'm doing it now), a task or a subtask (unfolded under its task
+  // too). In the Ongoing card, swipe left: not now.
   // (A kept-stocked thing too, while it's one to buy: stocked up, it isn't a task.)
   const bought = isStocked(item);
-  const canGo = !nested && !item.parentId && !item.done && !settling && !bought && hub.canEdit(item);
+  const canGo = !item.done && !settling && !bought && hub.canEdit(item);
   const intoOngoing =
     canGo && !item.ongoingAt
       ? () => {
@@ -160,6 +161,8 @@ export const ItemRow = memo(function ItemRow({
   const onBy = item.ongoingAt && !item.done && !bought && item.ongoingBy && item.ongoingBy !== hub.meId ? hub.member(item.ongoingBy) : undefined;
   // (In the Ongoing card every row is ongoing: there it only says when it's my person's.)
   const ongoing = !!item.ongoingAt && !item.done && !bought && (!inTray || !!onBy);
+  // A subtask in the Ongoing card, away from its task: which task it's part of.
+  const partOf = inTray && !nested ? hub.item(item.parentId) : undefined;
   // A subtask unfolded here can be dragged anywhere in the list, outliner style (outline.ts says
   // where it lands; the rows part and a gap opens there, and the copy in the hand settles into it).
   // Onto a group, a folder's card, a step of the path or a folder's tab, it's its own task there.
@@ -324,8 +327,14 @@ export const ItemRow = memo(function ItemRow({
           )}
         </span>
         {caret !== null ? <EnterHint /> : null}
-        {(showList && list) || req || vis || due || item.repeat || steps.total || twin || tags.length || ongoing ? (
+        {(showList && list) || req || vis || due || item.repeat || steps.total || twin || tags.length || ongoing || partOf ? (
           <span className="row__meta">
+            {partOf ? (
+              <span className="meta">
+                <Icon name={G.subtask} />
+                <span dir="auto">{partOf.title || 'Untitled'}</span>
+              </span>
+            ) : null}
             {twin ? <TwinTag twin={twin} more={hub.copies(item).length - 1} /> : null}
             {showList && list && !listLink ? (
               <span className="meta">

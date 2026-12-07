@@ -1595,6 +1595,25 @@ try {
     if (await row('Write the list').count()) throw new Error('folding a subtask left its own in sight');
   });
 
+  await check('A subtask swiped right where it is unfolded goes into Ongoing by itself (its task stays); swiped left in the card, it comes out', async () => {
+    if (!(await guy.locator('li.row--nested', { hasText: 'Invite people' }).count())) throw new Error('the task’s subtasks are not unfolded');
+    // (By its name: mid-row is its own "0/1", and a swipe never starts on a control.)
+    await swipeRow(guy, guyCtx, guy.locator('li.row--nested > .row__body .row__title', { hasText: 'Invite people' }).first(), 150);
+    const card = guy.locator('.ongoing');
+    await card.locator('li.row', { hasText: 'Invite people' }).waitFor({ timeout: 3000 });
+    const inCard = await card.locator('.row__title').allTextContents();
+    if (inCard.includes('Plan the party')) throw new Error(`its task went into the card with it: ${JSON.stringify(inCard)}`);
+    // In the card it says which task it's part of; under its task it stays, marked.
+    await card.locator('li.row .meta', { hasText: 'Plan the party' }).waitFor({ timeout: 3000 });
+    await guy.locator('li.row--nested', { has: guy.locator(':scope > .row__body .row__title', { hasText: 'Invite people' }) }).locator(':scope > .row__body .meta--ongoing').first().waitFor({ timeout: 3000 });
+    await shot(guy, '38b-subtask-ongoing');
+    await swipeRow(guy, guyCtx, card.locator('li.row > .row__body .row__title', { hasText: 'Invite people' }).first(), -150);
+    await card.locator('li.row', { hasText: 'Invite people' }).waitFor({ state: 'detached', timeout: 3000 });
+    if (!(await guy.locator('li.row--nested', { hasText: 'Invite people' }).count())) throw new Error('the subtask is no longer under its task');
+    // (Its toasts go before the next check reaches for an Undo.)
+    await waitFor(async () => (await guy.locator('.toast').count()) === 0, 8000, 'the toasts to go');
+  });
+
   await check('A task or a subtask is renamed where it is: a tap writes its name (Enter keeps it, Undo and Esc put it back); a second tap goes in', async () => {
     const row = (t) => guy.locator('li.row', { has: guy.locator(':scope > .row__body .row__title', { hasText: t }) });
     const name = (t) => row(t).first().locator(':scope > .row__body .row__title');

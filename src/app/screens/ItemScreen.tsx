@@ -391,7 +391,7 @@ export function ItemScreen({ id }: { id: string }) {
                   ]
                 : []),
               // (Kept stocked: while it's one to buy, or still in Ongoing from when it was.)
-              ...(!item.parentId && ((!item.done && !isStocked(item)) || item.ongoingAt)
+              ...((!item.done && !isStocked(item)) || item.ongoingAt
                 ? [
                     {
                       key: 'ongoing',

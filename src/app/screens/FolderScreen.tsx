@@ -554,8 +554,11 @@ export function FolderScreen({ id }: { id: string }) {
   const view = hub.viewOf(list);
   const v = folderView(hub, id, inside, view, prefs.dismissed);
   const filter = useFilter(listKey(id));
-  // On it: something I put in Ongoing here is still open, and I'm looking at it.
-  const focus = v.open.some((i) => i.ongoingAt && i.ongoingBy === hub.meId);
+  // Ongoing (swiped right): in its own card above, not in the lists below. Done there: ticked,
+  // or a kept-stocked thing bought (it waits there, not under In stock, until cleared).
+  const { open: ongoingOpen, done: ongoingDone } = ongoingOf(v);
+  // On it: something I put in Ongoing here (a task or a subtask) is still open, and I'm looking at it.
+  const focus = ongoingOpen.some((i) => i.ongoingBy === hub.meId);
   useOnIt(focus, id, list?.name ?? '');
   const flash = usePartnerNews(v.open, focus);
   const partnerHere = usePartnerHere();
@@ -572,9 +575,7 @@ export function FolderScreen({ id }: { id: string }) {
     );
   }
 
-  // Ongoing (swiped right): in its own card above, not in the lists below. Done there: ticked,
-  // or a kept-stocked thing bought (it waits there, not under In stock, until cleared).
-  const { open: ongoingOpen, done: ongoingDone } = ongoingOf(v);
+  // (A subtask in Ongoing stays under its task below too, marked: its task is still to do.)
   const stocked = v.stocked.filter((i) => !i.ongoingAt);
   const keep = (i: Item) => !i.ongoingAt && filter.test(i, true);
   const groups = v.groups.map((g) => ({ ...g, items: g.items.filter(keep) })).filter((g) => g.items.length || g.listId === id || !filter.active);

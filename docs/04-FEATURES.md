@@ -100,7 +100,9 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
 - **Tick**: pops, strikes, folds away; several fold into one toast with one Undo.
 - **Ongoing**: swipe a task right (▷ on hover; the Ongoing chip) and it moves into the folder's
   Ongoing card with a progress bar. Tick there; ticked ones wait as chips until Clear. Swipe
-  left takes it out. A kept-stocked thing to buy goes in the same way: counted back up there
+  left takes it out. A subtask goes in the same way (swiped right where it's unfolded, on its
+  task's page, or its own Ongoing chip): in the card it says which task it's part of, and it
+  stays under its task, marked Ongoing; Clear only takes it out, still ticked under its task. A kept-stocked thing to buy goes in the same way: counted back up there
   (bought), it's done, a chip carrying its count that opens in place; Clear sends it to In stock.
 - **Dragging** in a list: up and down places it; pulled right it goes under the task above;
   a subtask pulled left comes out. As cards: drag to reorder, rest one on another to nest it.

@@ -272,7 +272,7 @@ function Composer({
               for (const p of photos) hub.addPhoto(`item:${id}`, p);
               if (more.stock && !c.parent) hub.setStock(id, more.stock);
               // (Counted and with enough in, it isn't a task: the hub leaves it out of Ongoing.)
-              if (more.ongoing && !c.parent) hub.setOngoing(id, true);
+              if (more.ongoing) hub.setOngoing(id, true);
               if (more.star) setHighlight(id, true);
               if (more.color) hub.updateItem(id, { color: more.color });
             }

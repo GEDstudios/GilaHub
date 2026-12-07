@@ -23,7 +23,11 @@ export function useSwipe<T extends HTMLElement>(opts: { right?: () => void; left
 
   useEffect(() => {
     const el = ref.current;
-    if (!el || !enabled) return;
+    if (!el) return;
+    // Rows hold rows (a subtask unfolded under its task): a finger on the inner one swipes only
+    // it, whether or not it swipes at all. So every row that could is marked, swiping or not.
+    el.setAttribute('data-swipe', '');
+    if (!enabled) return;
     let start: { x: number; y: number } | null = null;
     let mode: 'idle' | 'swipe' | 'scroll' = 'idle';
     let dx = 0;
@@ -57,6 +61,7 @@ export function useSwipe<T extends HTMLElement>(opts: { right?: () => void; left
       if (e.touches.length !== 1) return;
       // Not from a control inside it (the check, a tag, a link).
       if ((e.target as Element).closest('button, a, input, textarea, [role="switch"], [role="checkbox"]')) return;
+      if ((e.target as Element).closest('[data-swipe]') !== el) return;
       start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       mode = 'idle';
     };

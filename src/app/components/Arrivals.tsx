@@ -156,7 +156,7 @@ function Card({ a, more }: { a: Shown; more: number }) {
     const list = hub.list(item.listId);
     const canTick = !item.done && hub.canEdit(item);
     const who = mine ? null : from ? (kind === 'ask' ? `${from.name} asks` : kind === 'added' ? `${from.name} added` : kind === 'back' ? `${from.name}: not yet` : `${from.name} did it${a.ok && !item.done ? ' · OK?' : ''}`) : a.title;
-    const onIt = kind === 'ask' && canTick && !item.parentId && !isStocked(item) && !item.ongoingAt;
+    const onIt = kind === 'ask' && canTick && !isStocked(item) && !item.ongoingAt;
     return (
       <div className={`arrival arrival--task ${leaving ? 'is-leaving' : ''} ${item.done ? 'is-done' : ''}`} role="alert" style={{ ...lineVars(mine ? list?.color : (from?.color ?? list?.color)), ...lifted }} {...drag}>
         {canTick || item.done ? (

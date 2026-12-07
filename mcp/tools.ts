@@ -794,7 +794,7 @@ function MORE(): Tool[] {
     },
     {
       name: 'set_ongoing',
-      description: 'Swipe a task into Ongoing (being done now: my person sees it) or out of it.',
+      description: 'Swipe a task or a subtask into Ongoing (being done now: my person sees it) or out of it.',
       writes: true,
       inputSchema: { type: 'object', properties: { id: { type: 'string' }, on: { type: 'boolean' } }, required: ['id', 'on'] },
       run: (hub, a) => {
