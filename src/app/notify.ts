@@ -13,6 +13,15 @@ export function wantsRequestAlert(hub: Hub, item: Item, to: string | null | unde
   return hub.member(to)?.requestAlerts !== false;
 }
 
+/**
+ * May my partner hear that I'm on this folder (the "Guy is on Shopping" alert, and where I am
+ * now)? Only for something I put in Ongoing there that they can see: an "Only me" thing, or
+ * anything in a private folder, is mine alone, and so is my being on it.
+ */
+export function onItShared(hub: Hub, ongoing: Item[]): boolean {
+  return ongoing.some((i) => i.ongoingBy === hub.meId && hub.visibilityOf(i) !== 'private');
+}
+
 /** Tell my partner about a request: asked, done, sent back (`more` says which, for how it's shown). */
 export function notifyAbout(rt: Runtime, hub: Hub, item: Item, to: string | null | undefined, title: string, body: string, more: Partial<NotePayload> = {}): void {
   if (!wantsRequestAlert(hub, item, to)) return;

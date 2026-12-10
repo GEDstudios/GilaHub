@@ -125,7 +125,8 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   With "needs my OK", their tick waits for mine (OK / Not yet).
 - **On it**: while something I put in Ongoing is open and I'm on that folder, my person's Today
   says so, the folder's tab and my name tag carry a live dot, and their phone hears it once.
-  What they add as urgent there reaches me at once.
+  What they add as urgent there reaches me at once. Only for what they can see: on an Only me
+  thing, or in a private folder, I'm on it quietly.
 - **What we each did**: what my person adds, and what they tick off, reaches my phone with its
   name ("Hila added to Shopping · Milk", "Hila did it · Call the plumber"). Several in a row
   arrive as one ("Hila added 3 to Shopping"); taken back with Undo right away, nothing is said.

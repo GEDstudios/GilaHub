@@ -9,7 +9,7 @@ vi.mock('../../src/app/runtime', () => ({
   enablePush: async () => 'on',
 }));
 
-import { afterTick, notifyAbout, wantsRequestAlert } from '../../src/app/notify';
+import { afterTick, notifyAbout, onItShared, wantsRequestAlert } from '../../src/app/notify';
 import type { Runtime } from '../../src/app/runtime';
 import { listNamed, pairedPhone } from './_helpers';
 
@@ -64,5 +64,26 @@ describe('request alerts (Member.requestAlerts, read by the sender)', () => {
     expect(wantsRequestAlert(hub, mine, 'guy')).toBe(false);
     const secret = hub.item(hub.addItem(todo.id, { title: 'Ring', visibility: 'private' }))!;
     expect(wantsRequestAlert(hub, secret, 'hila')).toBe(false);
+  });
+});
+
+describe('"on it" (Ongoing) is only said about what my partner can see', () => {
+  it('a shared task in Ongoing tells them; a private folder or an "Only me" task does not', async () => {
+    const { hub, todo } = await couple();
+    const on = (id: string) => {
+      hub.setOngoing(id, true);
+      return [hub.item(id)!];
+    };
+    expect(onItShared(hub, on(hub.addItem(todo.id, { title: 'Paint the hall' })))).toBe(true);
+    expect(onItShared(hub, on(hub.addItem(todo.id, { title: 'Ring', visibility: 'private' })))).toBe(false);
+    const mine = hub.createList({ name: 'Diary', visibility: 'private' });
+    expect(onItShared(hub, on(hub.addItem(mine, { title: 'Write' })))).toBe(false);
+    // A subtask under an "Only me" task is "Only me" too.
+    const secret = hub.addItem(todo.id, { title: 'Gift', visibility: 'private' });
+    expect(onItShared(hub, on(hub.addItem(todo.id, { title: 'Wrap it', parentId: secret })))).toBe(false);
+    // My partner's ongoing thing isn't mine to announce.
+    const theirs = hub.addItem(todo.id, { title: 'Bins' });
+    hub.store.mutate('item', theirs, { ongoingAt: Date.now(), ongoingBy: 'hila' });
+    expect(onItShared(hub, [hub.item(theirs)!])).toBe(false);
   });
 });

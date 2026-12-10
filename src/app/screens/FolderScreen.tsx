@@ -21,6 +21,7 @@ import { Photos, useAddPhoto } from '../components/Photos';
 import { ItemRow } from '../components/ItemRow';
 import { useHub, usePartnerHere, useRt } from '../context';
 import { notifyMembers } from '../runtime';
+import { onItShared } from '../notify';
 import { back, currentPath, href, navigate } from '../router';
 import { AutoTitle } from '../ui/AutoTitle';
 import { Sheet, useOverlays } from '../ui/overlays';
@@ -560,8 +561,11 @@ export function FolderScreen({ id }: { id: string }) {
   const { open: ongoingOpen, done: ongoingDone } = ongoingOf(v);
   // On it: something I put in Ongoing here (a task, or a subtask: that's in its task's own card)
   // is still open, and I'm looking at it.
-  const focus = [...ongoingOpen, ...v.steps.filter(isTodo)].some((i) => i.ongoingBy === hub.meId);
-  useOnIt(focus, id, list?.name ?? '');
+  const onNow = [...ongoingOpen, ...v.steps.filter(isTodo)];
+  const focus = onNow.some((i) => i.ongoingBy === hub.meId);
+  // My partner hears of it only for what they can see: in a private folder, or on an "Only me"
+  // thing, I'm on it quietly (no alert, no "on it" for their phone).
+  useOnIt(onItShared(hub, onNow), id, list?.name ?? '');
   const flash = usePartnerNews(v.open, focus);
   const partnerHere = usePartnerHere();
   const label = `Add to ${list?.name ?? 'folder'}`;
