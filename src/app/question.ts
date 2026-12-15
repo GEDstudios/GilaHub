@@ -23,7 +23,7 @@ export function answeredNote(hub: Hub, week: string, from: Member, to: Member): 
     from: from.id,
     face: faceOf(from),
     title: `${from.name} answered`,
-    body: theirs ? clip(said.text) : 'Answer this week’s question to see it',
+    body: theirs ? clip(said.text) : `Answer to reveal ${from.name}’s answer`,
     url: '/',
     tag: `a-${week}`,
   };

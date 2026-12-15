@@ -4,7 +4,7 @@ import { couple, person, sync } from './_helpers';
 
 describe('the bank', () => {
   it('is big, has no question twice, and every one reads about the other by name or about us', () => {
-    expect(QUESTIONS.length).toBeGreaterThanOrEqual(250);
+    expect(QUESTIONS.length).toBeGreaterThanOrEqual(330);
     expect(new Set(QUESTIONS).size).toBe(QUESTIONS.length);
     for (const q of QUESTIONS) {
       // No stray placeholders, and nothing that guesses at the other's pronouns.
@@ -20,6 +20,8 @@ describe('the bank', () => {
       'What’s your favourite memory of us from this year so far?',
       'If we swapped bodies for a day, what’s the first thing you’d do as {them}?',
     ]);
+    // …then guessing what the other would say, romantic, and this week.
+    expect(QUESTIONS.slice(4, 7)).toEqual(['What would {them} say is your best quality?', 'What’s the most attractive thing {them} does without noticing?', 'What was the best moment with {them} this week?']);
   });
 
   it('each of us reads it about the other', () => {
@@ -113,7 +115,7 @@ describe('answering', () => {
 describe('what we hear', () => {
   const W = '2026-12-13';
 
-  it('the week’s question on Sunday at each one’s time of day, only while unanswered', async () => {
+  it('the week’s question every day at each one’s time of day, until answered', async () => {
     const { desiredReminders } = await import('../../src/app/reminders');
     const { atLocal } = await import('../../src/core/dates');
     const { guy, hila } = await couple();
@@ -121,14 +123,21 @@ describe('what we hear', () => {
     sync(guy, hila);
     const now = atLocal('2026-12-13', '08:00');
     const qs = () => desiredReminders(guy, now).filter((r) => r.id.startsWith('q:'));
-    expect(qs().map((r) => r.id)).toEqual(['q:2026-12-13:guy', 'q:2026-12-13:hila', 'q:2026-12-20:guy', 'q:2026-12-20:hila', 'q:2026-12-27:guy', 'q:2026-12-27:hila']);
+    // Two weeks ahead, a day at a time, one each.
+    expect(qs()).toHaveLength(28);
+    expect(qs().slice(0, 4).map((r) => r.id)).toEqual(['q:2026-12-13:guy', 'q:2026-12-13:hila', 'q:2026-12-14:guy', 'q:2026-12-14:hila']);
+    expect(qs().find((r) => r.id === 'q:2026-12-20:guy')!.note.body).toBe(askAbout(QUESTIONS[1], 'Hila'));
     const hilas = qs().find((r) => r.id === 'q:2026-12-13:hila')!;
     expect(hilas).toMatchObject({ at: atLocal(W, '20:00'), members: ['hila'], scope: 'h' });
     expect(hilas.note).toMatchObject({ kind: 'question', title: 'Our question this week', body: askAbout(QUESTIONS[0], 'Guy') });
     expect(qs().find((r) => r.id === 'q:2026-12-13:guy')!.at).toBe(atLocal(W, '09:00'));
-    // Answered: not asked again. Turned off: not asked at all.
+    expect(qs().find((r) => r.id === 'q:2026-12-14:hila')!.note.title).toBe('Our question is waiting for you');
+    // Answered: not asked again that week (next week's still comes), and the other hears there's an answer waiting.
     guy.answerQuestion(W, 'Her laugh');
-    expect(qs().some((r) => r.id === 'q:2026-12-13:guy')).toBe(false);
+    expect(qs().some((r) => r.members.includes('guy') && r.id < 'q:2026-12-20')).toBe(false);
+    expect(qs().some((r) => r.id === 'q:2026-12-20:guy')).toBe(true);
+    expect(qs().find((r) => r.id === 'q:2026-12-14:hila')!.note.title).toBe('Answer to reveal Guy’s answer');
+    expect(qs().find((r) => r.id === 'q:2026-12-20:hila')!.note.title).toBe('Our question this week');
     guy.upsertMember('hila', { questionAlerts: false });
     expect(qs().some((r) => r.members.includes('hila'))).toBe(false);
   });
@@ -147,7 +156,7 @@ describe('what we hear', () => {
     sync(guy, hila);
     const me = guy.member('guy')!;
     const them = guy.member('hila')!;
-    expect(answeredNote(guy, W, them, me)).toMatchObject({ kind: 'answer', from: 'hila', title: 'Hila answered', body: 'Answer this week’s question to see it' });
+    expect(answeredNote(guy, W, them, me)).toMatchObject({ kind: 'answer', from: 'hila', title: 'Hila answered', body: 'Answer to reveal Hila’s answer' });
     guy.answerQuestion(W, 'Her laugh');
     expect(answeredNote(guy, W, them, me)?.body).toBe('Your terrible puns');
     expect(answeredNote(guy, '2026-12-20', them, me)).toBeNull();

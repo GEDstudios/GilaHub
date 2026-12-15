@@ -146,7 +146,7 @@ export function Notifications({ me, partner }: { me: Member; partner: Member | u
             <SwitchRow
               icon={G.question}
               title="Our question of the week"
-              sub={`On Sunday, and when ${partner.name} answers it`}
+              sub={`Every day until I’ve answered, and when ${partner.name} answers`}
               on={me.questionAlerts !== false}
               onChange={(on) => hub.upsertMember(me.id, { questionAlerts: on })}
               label="Question alerts"

@@ -143,10 +143,11 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   off, or keep them.
 - **Thanks** (♡) on what my person did; **done together this week** as one shared number.
 - **Our question of the week**: every Sunday one question for both of us, from a bank of a few
-  hundred taking turns between light, deep, remembering and plain silly, all about us; each of us
+  hundred taking turns between light, deep, remembering, plain silly, guessing what the other
+  would say, romantic, and how this week was, all about us; each of us
   reads it about the other by name ("What does Hila do that always makes you laugh?"). It's on
   Today: I write my answer right on its card (Enter sends, with Undo; a tap on it changes it).
-  My person's answer stays closed until mine is in ("Hila answered. Yours opens it."), then both
+  My person's answer stays closed until mine is in ("Answer to reveal Hila's answer"), then both
   show. Before either of us answers, ↻ gives us another one. Earlier weeks wait behind "The last
   n", where one I missed can still be answered.
 - **Ideas**: a shared list of wishes for the app itself, on a paper tag by the avatar.
@@ -163,9 +164,10 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
 - **On the phone**: the task's folder icon on its colour (my person's initial on theirs), the
   buttons that fit (Done · In an hour / Tomorrow · I'm on it · OK), and its card when opened
   out. Reminders due together arrive as one ("3 things today").
-- **Our question**: on Sunday, at my own time of day, the week's question comes to my phone
-  (not once I've answered it); when my person answers, I hear "Hila answered", with their words
-  if mine is already in, or "Answer this week's question to see it".
+- **Our question**: every day at my own time of day, from Sunday until I've answered it, the
+  week's question comes to my phone (after Sunday, "Answer to reveal Hila's answer" once they
+  have); when my person answers, I hear "Hila answered", with their words if mine is already in,
+  or "Answer to reveal Hila's answer".
 - Request alerts, on-it alerts, added-and-done alerts and our question can each be turned off. An app-icon
   count where supported.
 - Settings says what became of the last one on this device (showed, never arrived, turned away),

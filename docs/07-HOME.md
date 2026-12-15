@@ -52,9 +52,9 @@ The first two must be answered in two seconds, without scrolling, every time.
    colours, a tap on a day says who did what), what my person did since yesterday (open: a ♡
    each, or thank for all), what I asked of them (open: the rows).
 6. **Our question of the week**, a soft card in my person's colour: one question for both of us
-   (light, deep, remembering, random, in turn), each reading it about the other by name. I write
-   my answer right on the card; theirs shows only once mine is in ("Hila answered. Yours opens
-   it."). Then both, each edged in its writer's colour. Before either of us answers, ↻ asks for
+   (light, deep, remembering, random, guessing, romantic, this week, in turn), each reading it
+   about the other by name. I write my answer right on the card; theirs shows only once mine is
+   in ("Answer to reveal Hila's answer"). Then both, each edged in its writer's colour. Before either of us answers, ↻ asks for
    another one, for both. The weeks before wait behind "The last n".
 7. **Nothing empty draws.** A block with nothing to say is gone; the page gets shorter, not
    emptier.
@@ -81,7 +81,7 @@ Morning, Guy!                         (screen title, date under it)
  │ What does Hila do that always           ↻ │  the week's question, about my person
  │ makes you laugh?                          │
  │ ┌ Your answer ──────────────────── Send ┐ │  written right here; Enter sends
- │ (H) Hila answered. Yours opens it.        │  theirs, once mine is in
+ │ (H) Answer to reveal Hila's answer        │  theirs, once mine is in
  └───────────────────────────────────────────┘
  THE WEEK
   Fri  Sat  Sun  Mon  Tue  Wed  Thu            dates in serif, dots for how many

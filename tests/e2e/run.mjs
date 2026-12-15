@@ -1094,7 +1094,7 @@ try {
     await hila.getByRole('heading', { name: /Hila!/, level: 1 }).waitFor();
     const hq = hila.locator('.qcard').first();
     if (!/Guy/.test(await hq.locator('.qcard__q').innerText())) throw new Error('Hila’s question is not about Guy');
-    await hq.getByText('Guy answered. Yours opens it.').waitFor({ timeout: 15000 });
+    await hq.getByText('Answer to reveal Guy’s answer').waitFor({ timeout: 15000 });
     if (await hila.getByText('Her laugh at her own jokes').count()) throw new Error('Hila sees Guy’s answer before answering');
     // Answered: no other question this week.
     if (await hq.getByRole('button', { name: 'Another question' }).count()) throw new Error('the question can still be swapped once answered');

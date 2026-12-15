@@ -91,7 +91,7 @@ function WeekQuestion({ week, partner, swap }: { week: string; partner: Member; 
       ) : (
         <p className="qcard__wait">
           <Avatar member={partner} size="xs" />
-          <span>{theirs ? `${partner.name} answered. Yours opens it.` : mine ? `${partner.name} hasn’t answered yet.` : `${partner.name} sees yours after answering too.`}</span>
+          <span>{theirs ? `Answer to reveal ${partner.name}’s answer` : mine ? `${partner.name} hasn’t answered yet.` : `${partner.name} sees yours after answering too.`}</span>
         </p>
       )}
     </div>

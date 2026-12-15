@@ -3,7 +3,7 @@ import { addDays, atLocal, humanDate, today } from '../core/dates';
 import type { Item, List, Scope } from '../core/model';
 import { api } from '../core/session';
 import { isFlexible, nextDue } from '../smart/recurrence';
-import { askAbout, thisWeek } from '../smart/questions';
+import { askAbout, weekOf } from '../smart/questions';
 import { use24h } from './prefs';
 import { sealNote, type NotePayload, type Runtime } from './runtime';
 import { whenText } from './labels';
@@ -42,25 +42,35 @@ function reminderTime(item: Item, due: string, dayTime = DEFAULT_REMIND_AT): num
   return atLocal(due, item.dueTime || dayTime) - (item.remind ?? 0) * 60_000;
 }
 
-/** The week's question, on Sunday at each one's own time of day: this week's and the next two, for whoever hasn't answered. */
+/** How far ahead the daily question pushes are set: the next two weeks (opening the app sets more). */
+const QUESTION_DAYS = 14;
+
+/**
+ * The week's question, every day at each one's own time of day until they've answered it: on
+ * Sunday it's new; on the days after, it says so when the other has answered already ("Answer to
+ * reveal Hila's answer"). Set for the next two weeks, one person at a time.
+ */
 function weeklyQuestions(hub: Hub, now: number): ReminderSpec[] {
   const out: ReminderSpec[] = [];
   const members = hub.members();
   if (members.length < 2) return out;
-  const first = thisWeek(new Date(now));
-  for (const week of [first, addDays(first, 7), addDays(first, 14)]) {
+  const start = today(new Date(now));
+  for (let k = 0; k < QUESTION_DAYS; k++) {
+    const day = addDays(start, k);
+    const week = weekOf(day);
     for (const m of members) {
       const other = members.find((o) => o.id !== m.id);
       if (!other || m.questionAlerts === false || hub.answerOf(week, m.id)) continue;
-      const at = atLocal(week, dayTimeOf(hub, m.id));
+      const at = atLocal(day, dayTimeOf(hub, m.id));
       if (at < now - 60_000) continue;
+      const title = day === week ? 'Our question this week' : hub.answerOf(week, other.id) ? `Answer to reveal ${other.name}’s answer` : 'Our question is waiting for you';
       out.push({
-        id: `q:${week}:${m.id}`,
+        id: `q:${day}:${m.id}`,
         at,
         members: [m.id],
         scope: 'h',
         note: {
-          title: 'Our question this week',
+          title,
           body: askAbout(hub.weekQuestion(week), other.name),
           url: '/',
           tag: `q-${week}`,
