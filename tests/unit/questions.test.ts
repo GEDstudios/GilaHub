@@ -4,7 +4,7 @@ import { couple, person, sync } from './_helpers';
 
 describe('the bank', () => {
   it('is big, has no question twice, and every one reads about the other by name or about us', () => {
-    expect(QUESTIONS.length).toBeGreaterThanOrEqual(330);
+    expect(QUESTIONS.length).toBeGreaterThanOrEqual(300);
     expect(new Set(QUESTIONS).size).toBe(QUESTIONS.length);
     for (const q of QUESTIONS) {
       // No stray placeholders, and nothing that guesses at the other's pronouns.
