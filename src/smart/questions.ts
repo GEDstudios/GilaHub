@@ -4,7 +4,8 @@ import { addDays, diffDays, fromDateStr, toDateStr, type DateStr } from '../core
  * Our question of the week: one for both of us, the same on every device without anyone choosing
  * it. The week (Sunday to Saturday, the same for both of us whatever each one's calendar starts
  * on) picks it from the bank below, in an order that takes turns between the kinds (light, deep,
- * remembering, random, guessing, romantic, this week), so a deep one never follows a deep one.
+ * remembering, random, guessing, romantic, this week, plans), so a deep one never follows a
+ * deep one. Each asks something open: never "which of us…", whose answer we both know already.
  * `{them}` is the other one's name: each of us reads it about the other ("What does Hila do that
  * always makes you laugh?").
  *
@@ -22,7 +23,6 @@ const LIGHT = [
   'What’s a word or phrase of {them}’s that you’ve started saying too?',
   'What would {them}’s autobiography be called?',
   'What is {them} weirdly good at?',
-  'If you two had a cooking contest, who wins, and what’s the losing dish?',
   'What’s your favourite thing to do together on a lazy day?',
   'If {them} had a theme song for walking into a room, what would it be?',
   'What’s something small {them} does that makes your day better?',
@@ -49,9 +49,6 @@ const LIGHT = [
   'What would {them}’s dream job be if money didn’t matter?',
   'What’s the tiniest thing {them} has been most stubborn about?',
   'What’s something {them} taught you without meaning to?',
-  'Who’s the better driver? Be honest.',
-  'Which of us is more likely to cry at a film? Which film?',
-  'Who falls asleep first, and who takes the blanket?',
   'What’s your favourite way {them} says good morning?',
   'What’s a smell that reminds you of {them}?',
   'Rate {them}’s singing in the shower, out of ten. Explain the score.',
@@ -61,7 +58,6 @@ const LIGHT = [
   'Which game brings out {them}’s competitive side the most?',
   'If {them} were an ice cream flavour, which one?',
   'What’s our most-used inside joke?',
-  'Which of us is the planner, and which is the “let’s see”?',
   'If we opened a small shop together, what would it sell?',
   'If you wrote {them}’s dating profile, what would it say?',
   'What does {them}’s face do when concentrating?',
@@ -69,7 +65,6 @@ const LIGHT = [
   'What would a podcast with the two of us be called?',
   'What tiny thing about {them} would you miss most on a long trip?',
   'If {them} could only eat one food forever, what would it be?',
-  'Who’s the messier one, and in which room?',
   'What’s a hobby {them} should definitely try?',
   'Which season suits {them} best?',
   'What is {them} always right about, annoyingly?',
@@ -109,7 +104,7 @@ const DEEP = [
   'What do you admire in {them} that you’d like more of in yourself?',
   'When did you feel really proud to be with {them}?',
   'What from your childhood still shapes the way you love?',
-  'When you’re stressed, what helps most from {them}: words, space, a hug, or a hand with something?',
+  'When you’re stressed, what helps most from {them}?',
   'What’s an adventure you want us to have before we’re old?',
   'What are we best at, as a team?',
   'What would you like to be braver about this year?',
@@ -118,7 +113,7 @@ const DEEP = [
   'What has {them} helped you through that you still think about?',
   'Which of your values do you most want us to share?',
   'What’s a compliment you’d like to hear more often?',
-  'What makes you feel closest to {them}: talking, touch, time, help, or little gifts?',
+  'What makes you feel closest to {them}?',
   'What’s a question you’ve always wanted to ask {them}?',
   'What did you learn from your parents’ relationship that you want to keep, or leave behind?',
   'What do you need when you’re sad that you don’t usually say?',
@@ -222,15 +217,13 @@ const RANDOM = [
   'If our life were a sitcom, what would this week’s episode be called?',
   'If {them} could have any animal as a pet, no rules, what would it be?',
   'You get one superpower that only works on {them}. What is it?',
-  'If we ran a café, who bakes, who serves, and who eats the profits?',
-  'If we were a band, what’s our name, and who plays the drums?',
+  'If we were a band, what’s our name, and what’s our first song about?',
   'What would {them} name a boat?',
   'If {them} became a famous chef, what’s the signature dish?',
   'You can teleport to {them} for ten minutes once a day. When do you use it?',
   'If {them} were today’s weather forecast, what would it say?',
-  'We win a trip tomorrow, anywhere at all. Where are we going, and who packs?',
   'If {them} wrote a cookbook, what would chapter one be?',
-  'In the film about us, who plays {them}?',
+  'In the film about us, which actor plays {them}?',
   'If {them} were a kitchen appliance, which one?',
   'Which period of history would {them} do best in?',
   'You can give {them} one magical object. What is it?',
@@ -268,7 +261,6 @@ const RANDOM = [
   'If we were a pair of shoes, what kind?',
   'If {them} were a breakfast, which breakfast?',
   'If {them} were a bird, which bird, and why?',
-  'In our heist film, who’s the mastermind and who sets off the alarm?',
   'What would {them}’s TED talk be called?',
   'We’re both ninety, sitting outside. What are we arguing about?',
   'If {them} opened a museum, what would be in it?',
@@ -284,15 +276,13 @@ const GUESS = [
   'What do you think is on {them}’s mind most these days?',
   'What would {them} pick for a perfect Sunday?',
   'If {them} could change one thing about our home, what would it be?',
-  'Which of us would {them} say is funnier?',
   'What would {them} grab from the fridge at midnight?',
   'What do you think {them} would love for a birthday this year?',
   'What would {them} say is the best thing you cook?',
   'What do you think made {them} smile most this week?',
   'What would {them} say you’re secretly proud of?',
-  'How does {them} most like to be shown love: words, time, touch, help, or gifts?',
+  'How do you think {them} most likes to be shown love?',
   'Which of your friends would {them} say is most like you?',
-  'Beach or city: which would {them} pick for our next trip, and which would you?',
   'What would {them} say was our best year so far?',
   'What do you think {them} dreams of doing one day?',
   'What would {them} say is the most “you” thing you do?',
@@ -358,6 +348,34 @@ const WEEK = [
   'What’s one thing you’d like to leave behind with this week?',
 ];
 
+/** Plans: what's next for us. Open, and something can come of the answers. */
+const PLANS = [
+  'Where do you think our next vacation should be?',
+  'What’s something you’d like us to do together this year that we never have?',
+  'Which restaurant, café or place nearby should we try next?',
+  'What should we cook together next?',
+  'What’s a weekend away you’d love us to take, and when?',
+  'What would make our evenings at home better?',
+  'What’s a habit you’d like the two of us to start?',
+  'What should our next big goal together be?',
+  'Which friends would you like us to see more of?',
+  'What’s a show, book or film you’d like us to start together?',
+  'If we had a free month together, how would you spend it?',
+  'What’s one thing at home you’d like us to fix, change or make nicer?',
+  'Where would you like us to be living in five years?',
+  'What would you like us to save up for?',
+  'What’s a day trip we should take soon?',
+  'How would you like to celebrate your next birthday?',
+  'What’s a small change to our week that would give us more time together?',
+  'What’s an experience you’d like to give {them} one day?',
+  'What’s a place from your past you’d like to show {them}?',
+  'What’s something we could stop doing, to make room for something better?',
+  'Which concert, show or event should we go to next?',
+  'What would a perfect holiday at home look like for us?',
+  'What’s a project you’d like us to make or build together?',
+  'What should we do for our next anniversary?',
+];
+
 /** Take turns between the kinds, in the order given, until all are used. */
 function interleave(groups: string[][]): string[] {
   const out: string[] = [];
@@ -366,7 +384,7 @@ function interleave(groups: string[][]): string[] {
   return out;
 }
 
-export const QUESTIONS: readonly string[] = interleave([LIGHT, DEEP, MEMORY, RANDOM, GUESS, ROMANTIC, WEEK]);
+export const QUESTIONS: readonly string[] = interleave([LIGHT, DEEP, MEMORY, RANDOM, GUESS, ROMANTIC, WEEK, PLANS]);
 
 /** The first question week: this one is number 0. */
 const FIRST_WEEK = '2026-12-13';

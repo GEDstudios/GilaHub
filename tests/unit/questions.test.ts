@@ -10,6 +10,8 @@ describe('the bank', () => {
       // No stray placeholders, and nothing that guesses at the other's pronouns.
       expect(q.replace(/\{them\}/g, ''), q).not.toMatch(/[{}]/);
       expect(q, q).not.toMatch(/\b(he|she|him|her|his|hers)\b/i);
+      // Open, never "which of us…": a question we both know the answer to reveals nothing.
+      expect(q, q).not.toMatch(/\bwhich of us\b|^who’s\b|, who\b|\bwho (wins|packs)\b/i);
     }
   });
 
@@ -20,8 +22,8 @@ describe('the bank', () => {
       'What’s your favourite memory of us from this year so far?',
       'If we swapped bodies for a day, what’s the first thing you’d do as {them}?',
     ]);
-    // …then guessing what the other would say, romantic, and this week.
-    expect(QUESTIONS.slice(4, 7)).toEqual(['What would {them} say is your best quality?', 'What’s the most attractive thing {them} does without noticing?', 'What was the best moment with {them} this week?']);
+    // …then guessing what the other would say, romantic, this week, and plans.
+    expect(QUESTIONS.slice(4, 8)).toEqual(['What would {them} say is your best quality?', 'What’s the most attractive thing {them} does without noticing?', 'What was the best moment with {them} this week?', 'Where do you think our next vacation should be?']);
   });
 
   it('each of us reads it about the other', () => {

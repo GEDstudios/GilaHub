@@ -144,7 +144,8 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
 - **Thanks** (♡) on what my person did; **done together this week** as one shared number.
 - **Our question of the week**: every Sunday one question for both of us, from a bank of a few
   hundred taking turns between light, deep, remembering, plain silly, guessing what the other
-  would say, romantic, and how this week was, all about us; each of us
+  would say, romantic, how this week was, and plans for us ("Where do you think our next vacation
+  should be?"), all about us and all open (never "which of us…", whose answer we both know); each of us
   reads it about the other by name ("What does Hila do that always makes you laugh?"). It's on
   Today: I write my answer right on its card (Enter sends, with Undo; a tap on it changes it).
   My person's answer stays closed until mine is in ("Answer to reveal Hila's answer"), then both

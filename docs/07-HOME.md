@@ -52,7 +52,8 @@ The first two must be answered in two seconds, without scrolling, every time.
    colours, a tap on a day says who did what), what my person did since yesterday (open: a ♡
    each, or thank for all), what I asked of them (open: the rows).
 6. **Our question of the week**, a soft card in my person's colour: one question for both of us
-   (light, deep, remembering, random, guessing, romantic, this week, in turn), each reading it
+   (light, deep, remembering, random, guessing, romantic, this week, plans, in turn; always
+   open, never "which of us…"), each reading it
    about the other by name. I write my answer right on the card; theirs shows only once mine is
    in ("Answer to reveal Hila's answer"). Then both, each edged in its writer's colour. Before either of us answers, ↻ asks for
    another one, for both. The weeks before wait behind "The last n".
