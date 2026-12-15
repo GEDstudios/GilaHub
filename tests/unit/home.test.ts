@@ -43,7 +43,7 @@ describe('home layout', () => {
 
   it('shows the whole default page once paired', async () => {
     const { guy } = await couple();
-    expect(keys(visibleHome(guy))).toEqual(['today', 'quick', 'week', 'upcoming']);
+    expect(keys(visibleHome(guy))).toEqual(['today', 'question', 'quick', 'week', 'upcoming']);
     expect(slotTitle(guy, 'week')).toBe('Us');
   });
 
@@ -64,7 +64,7 @@ describe('home layout', () => {
     expect(out.filter((k) => k === 'week')).toHaveLength(1);
     expect(homeOf(hub).find((s) => s.key === 'week')!.on).toBe(true);
     // My order (week, then today) stands; the defaults I never stored go in after their predecessor.
-    expect(out).toEqual(['week', 'upcoming', 'today', 'quick']);
+    expect(out).toEqual(['week', 'upcoming', 'today', 'question', 'quick']);
   });
 
   it('drops a deleted or archived project, and keeps at most 3', async () => {
@@ -139,7 +139,7 @@ describe('home layout', () => {
       ],
     });
     // week follows its nearest known predecessor (upcoming).
-    expect(keys(homeOf(hub))).toEqual(['upcoming', 'today', 'quick', 'week']);
+    expect(keys(homeOf(hub))).toEqual(['upcoming', 'today', 'question', 'quick', 'week']);
   });
 
   it('keeps a hidden widget hidden', async () => {
@@ -155,9 +155,9 @@ describe('home layout', () => {
     const hub = await solo();
     hideHome(hub, 'week');
     hideHome(hub, 'quick');
-    // Visible: today, upcoming. Stored: today, quick(off), week(off), upcoming.
+    // Visible: today, upcoming. Stored: today, question (on, but not while solo), quick(off), week(off), upcoming.
     reorderHome(hub, ['upcoming', 'today']);
-    expect(keys(homeOf(hub))).toEqual(['upcoming', 'quick', 'week', 'today']);
+    expect(keys(homeOf(hub))).toEqual(['upcoming', 'question', 'quick', 'week', 'today']);
     expect(homeOf(hub).find((s) => s.key === 'week')!.on).toBe(false);
     expect(keys(visibleHome(hub))).toEqual(['upcoming', 'today']);
     // Not a permutation of what shows: ignored.
@@ -168,7 +168,7 @@ describe('home layout', () => {
   it('brings things back right after the last visible block', async () => {
     const { guy } = await couple();
     hideHome(guy, 'week');
-    expect(keys(visibleHome(guy))).toEqual(['today', 'quick', 'upcoming']);
+    expect(keys(visibleHome(guy))).toEqual(['today', 'question', 'quick', 'upcoming']);
     expect(showHome(guy, 'week')).toBe(true);
     expect(keys(visibleHome(guy)).at(-1)).toBe('week');
     expect(showHome(guy, 'nope')).toBe(false);
@@ -195,8 +195,8 @@ describe('home layout', () => {
     const phone = new Hub(guy.store, 'guy');
     hideHome(guy, 'upcoming');
     hideHome(guy, 'quick');
-    reorderHome(guy, ['week', 'today']);
-    expect(keys(visibleHome(phone))).toEqual(['week', 'today']);
+    reorderHome(guy, ['week', 'question', 'today']);
+    expect(keys(visibleHome(phone))).toEqual(['week', 'question', 'today']);
   });
 });
 

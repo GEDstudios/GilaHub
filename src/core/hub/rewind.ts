@@ -12,7 +12,7 @@ import { Hub, type Undo } from './base';
  * What going back touches: the things we made. Not who we are, nor how each of us set the app up
  * (`member`, `settings`): those are never what was lost, and a recovery code must not go back.
  */
-export const REWIND_TABLES = ['list', 'item', 'log', 'memory', 'store', 'idea', 'moment', 'tag', 'note', 'photo'] as const satisfies readonly Table[];
+export const REWIND_TABLES = ['list', 'item', 'log', 'memory', 'store', 'idea', 'moment', 'tag', 'note', 'photo', 'answer'] as const satisfies readonly Table[];
 
 export interface RewindEntry {
   t: Table;

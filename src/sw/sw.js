@@ -187,14 +187,16 @@ function linesOf(g, text, width, max) {
  * the app. A task is its card in its folder's colour (my person's, when it's from them): its
  * tick ring, its name in the serif, and under it its folder's mark with when and where; a line
  * over the name says what my person did ("Hila asks", "Hila added to Shopping"). A note is a
- * sticky with its words.
+ * sticky with its words; the week's question, and my person's answer to it, the same on their colour.
  * Hebrew reads from the right. Nothing drawable (no canvas, no fonts): no picture, and the
  * notification is as it was.
  */
 async function card(note, fallbackGlyph) {
   const kind = note.kind;
   const task = itemUrl(note.url) && (kind === 'reminder' || kind === 'ask' || kind === 'did' || kind === 'back' || kind === 'added' || !kind);
-  if ((!task && kind !== 'note' && kind !== 'test') || typeof OffscreenCanvas === 'undefined') return null;
+  // The week's question, and my person's answer to it, are words on paper, as a note is.
+  const paper = kind === 'note' || kind === 'question' || kind === 'answer';
+  if ((!task && !paper && kind !== 'test') || typeof OffscreenCanvas === 'undefined') return null;
   if (!(await loadFonts())) return null;
   const W = 1080;
   const H = 540;
@@ -202,8 +204,8 @@ async function card(note, fallbackGlyph) {
   const INK = '#0a0a04';
   const cv = new OffscreenCanvas(W, H);
   const g = cv.getContext('2d');
-  const sticky = kind === 'note';
-  g.fillStyle = sticky ? HEX.lemon : hexOf(note.face && note.face.c);
+  const sticky = paper;
+  g.fillStyle = kind === 'note' ? HEX.lemon : hexOf(note.face && note.face.c);
   g.fillRect(0, 0, W, H);
 
   // From my person, the bold line is who and what, and the task is the text; a reminder (or a
@@ -373,7 +375,7 @@ async function tile(face, fallback) {
 }
 
 /** Each kind's small mark for the status bar (public/icons/b-*.png). */
-const KINDS = ['reminder', 'urgent', 'ask', 'did', 'back', 'note', 'onit', 'brief', 'added'];
+const KINDS = ['reminder', 'urgent', 'ask', 'did', 'back', 'note', 'onit', 'brief', 'added', 'question', 'answer'];
 
 function kindOf(note) {
   if (note.kind === 'urgent' || (note.kind === 'reminder' && (note.title || '').startsWith('⚡'))) return 'urgent';
@@ -396,7 +398,7 @@ function actionsOf(note) {
       { action: 'done', title: '✓ Done' },
     ];
   if (note.kind === 'did') return note.ok ? [{ action: 'ok', title: '✓ OK' }] : [];
-  if (note.kind === 'back' || note.kind === 'onit' || note.kind === 'urgent' || note.kind === 'note' || note.kind === 'added') return [];
+  if (note.kind === 'back' || note.kind === 'onit' || note.kind === 'urgent' || note.kind === 'note' || note.kind === 'added' || note.kind === 'question' || note.kind === 'answer') return [];
   return [
     { action: 'done', title: '✓ Done' },
     { action: 'later', title: note.later === 'hour' ? 'In an hour' : 'Tomorrow' },

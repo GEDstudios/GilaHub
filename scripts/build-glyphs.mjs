@@ -44,7 +44,7 @@ const MAP = {
   vibrate: ['vibrate', 'duo'], browser: ['browser', 'duo'], task: ['check-circle', 'duo'], shows: ['stack-plus', 'duo'],
   // our own: a task's subtask (an elbow down into a row), drawn on the same grid
   subtask: ['custom', ['M196,168L156,128L156,208Z', 'M52,48A8,8,0,0,1,68,48V128A32,32,0,0,0,100,160H196A8,8,0,0,1,196,176H100A48,48,0,0,1,52,128ZM161.66,122.34L201.66,162.34A8,8,0,0,1,190.34,173.66L150.34,133.66A8,8,0,0,1,161.66,122.34ZM150.34,202.34L190.34,162.34A8,8,0,0,1,201.66,173.66L161.66,213.66A8,8,0,0,1,150.34,202.34Z']], 'user-plus': ['user-plus', 'duo'], badge: ['notification', 'duo'],
-  lightbulb: ['lightbulb', 'duo'], image: ['image', 'duo'], scribble: ['scribble-loop', 'duo'],
+  chats: ['chats-circle', 'duo'], lightbulb: ['lightbulb', 'duo'], image: ['image', 'duo'], scribble: ['scribble-loop', 'duo'],
   // cursors (a computer's mouse): drawn in my colour, ui/cursors.ts
   'cursor-arrow': ['cursor', 'duo'], 'hand-pointing': ['hand-pointing', 'duo'], 'hand-grabbing': ['hand-grabbing', 'duo'], 'cursor-rotate': ['arrow-clockwise', 'duo'], 'cursor-scale': ['arrows-out-simple', 'duo'],
   // projects

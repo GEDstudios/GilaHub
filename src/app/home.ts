@@ -10,6 +10,7 @@ import { openCount, type TodayView } from './views';
 import { listIdOf, listKey } from '../core/keys';
 import { G } from './ui/glyphs';
 import { howMany } from './labels';
+import { thisWeek } from '../smart/questions';
 
 /**
  * My Today page: a fixed summary, then widgets in my order. Only order and on/off are mine
@@ -19,10 +20,12 @@ import { howMany } from './labels';
  */
 export const MAX_HOME_FOLDERS = 3;
 
-type WidgetKey = 'today' | 'quick' | 'upcoming' | 'week';
+type WidgetKey = 'today' | 'question' | 'quick' | 'upcoming' | 'week';
 
 export const DEFAULT_HOME: readonly HomeSlot[] = [
   { key: 'today', on: true },
+  // Our question of the week: right after the day's things, to answer while it's fresh.
+  { key: 'question', on: true },
   { key: 'quick', on: true },
   { key: 'week', on: true },
   // The next days at the bottom: today's things come first.
@@ -37,6 +40,7 @@ interface WidgetDef {
 export const WIDGETS: Record<WidgetKey, WidgetDef> = {
   // Today holds what my person asked of me too (docs/07-HOME.md): one list of things to do.
   today: { title: () => 'Today', icon: G.today },
+  question: { title: () => 'Our question', icon: G.question },
   quick: { title: () => 'Highlights', icon: G.highlight },
   upcoming: { title: () => 'The week', icon: G.date },
   week: { title: (hub) => (hub.partner() ? 'Us' : 'Your week'), icon: G.ours },
@@ -95,9 +99,10 @@ export function homeOf(hub: Hub): HomeSlot[] {
   return out;
 }
 
-/** What Today draws, in order: what's on. */
+/** What Today draws, in order: what's on (our question once there are two of us). */
 export function visibleHome(hub: Hub): HomeSlot[] {
-  return homeOf(hub).filter((s) => s.on);
+  const two = !!hub.partner();
+  return homeOf(hub).filter((s) => s.on && (two || s.key !== 'question'));
 }
 
 /** Widgets I could bring back (the tray), in their stored order. */
@@ -277,6 +282,13 @@ export function homePreview(key: string, hub: Hub, v: TodayView): { text: string
     case 'week': {
       const { week } = weekCounts(hub);
       return join([week > 0 && `${week} done`, v.recent.length > 0 && `${p} did ${v.recent.length} since yesterday`], 'How the week went');
+    }
+    case 'question': {
+      if (!hub.partner()) return { text: 'A question a week for the two of you, once your person joins', empty: true };
+      const week = thisWeek();
+      const mine = hub.answerOf(week, hub.meId);
+      const theirs = hub.answerOf(week, hub.partner()?.id);
+      return join([hub.weekQuestionForMe(week), mine ? (theirs ? 'You both answered' : 'You answered') : theirs ? `${p} answered` : false], '');
     }
     case 'quick': {
       const n = highlights(hub).length;

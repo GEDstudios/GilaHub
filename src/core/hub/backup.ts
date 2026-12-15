@@ -7,7 +7,7 @@ import { Hub } from './base';
 /** A backup file: what it holds, and bringing one back in. */
 
 /** Every table a backup carries (and a restore reads): all of them. A new table goes here too. */
-export const BACKUP_TABLES = ['member', 'list', 'item', 'log', 'memory', 'store', 'settings', 'idea', 'moment', 'tag', 'note', 'photo'] as const satisfies readonly Table[];
+export const BACKUP_TABLES = ['member', 'list', 'item', 'log', 'memory', 'store', 'settings', 'idea', 'moment', 'tag', 'note', 'photo', 'answer'] as const satisfies readonly Table[];
 
 declare module './base' {
   interface Hub {
@@ -145,6 +145,11 @@ Hub.prototype.importBackup = function (this: Hub, data: BackupData, opts: { me?:
     for (const idea of data.idea ?? []) put('idea', fix(idea), 'h');
     for (const m of data.moment ?? []) put('moment', fix(m), 'h');
     for (const t of data.tag ?? []) put('tag', fix(t), 'h');
+    // An answer's id is its week and who wrote it: under the new household, the new who.
+    for (const raw of data.answer ?? []) {
+      const a = fix(raw);
+      if (typeof a.week === 'string' && typeof a.by === 'string') put('answer', { ...a, id: `${a.week}.${a.by}` }, 'h');
+    }
     for (const raw of data.note ?? []) {
       const note = fix(raw);
       put('note', { ...note, place: placeOf(note.place) }, 'h');

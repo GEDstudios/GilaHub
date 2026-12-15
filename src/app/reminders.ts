@@ -1,12 +1,13 @@
 import type { Hub } from '../core/hub';
-import { atLocal, humanDate, today } from '../core/dates';
+import { addDays, atLocal, humanDate, today } from '../core/dates';
 import type { Item, List, Scope } from '../core/model';
 import { api } from '../core/session';
 import { isFlexible, nextDue } from '../smart/recurrence';
+import { askAbout, thisWeek } from '../smart/questions';
 import { use24h } from './prefs';
 import { sealNote, type NotePayload, type Runtime } from './runtime';
 import { whenText } from './labels';
-import { G_TEXT } from './ui/glyphs';
+import { G, G_TEXT } from './ui/glyphs';
 
 interface ReminderSpec {
   id: string;
@@ -41,8 +42,39 @@ function reminderTime(item: Item, due: string, dayTime = DEFAULT_REMIND_AT): num
   return atLocal(due, item.dueTime || dayTime) - (item.remind ?? 0) * 60_000;
 }
 
-export function desiredReminders(hub: Hub, now = Date.now()): ReminderSpec[] {
+/** The week's question, on Sunday at each one's own time of day: this week's and the next two, for whoever hasn't answered. */
+function weeklyQuestions(hub: Hub, now: number): ReminderSpec[] {
   const out: ReminderSpec[] = [];
+  const members = hub.members();
+  if (members.length < 2) return out;
+  const first = thisWeek(new Date(now));
+  for (const week of [first, addDays(first, 7), addDays(first, 14)]) {
+    for (const m of members) {
+      const other = members.find((o) => o.id !== m.id);
+      if (!other || m.questionAlerts === false || hub.answerOf(week, m.id)) continue;
+      const at = atLocal(week, dayTimeOf(hub, m.id));
+      if (at < now - 60_000) continue;
+      out.push({
+        id: `q:${week}:${m.id}`,
+        at,
+        members: [m.id],
+        scope: 'h',
+        note: {
+          title: 'Our question this week',
+          body: askAbout(hub.weekQuestion(week), other.name),
+          url: '/',
+          tag: `q-${week}`,
+          kind: 'question',
+          face: { c: other.color, i: `i:${G.question}` },
+        },
+      });
+    }
+  }
+  return out;
+}
+
+export function desiredReminders(hub: Hub, now = Date.now()): ReminderSpec[] {
+  const out: ReminderSpec[] = weeklyQuestions(hub, now);
   const lists = new Map<string, List>(hub.lists().map((l) => [l.id, l]));
   for (const item of hub.store.all('item')) {
     if (item.remind === null || item.remind === undefined || !item.due || item.done || item.paused || item.archived) continue;

@@ -353,9 +353,10 @@ export async function disablePush(rt: Runtime): Promise<void> {
  * What a notification is about, so the phone and the app can each show it as that thing:
  * a reminder of a task, my person asking, having done it (or sending it back), a note left for
  * me, them being on a folder now, something urgent added while I'm on one, something they added
- * (what they ticked off is a `did`, as when I'd asked for it).
+ * (what they ticked off is a `did`, as when I'd asked for it), the week's question, and their
+ * answer to it.
  */
-type NoteKind = 'reminder' | 'ask' | 'did' | 'back' | 'note' | 'onit' | 'urgent' | 'added' | 'test';
+type NoteKind = 'reminder' | 'ask' | 'did' | 'back' | 'note' | 'onit' | 'urgent' | 'added' | 'question' | 'answer' | 'test';
 
 export interface NotePayload {
   title: string;

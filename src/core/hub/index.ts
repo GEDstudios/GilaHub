@@ -14,6 +14,7 @@ export * from './tags';
 export * from './migrations';
 export * from './notes';
 export * from './ideas';
+export * from './questions';
 export * from './photos';
 export * from './backup';
 export * from './rewind';

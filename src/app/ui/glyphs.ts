@@ -20,6 +20,8 @@ export const G = {
   /** Ongoing: being done now (a task swiped right; "on it" and its alerts). */
   ongoing: 'play-circle',
   idea: 'lightbulb',
+  /** Our question of the week, and our answers. */
+  question: 'chats',
   device: 'device',
   /** The keyboard's shortcuts. */
   keys: 'keyboard',

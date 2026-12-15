@@ -7,7 +7,7 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
 
 - **Onboarding**: name and colour, then the folders to start with. No account.
 - **Today**: the day's card (how many things, what's next, done/all), then blocks in my order:
-  Today (with what's left from earlier), Highlights (starred tasks and folders), Us (what my
+  Today (with what's left from earlier), Our question (once there are two of us), Highlights (starred tasks and folders), Us (what my
   person asked, what I asked, done together this week), The week, Coming up, and any folders or
   saved filters I added. **Edit Today** arranges, hides and brings back. Ours ↔ Mine narrows it.
   A saved filter (a filtered list) is one card of rows, each saying what it's set to: folder (and
@@ -142,6 +142,13 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
 - **Sticky notes** left for my person on any screen (words, a photo, a drawing); they peel them
   off, or keep them.
 - **Thanks** (♡) on what my person did; **done together this week** as one shared number.
+- **Our question of the week**: every Sunday one question for both of us, from a bank of a few
+  hundred taking turns between light, deep, remembering and plain silly, all about us; each of us
+  reads it about the other by name ("What does Hila do that always makes you laugh?"). It's on
+  Today: I write my answer right on its card (Enter sends, with Undo; a tap on it changes it).
+  My person's answer stays closed until mine is in ("Hila answered. Yours opens it."), then both
+  show. Before either of us answers, ↻ gives us another one. Earlier weeks wait behind "The last
+  n", where one I missed can still be answered.
 - **Ideas**: a shared list of wishes for the app itself, on a paper tag by the avatar.
 - **Live cursors**: on a computer, the pointer is our name tag.
 
@@ -156,7 +163,10 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
 - **On the phone**: the task's folder icon on its colour (my person's initial on theirs), the
   buttons that fit (Done · In an hour / Tomorrow · I'm on it · OK), and its card when opened
   out. Reminders due together arrive as one ("3 things today").
-- Request alerts, on-it alerts and added-and-done alerts can each be turned off. An app-icon
+- **Our question**: on Sunday, at my own time of day, the week's question comes to my phone
+  (not once I've answered it); when my person answers, I hear "Hila answered", with their words
+  if mine is already in, or "Answer this week's question to see it".
+- Request alerts, on-it alerts, added-and-done alerts and our question can each be turned off. An app-icon
   count where supported.
 - Settings says what became of the last one on this device (showed, never arrived, turned away),
   and can send a test.

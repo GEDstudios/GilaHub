@@ -8,6 +8,7 @@ import { SavedListWidget } from '../components/SavedList';
 import { HomeNotices, InviteCard, FolderWidget, HighlightsView } from '../components/HomeWidgets';
 import { DayCard, TodayList, UsTile, WeekStrip } from '../components/Home';
 import { QuickAddSheet } from '../components/QuickAddSheet';
+import { QuestionCard } from '../components/Question';
 import { SyncBadge } from '../components/SyncBadge';
 import { TodayArrange } from '../components/TodayArrange';
 import { useHub } from '../context';
@@ -36,8 +37,8 @@ function greeting(): string {
   return 'Evening';
 }
 
-/** On a computer, the looking (the week, us) sits beside the doing. */
-const SIDE = new Set(['upcoming', 'week']);
+/** On a computer, the looking (our question, the week, us) sits beside the doing. */
+const SIDE = new Set(['question', 'upcoming', 'week']);
 
 /** Today with a filter on: only what passes, everywhere on the page (the counts follow). */
 function filterToday(v: TodayView, keep: (i: Item) => boolean): TodayView {
@@ -131,6 +132,8 @@ export function Today() {
       case 'today':
         // What my person asked waits in Us's cards; with Us hidden, folded under the list.
         return <TodayList key={key} v={v} day={ref} settle={settle} asksHere={!slots.some((x) => x.key === 'week')} />;
+      case 'question':
+        return <QuestionCard key={key} />;
       case 'quick':
         return <HighlightsView key={key} settle={settle} />;
       case 'upcoming':
@@ -194,7 +197,7 @@ export function Today() {
               {slots.length ? null : <p className="hint homehint">Your Today is clear. Bring things back any time.</p>}
               {editLink}
             </div>
-            <aside className="home__side" aria-label="The week, and us">
+            <aside className="home__side" aria-label="Our question, the week, and us">
               {slots.filter((s) => SIDE.has(s.key)).map((s) => block(s.key))}
               <InviteCard />
             </aside>

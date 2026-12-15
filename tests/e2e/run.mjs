@@ -519,7 +519,7 @@ try {
   });
 
   // ---------- Today, arranged
-  await check('Today: Guy hides Highlights and The week, and moves Us up; it sticks after a reload', async () => {
+  await check('Today: Guy hides Highlights, Our question and The week, and moves Us up; it sticks after a reload', async () => {
     await guy.goto(`${url}/`);
     await guy.getByRole('heading', { name: /Guy!/, level: 1 }).waitFor();
     await guy.waitForTimeout(1000);
@@ -531,13 +531,15 @@ try {
     await shot(guy, '15-edit-today');
     const rows = () => guy.locator('.homecards .homecard:not(.is-lifted) .homecard__title').allInnerTexts();
     const before = await rows();
-    if (before.join() !== 'Today,Highlights,Us,The week') throw new Error(`unexpected slots: ${before.join(', ')}`);
+    if (before.join() !== 'Today,Our question,Highlights,Us,The week') throw new Error(`unexpected slots: ${before.join(', ')}`);
     await guy.getByRole('button', { name: 'Hide Highlights' }).click();
     await waitFor(async () => !(await rows()).includes('Highlights'), 3000, 'Highlights hidden');
     await guy.getByRole('button', { name: 'Hide The week' }).click();
     await waitFor(async () => !(await rows()).includes('The week'), 3000, 'The week hidden');
     await guy.locator('.homeghost', { hasText: 'The week' }).waitFor({ timeout: 3000 });
-    // Keyboard reorder from the grip: pick up, up twice, drop.
+    await guy.getByRole('button', { name: 'Hide Our question' }).click();
+    await waitFor(async () => !(await rows()).includes('Our question'), 3000, 'Our question hidden');
+    // Keyboard reorder from the grip: pick up, up, drop.
     await guy.getByRole('button', { name: 'Move Us' }).focus();
     for (const key of ['Space', 'ArrowUp', 'Space']) {
       await guy.keyboard.press(key);
@@ -550,7 +552,7 @@ try {
     await guy.getByRole('heading', { name: /Guy!/, level: 1 }).waitFor();
     await guy.waitForTimeout(1000);
     const titles = await guy.locator('.home h2.section__title').allInnerTexts();
-    if (titles.some((t) => t.startsWith('The week'))) throw new Error('The week is back after a reload');
+    if (titles.some((t) => t.startsWith('The week') || t.startsWith('Our question'))) throw new Error('a hidden block is back after a reload');
     const us = titles.findIndex((t) => t.startsWith('Us'));
     const today = titles.findIndex((t) => t.startsWith('Today'));
     if (us < 0 || today < 0 || us > today) throw new Error(`order after reload: ${titles.join(' | ')}`);
@@ -571,7 +573,7 @@ try {
     await guy.getByRole('button', { name: 'Back to the default' }).click();
     await guy.getByText('Today is back to the default').waitFor({ timeout: 3000 });
     const slots = await guy.locator('.homecards .homecard:not(.is-lifted) .homecard__title').allInnerTexts();
-    if (slots.join() !== 'Today,Highlights,Us,The week') throw new Error(`after reset: ${slots.join(', ')}`);
+    if (slots.join() !== 'Today,Our question,Highlights,Us,The week') throw new Error(`after reset: ${slots.join(', ')}`);
     await guy.getByRole('button', { name: 'Done', exact: true }).click();
     // (The mode takes its step back out of the history: let it, before the next check loads a page.)
     await guy.locator('.home--editing').waitFor({ state: 'detached', timeout: 3000 });
@@ -1065,6 +1067,59 @@ try {
     await waitFor(async () => (await card.getByRole('checkbox', { name: /Book the vet/ }).getAttribute('aria-checked')) === 'true', 10000, 'the card to show it ticked');
     await guy.waitForTimeout(600);
     await shot(guy, '34c-arrival-did');
+  });
+
+  await check('Our question: Guy answers on Today; Hila hears it, sees only that he did, answers, and then both read both', async () => {
+    const answerPush = (p) => p.waitForRequest((r) => /\/api\/h\/[^/]+\/notify$/.test(r.url()) && String(r.postDataJSON()?.topic).startsWith('a-'), { timeout: 20000 });
+    await guy.goto(`${url}/`);
+    await guy.getByRole('heading', { name: /Guy!/, level: 1 }).waitFor();
+    const gq = guy.locator('.qcard').first();
+    await gq.waitFor({ timeout: 5000 });
+    // Each reads it about the other, by name.
+    const asked = await gq.locator('.qcard__q').innerText();
+    if (!/Hila/.test(asked)) throw new Error(`Guy's question is not about Hila: ${asked}`);
+    await gq.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await shot(guy, '35-question');
+    const pushed = answerPush(guy);
+    await gq.getByLabel('Your answer').fill('Her laugh at her own jokes');
+    await gq.getByLabel('Your answer').press('Enter');
+    await guy.getByText('Sent to Hila').waitFor({ timeout: 3000 });
+    await gq.locator('.qsaid--mine', { hasText: 'Her laugh at her own jokes' }).waitFor({ timeout: 3000 });
+    // Once Undo has had its moment: to Hila alone, sealed.
+    const body = (await pushed).postDataJSON();
+    if (body.members.length !== 1 || body.members[0] !== (await memberOf(hila))) throw new Error(`answer pushed to ${body.members}`);
+    if (/laugh/i.test(body.payload) || JSON.parse(body.payload).k !== 'h') throw new Error('the answer push is not sealed');
+
+    await hila.goto(`${url}/`);
+    await hila.getByRole('heading', { name: /Hila!/, level: 1 }).waitFor();
+    const hq = hila.locator('.qcard').first();
+    if (!/Guy/.test(await hq.locator('.qcard__q').innerText())) throw new Error('Hila’s question is not about Guy');
+    await hq.getByText('Guy answered. Yours opens it.').waitFor({ timeout: 15000 });
+    if (await hila.getByText('Her laugh at her own jokes').count()) throw new Error('Hila sees Guy’s answer before answering');
+    // Answered: no other question this week.
+    if (await hq.getByRole('button', { name: 'Another question' }).count()) throw new Error('the question can still be swapped once answered');
+    await hq.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await shot(hila, '35b-question-waiting');
+    const told = answerPush(hila);
+    await hq.getByLabel('Your answer').fill('The way he hums when cooking');
+    await hq.getByRole('button', { name: 'Send' }).click();
+    await hq.locator('.qsaid', { hasText: 'Her laugh at her own jokes' }).waitFor({ timeout: 3000 });
+    await hq.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await shot(hila, '35c-question-both');
+    if ((await told).postDataJSON().members[0] !== (await memberOf(guy))) throw new Error('Hila’s answer was not pushed to Guy');
+    await gq.locator('.qsaid', { hasText: 'The way he hums when cooking' }).waitFor({ timeout: 15000 });
+    // Mine changes with a tap.
+    await gq.locator('.qsaid--mine').click();
+    await gq.getByLabel('Your answer').fill('Her laugh, always');
+    await gq.getByLabel('Your answer').press('Enter');
+    await guy.getByText('Answer changed').waitFor({ timeout: 3000 });
+    await hq.locator('.qsaid', { hasText: 'Her laugh, always' }).waitFor({ timeout: 15000 });
+    // On a computer it sits beside the doing, with the week and Us.
+    await guy.setViewportSize({ width: 1280, height: 900 });
+    await guy.waitForTimeout(600);
+    await shot(guy, '35d-question-wide');
+    await guy.setViewportSize({ width: 390, height: 844 });
+    await guy.waitForTimeout(300);
   });
 
   await check('Notes stay out of the way while Today is being edited', async () => {

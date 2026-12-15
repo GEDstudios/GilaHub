@@ -6,6 +6,7 @@ import { navigate } from '../router';
 import type { NotePayload } from '../runtime';
 import { usePutOff, useTick } from '../tick';
 import { placeUrl } from './Notes';
+import { answeredNote } from '../question';
 import { haptic } from '../ui/haptics';
 import { Icon, type IconName } from '../ui/Icon';
 import { Glyph, showsGlyph } from '../ui/FolderMark';
@@ -51,7 +52,7 @@ let seq = 1;
 const { tell: emit, watch } = watchers();
 
 /** The few notes each kind arrives with. */
-const VOICE: Partial<Record<NonNullable<Arrival['kind']>, SoundKind>> = { ask: 'ask', did: 'did', back: 'back', note: 'note', onit: 'onit', urgent: 'urgent', added: 'added' };
+const VOICE: Partial<Record<NonNullable<Arrival['kind']>, SoundKind>> = { ask: 'ask', did: 'did', back: 'back', note: 'note', onit: 'onit', urgent: 'urgent', added: 'added', answer: 'note' };
 const voiceOf = (a: Arrival): SoundKind => (a.kind && VOICE[a.kind]) || (a.title.startsWith('⚡') ? 'urgent' : 'notify');
 
 export function announce(a: Arrival): void {
@@ -71,7 +72,7 @@ function dismiss(id: number) {
 /** "/i/abc" → "abc": a thing to do. */
 const itemOf = (url?: string) => (url ? /^\/i\/([A-Za-z0-9]+)$/.exec(url)?.[1] : undefined);
 
-const MARK: Partial<Record<NonNullable<Arrival['kind']>, IconName>> = { onit: G.ongoing, urgent: G.urgent, brief: G.today, added: G.add, did: G.done };
+const MARK: Partial<Record<NonNullable<Arrival['kind']>, IconName>> = { onit: G.ongoing, urgent: G.urgent, brief: G.today, added: G.add, did: G.done, question: G.question };
 
 /** How long it stays when left alone, and how far up a flick sends it away. */
 const STAY_MS = 7000;
@@ -266,8 +267,9 @@ function Later({ item, hub, run, onDone }: { item: Item; hub: Hub; run: (item: I
 }
 
 /**
- * Watch what sync brings in: a note my person just left me, or something they just asked me.
- * Only what arrives while the app is open (not what was there when it opened).
+ * Watch what sync brings in: a note my person just left me, something they just asked me, their
+ * answer to the week's question. Only what arrives while the app is open (not what was there
+ * when it opened).
  */
 export function useArrivalWatch(hub: Hub): void {
   useEffect(() => {
@@ -285,6 +287,13 @@ export function useArrivalWatch(hub: Hub): void {
         if (seen.has(`ask:${i.id}`) || i.done || i.requestedBy !== partner.id || i.assignee !== hub.meId) continue;
         seen.add(`ask:${i.id}`);
         if ((i.createdAt ?? 0) > since && sawItHappen(i.createdAt ?? 0)) announce({ kind: 'ask', from: partner.id, title: `${partner.name} asks`, body: i.title, url: `/i/${i.id}` });
+      }
+      const me = hub.me();
+      for (const a of hub.store.all('answer')) {
+        if (a.by !== partner.id || !a.text || seen.has(`answer:${a.id}`)) continue;
+        seen.add(`answer:${a.id}`);
+        const note = me && a.at > since && sawItHappen(a.at) ? answeredNote(hub, a.week, partner, me) : null;
+        if (note) announce(note);
       }
     };
     look();

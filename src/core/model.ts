@@ -5,7 +5,7 @@
  * Lists hold items; items nest infinitely through `parentId`.
  */
 
-export type Table = 'member' | 'list' | 'item' | 'log' | 'memory' | 'store' | 'settings' | 'idea' | 'moment' | 'note' | 'tag' | 'photo';
+export type Table = 'member' | 'list' | 'item' | 'log' | 'memory' | 'store' | 'settings' | 'idea' | 'moment' | 'note' | 'tag' | 'photo' | 'answer';
 
 /** Encryption scope: 'h' = household key (both partners), 'p:<memberId>' = personal key. */
 export type Scope = 'h' | `p:${string}`;
@@ -69,6 +69,8 @@ export interface Member {
   requestAlerts?: boolean;
   /** Wants a push when the partner adds something or ticks something off, with its name (default on). The sender reads it. */
   activityAlerts?: boolean;
+  /** Wants the week's question on the phone, and a push when the partner answers it (default on). */
+  questionAlerts?: boolean;
   /** My bottom bar, between Today and Folders, in order, no practical limit: 'shop', 'chores', 'search' or 'l:<listId>'. */
   tabs?: string[];
   /**
@@ -291,6 +293,8 @@ interface Settings {
   /** Our aisles, in walking order, with our names and our own aisles (unset = the defaults). */
   groceryAisles?: AisleConf[];
   homeAisles?: AisleConf[];
+  /** "Another one" on the week's question, before either of us answered: "<week>:<how many>". Only this week's counts. */
+  questionSwap?: string | null;
 }
 
 /** One aisle as we arranged it: a built-in category id or our own ("c:…"), maybe renamed. */
@@ -436,6 +440,25 @@ export interface Photo {
   deleted?: boolean;
 }
 
+/**
+ * One of us answering the week's question (smart/questions.ts). Id "<week>.<member>", so each of
+ * my devices writes the same one. Household scope: the other's answer shows only to whoever has
+ * answered too (the app keeps it hidden until then).
+ */
+export interface Answer {
+  id: string;
+  /** The week's Sunday, "YYYY-MM-DD". */
+  week: string;
+  by: string;
+  /** The question as it was asked, with {them} for the other's name: the week keeps it whatever the bank becomes. */
+  question: string;
+  text: string;
+  /** First answered. */
+  at: number;
+  editedAt?: number | null;
+  deleted?: boolean;
+}
+
 /** A folder's task template: what a new task added there starts with. */
 export interface TaskTemplate {
   assignee?: Assignee | null;
@@ -472,6 +495,7 @@ export interface TableTypes {
   note: Note;
   tag: Tag;
   photo: Photo;
+  answer: Answer;
 }
 
 /** Still to do: not ticked, not cleared away. */

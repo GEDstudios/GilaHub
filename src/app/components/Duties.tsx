@@ -72,7 +72,7 @@ export function Duties() {
       const id = /^\/i\/([A-Za-z0-9]+)/.exec(r.note.url ?? '')?.[1];
       if (id && hub.item(id)?.done) return;
       // Only while I'm looking; in the background the phone's own notification says it.
-      if (sawItHappen(r.at)) announce({ ...r.note, kind: 'reminder' });
+      if (sawItHappen(r.at)) announce({ ...r.note, kind: r.note.kind ?? 'reminder' });
       // With a relay, push already delivers the system notification.
       if (!rt.relay && 'Notification' in window && Notification.permission === 'granted') {
         void swContainer()?.getRegistration().then((reg) => reg?.showNotification(r.note.title, { body: r.note.body, tag: r.note.tag, data: { url: r.note.url } }));
