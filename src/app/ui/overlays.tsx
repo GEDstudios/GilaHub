@@ -493,7 +493,9 @@ export function Sheet({
   useEffect(() => {
     const unlock = lockScroll();
     const t = setTimeout(() => {
-      const first = panel.current?.querySelector<HTMLElement>('[data-autofocus], input, textarea');
+      // The field marked for it wins over whichever comes first (one selector list would take
+      // the first in the page, marked or not).
+      const first = panel.current?.querySelector<HTMLElement>('[data-autofocus]') ?? panel.current?.querySelector<HTMLElement>('input, textarea');
       if (first && isMouse()) first.focus();
     }, 60);
     return () => {
