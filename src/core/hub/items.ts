@@ -55,8 +55,12 @@ Hub.prototype.addItem = function (this: Hub, listId: string, input: NewItem): st
   if (input.before) {
     const idx = siblings.findIndex((s) => s.id === input.before);
     order = keyBetween(siblings[idx - 1]?.order ?? null, siblings[idx]?.order ?? null);
-  } else {
+  } else if (parentId) {
+    // A subtask goes last: steps are written in the order they're done.
     order = keyBetween(siblings.at(-1)?.order ?? null, null);
+  } else {
+    // A new task goes on top of its folder, where it's seen.
+    order = keyBetween(null, siblings[0]?.order ?? null);
   }
   const vis = input.visibility ?? (list?.visibility === 'visible' ? 'mine' : list?.visibility === 'private' ? 'private' : 'ours');
   const id = newId();

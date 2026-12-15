@@ -70,7 +70,8 @@ export function startTour(hub: Hub): string {
   const p = hub.partner()?.name ?? null;
   return hub.store.batch(() => {
     const id = hub.createList({ name: TOUR_NAME, kind: 'tasks', visibility: 'private', color: 'lemon', icon: 'i:sparkle' });
-    for (const s of STEPS) {
+    // Backwards: each new task goes on top, so the first step ends up first.
+    for (const s of [...STEPS].reverse()) {
       if (s.key === 'person' && hub.partner()) continue;
       const item = hub.addItem(id, { title: s.title(p), notes: s.notes?.(p) ?? null, due: s.today ? todayStr() : null });
       for (const st of s.steps ?? []) hub.addItem(id, { title: st, parentId: item });

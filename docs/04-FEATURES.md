@@ -70,6 +70,8 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   wanted: ticked or renamed in one, it is in all, from the moment it's put there; each can be
   taken out of), duplicate (it asks where the copy goes: right here, another folder, or under
   another task), delete.
+- **New on top**: a new task goes first in its folder (one done before and added again comes
+  back there too; a pasted list keeps its order); a new subtask goes last, after the steps before it.
 - **Subtasks** nest without limit; a task shows n/m and unfolds its open ones in a list, and each
   of those unfolds its own the same way, as deep as they go (a level stays folded until opened).
 - **Renaming where it is**: a tap on a task or a subtask, in any list, puts the cursor in its

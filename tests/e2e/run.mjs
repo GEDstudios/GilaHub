@@ -1456,7 +1456,8 @@ try {
     await guy.locator('.sheet .ccard__input').fill('Sorting');
     await guy.getByRole('button', { name: /create folder/i }).click();
     await guy.getByRole('heading', { name: 'Sorting', level: 1 }).waitFor({ timeout: 5000 });
-    await addVia(guy, ['one', 'two', 'three', 'four']);
+    // Each new task goes on top, so added last to first they read in order.
+    await addVia(guy, ['four', 'three', 'two', 'one']);
     const is = async (want, what) => {
       const got = await outline(guy);
       if (got !== want) throw new Error(`${what}: expected “${want}”, got “${got}”`);

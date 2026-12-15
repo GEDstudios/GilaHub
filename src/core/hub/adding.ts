@@ -155,7 +155,8 @@ Hub.prototype.add = function (this: Hub, listId: string, input: NewItem): AddRes
         remind: input.remind ?? null,
         addedBy: this.meId,
         addedAt: Date.now(),
-        order: keyBetween(this.children(listId, null).at(-1)?.order ?? null, null),
+        // Back on top, as a new one would be.
+        order: keyBetween(null, this.children(listId, null)[0]?.order ?? null),
       });
       if (input.assignee !== undefined) this.assign(existing.id, input.assignee ?? null, { needsOk: input.needsOk });
       if (input.tags) this.setTags(existing.id, input.tags);

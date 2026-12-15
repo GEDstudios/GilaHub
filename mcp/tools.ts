@@ -365,7 +365,7 @@ export const TOOLS: Tool[] = [
         visibility: { type: 'string', enum: VIS, description: '"ours" (default in a shared folder), "mine" (seen by both, mine), "private" (only me). A subtask takes its parent\'s.' },
         tags: { type: 'array', items: { type: 'string' } },
         color: { type: 'string', enum: ['lemon', 'pink', 'lilac', 'sky', 'mint', 'amber', 'peach', 'aqua', 'powder', 'gray', 'white'] },
-        before_id: { type: 'string', description: 'Put it just before this sibling (default: last).' },
+        before_id: { type: 'string', description: 'Put it just before this sibling (default: a task goes first in its folder, a subtask last under its task).' },
         stock: { type: 'number', description: 'Keep it stocked: how many we have (then it is counted, never ticked).' },
         buy_at: { type: 'number' },
         ongoing: { type: 'boolean', description: 'Straight into Ongoing.' },

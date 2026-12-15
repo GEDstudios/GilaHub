@@ -501,6 +501,23 @@ describe('Hub: backup, my preferences', () => {
   });
 });
 
+describe('New on top', () => {
+  it('a new task goes first in its folder, a new subtask last under its task, a revived one back on top', async () => {
+    const guy = await person('guy');
+    const l = guy.createList({ name: 'Home', kind: 'tasks' });
+    const a = guy.addItem(l, { title: 'first' });
+    const b = guy.addItem(l, { title: 'second' });
+    const c = guy.add(l, { title: 'third' }).id;
+    expect(guy.children(l, null).map((i) => i.id)).toEqual([c, b, a]);
+    const s1 = guy.addItem(l, { title: 'step one', parentId: c });
+    const s2 = guy.addItem(l, { title: 'step two', parentId: c });
+    expect(guy.childrenOf(c).map((i) => i.id)).toEqual([s1, s2]);
+    guy.updateItem(a, { done: true });
+    expect(guy.add(l, { title: 'first' })).toMatchObject({ kind: 'revived', id: a });
+    expect(guy.children(l, null).map((i) => i.id)).toEqual([a, c, b]);
+  });
+});
+
 describe('Shopping: urgent', () => {
   it('the Urgent card reads in walking order, and arranging an aisle is what moves it', async () => {
     const guy = await person('guy');
@@ -514,13 +531,13 @@ describe('Shopping: urgent', () => {
     const apples = guy.addShopping(g, 'apples', { urgent: true }).id;
     const root = guy.shopRoot()!.id;
     const urgent = () => folderView(guy, root, true, 'tags', {}).urgent.map((i) => i.id);
-    // Fruit & Veg, Dairy, Personal care, then the home departments.
-    expect(urgent()).toEqual([apples, milk, cream, shampoo, batteries]);
-    // Arranging Dairy is the one way to change where sour cream sits in the walk.
-    guy.reorder(cream, null, milk);
-    const dairy = folderView(guy, root, true, 'tags', {}).groups.find((x) => x.tag === 'g:dairy')!.items.map((i) => i.id);
-    expect(dairy).toEqual([cream, milk]);
+    // Fruit & Veg, Dairy (sour cream, the newer, on top), Personal care, then the home departments.
     expect(urgent()).toEqual([apples, cream, milk, shampoo, batteries]);
+    // Arranging Dairy is the one way to change where milk sits in the walk.
+    guy.reorder(milk, null, cream);
+    const dairy = folderView(guy, root, true, 'tags', {}).groups.find((x) => x.tag === 'g:dairy')!.items.map((i) => i.id);
+    expect(dairy).toEqual([milk, cream]);
+    expect(urgent()).toEqual([apples, milk, cream, shampoo, batteries]);
   });
 
   it('an aisle mixing two lists puts a dropped row exactly where it was dropped', async () => {

@@ -323,7 +323,8 @@ function Composer({
     if (lines.length < 2) return;
     e.preventDefault();
     hub.store.batch(() => {
-      for (const l of lines) c.commit(l, { quiet: true });
+      // Backwards: each new task goes on top, so they read as pasted.
+      for (const l of [...lines].reverse()) c.commit(l, { quiet: true });
     });
     toast(`Added ${lines.length} items to ${dest?.name ?? 'your list'}`);
     onDone();
