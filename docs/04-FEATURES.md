@@ -161,7 +161,7 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   sealed end to end. Asked for only when the first one is set.
 - **In the app**, what arrives is the thing itself: a task's card with its tick and a clock for
   later; my person's ask in their colour with "I'm on it"; what they added or did, as its card in
-  their colour; a note as a sticky. Each kind has its own short sound.
+  their colour; a note as a sticky. Each kind has its own short sound. It goes by itself, with a flick up, or with its small ×.
 - **On the phone**: the task's folder icon on its colour (my person's initial on theirs), the
   buttons that fit (Done · In an hour / Tomorrow · I'm on it · OK), and its card when opened
   out. Reminders due together arrive as one ("3 things today").

@@ -158,6 +158,47 @@
   }
 }
 
+/* ---- Close: a small disc on the card's corner, off the card's own words. A mouse can't flick. */
+.arrival__x {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow:
+    0 0 0 1.5px var(--ink),
+    0 4px 10px -3px rgb(10 10 4 / 0.35);
+  transition: scale var(--dur-quick) var(--ease);
+}
+
+/* A finger-sized target around the small disc. */
+.arrival__x::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+.arrival__x .icon {
+  --s: 12;
+  --light: transparent;
+}
+
+.arrival__x:active {
+  scale: var(--press-disc);
+}
+
+@media (hover: hover) {
+  .arrival__x:hover {
+    scale: 1.08;
+  }
+}
+
 /* ---- A note, as it will be on its page: a small sticky, a touch askew, on a strip of tape. */
 .arrival--note {
   box-shadow: none;

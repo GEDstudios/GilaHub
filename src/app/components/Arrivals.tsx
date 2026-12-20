@@ -26,8 +26,8 @@ import { watchers } from '../ui/watchers';
  *                   tick as my OK (did it), the tick itself (added);
  *   a note          a small sticky, as it will be on its page;
  *   anything else   a line on ink (they're on a folder now, a few things at once).
- * Each kind has its own few notes (sounds.ts). Tap it to go there; flick it up, or let it be,
- * and it's gone.
+ * Each kind has its own few notes (sounds.ts). Tap it to go there; flick it up, close it with its
+ * small ×, or let it be, and it's gone.
  */
 export type Arrival = Pick<NotePayload, 'title' | 'body' | 'url' | 'from' | 'later' | 'ok'> & {
   /** What kind: a push says (NotePayload.kind); `brief` is several things at once. */
@@ -147,7 +147,33 @@ function Card({ a, more }: { a: Shown; more: number }) {
       setDy(0);
       stay();
     },
+    // A mouse let go off the card never says "up" to it: without this the card waited forever.
+    onPointerLeave: (e: React.PointerEvent) => {
+      if (start.current === null || e.pointerType !== 'mouse') return;
+      start.current = null;
+      if (dy < -FLICK) leave();
+      else {
+        setDy(0);
+        stay();
+      }
+    },
   };
+  // A mouse can't flick: the small × sends it away from any card.
+  const close = (
+    <button
+      type="button"
+      className="arrival__x"
+      aria-label="Dismiss"
+      title="Dismiss"
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        leave();
+      }}
+    >
+      <Icon name={G.close} />
+    </button>
+  );
   const lifted = dy < 0 ? { transform: `translateY(${dy}px)`, transition: 'none' } : undefined;
   const extra = more ? <span className="arrival__more num">+{more}</span> : null;
 
@@ -203,6 +229,7 @@ function Card({ a, more }: { a: Shown; more: number }) {
           </button>
         ) : null}
         {extra}
+        {close}
       </div>
     );
   }
@@ -220,6 +247,7 @@ function Card({ a, more }: { a: Shown; more: number }) {
           ) : null}
         </button>
         {extra}
+        {close}
       </div>
     );
   }
@@ -241,6 +269,7 @@ function Card({ a, more }: { a: Shown; more: number }) {
         </span>
       </button>
       {extra}
+      {close}
     </div>
   );
 }
