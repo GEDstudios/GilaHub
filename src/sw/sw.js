@@ -405,7 +405,7 @@ function actionsOf(note) {
   ];
 }
 
-/** Several things at the same moment (the morning's, mostly) are one note: how many, and which. */
+/** Several things at the same moment (the morning's, mostly), while I'm looking at the app: one card there, how many and which. */
 function briefOf(notes) {
   const names = notes.map((n) => (n.title || '').replace(/^⚡\s*/, ''));
   const today = notes.every((n) => n.later !== 'hour');
@@ -436,6 +436,61 @@ async function openAll(msg) {
   return notes;
 }
 
+/** One thing twice in a push (a reminder that waited, and its "again") is one notification: the later one. */
+function onePerTag(notes) {
+  const last = new Map(notes.map((n, i) => [n.tag || i, n]));
+  return [...last.values()];
+}
+
+/**
+ * One note as the phone's own notification. `at` is its time (the phone lists the newest first)
+ * and `quiet` is for one that comes along with another that already sounded. Says nothing when
+ * all is well, else what went wrong and whether it showed all the same.
+ */
+async function show(note, at, quiet) {
+  const plain = {
+    body: note.body || '',
+    // A new one of the same thing takes the old one's place and says so again. A test is always
+    // a new one, so it alerts as a first would.
+    tag: note.kind === 'test' ? `test-${at}` : note.tag || `n-${at}`,
+    data: { url: note.url || '/' },
+    ...(quiet ? { silent: true } : {}),
+  };
+  let all = plain;
+  // Apple's show no picture, mark or button of ours, and a worker woken there with the app
+  // closed may never finish drawing one: the plain notification, at once.
+  if (!APPLE) {
+    const kind = kindOf(note);
+    const mark = kind === 'urgent' ? 'i:urgent' : 'i:bell';
+    const picture = await within(tile(note.face || { c: 'lemon' }, mark), 2500, null);
+    const opened = await within(card(note, mark), 2500, null);
+    all = {
+      ...plain,
+      renotify: !quiet,
+      silent: quiet,
+      icon: picture || '/icons/icon-192.png',
+      // Opened out, the thing itself: its card (see `card`).
+      ...(opened ? { image: opened } : {}),
+      // The small mark by the clock: what kind it is (a bell, a hand, a tick), not our letter.
+      badge: `/icons/b-${kind}.png`,
+      timestamp: at,
+      // An urgent one stays until it's seen to (where the phone or computer allows).
+      requireInteraction: kind === 'urgent',
+      actions: actionsOf(note),
+    };
+  }
+  try {
+    await self.registration.showNotification(note.title, all);
+    return null;
+  } catch (e) {
+    // Something in the dressing was refused: the words alone, rather than nothing.
+    return self.registration.showNotification(note.title, plain).then(
+      () => ({ shown: true, why: e }),
+      (e2) => ({ shown: false, why: e2 }),
+    );
+  }
+}
+
 self.addEventListener('push', (event) => {
   event.waitUntil(
     (async () => {
@@ -446,61 +501,34 @@ self.addEventListener('push', (event) => {
         /* show the generic note */
       }
       const notes = await within(openAll(msg), 4000, []);
-      const note = notes.length > 1 ? briefOf(notes) : { title: 'Gila Hub', body: 'Something needs you.', url: '/', ...(notes[0] || {}) };
+      const some = notes.length ? notes.map((n) => ({ title: 'Gila Hub', url: '/', ...n })) : [{ title: 'Gila Hub', body: 'Something needs you.', url: '/' }];
       // Looking at the app right now: it shows there (with its doorbell), not over it. Never on
       // Apple's: there every push must show a notification (a few that don't, and the phone
       // stops delivering), and a suspended app can still say it's in front.
       // (A test is to see and hear what the phone itself does: always its own notification.)
-      if (!APPLE && note.kind !== 'test') {
+      if (!APPLE && some[0].kind !== 'test') {
         const open = await within(self.clients.matchAll({ type: 'window', includeUncontrolled: true }), 2000, []);
         const seen = open.find((c) => c.visibilityState === 'visible' && c.focused);
         if (seen) {
-          seen.postMessage({ type: 'push', note, notes, brief: notes.length > 1 ? note : null });
+          const brief = notes.length > 1 ? briefOf(notes) : null;
+          seen.postMessage({ type: 'push', note: brief || some[0], notes, brief });
           await logPush(true);
           return;
         }
       }
-      const plain = {
-        body: note.body || '',
-        // Each one sounds as it comes (a new one of the same thing takes the old one's place and
-        // says so again); never quiet. A test is always a new one, so it alerts as a first would.
-        tag: note.kind === 'test' ? `test-${Date.now()}` : note.tag || `n-${Date.now()}`,
-        data: { url: note.url || '/' },
-      };
-      let all = plain;
-      // Apple's show no picture, mark or button of ours, and a worker woken there with the app
-      // closed may never finish drawing one: the plain notification, at once.
-      if (!APPLE) {
-        const kind = kindOf(note);
-        const mark = kind === 'urgent' ? 'i:urgent' : 'i:bell';
-        const picture = await within(tile(note.face || { c: 'lemon' }, mark), 2500, null);
-        // (One of several at once is a line of names: no card.)
-        const opened = notes.length <= 1 ? await within(card(note, mark), 2500, null) : null;
-        all = {
-          ...plain,
-          renotify: true,
-          silent: false,
-          icon: picture || '/icons/icon-192.png',
-          // Opened out, the thing itself: its card (see `card`).
-          ...(opened ? { image: opened } : {}),
-          // The small mark by the clock: what kind it is (a bell, a hand, a tick), not our letter.
-          badge: `/icons/b-${kind}.png`,
-          timestamp: Date.now(),
-          // An urgent one stays until it's seen to (where the phone or computer allows).
-          requireInteraction: kind === 'urgent',
-          actions: notes.length > 1 ? [] : actionsOf(note),
-        };
+      // Each thing is its own notification, to tick, put off or swipe away by itself. They came
+      // together, so the phone alerts once: the first one sounds, the rest arrive quietly under it.
+      const now = Date.now();
+      let shown = true;
+      let why = notes.length ? '' : 'unread';
+      for (const [i, note] of onePerTag(some).entries()) {
+        const e = await show(note, now - i, i > 0);
+        if (e) {
+          why = e.why;
+          shown = shown && e.shown;
+        }
       }
-      try {
-        await self.registration.showNotification(note.title, all);
-        await logPush(true, notes.length ? '' : 'unread');
-      } catch (e) {
-        // Something in the dressing was refused: the words alone, rather than nothing.
-        await self.registration.showNotification(note.title, plain).then(
-          () => logPush(true, e),
-          (e2) => logPush(false, e2),
-        );
-      }
+      await logPush(shown, why);
     })(),
   );
 });

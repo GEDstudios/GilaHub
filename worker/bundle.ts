@@ -1,7 +1,8 @@
 /**
- * Notes that come due for one phone at the same moment go out as one push, so it buzzes once and
- * shows one note ("3 things today") instead of three. The relay can't read them (each is sealed):
- * it only packs them, `{"b":[note, note, …]}`, and the phone opens the ones it can.
+ * Notes that come due for one phone at the same moment go out as one push, so it buzzes once, not
+ * three times. The relay can't read them (each is sealed): it only packs them,
+ * `{"b":[note, note, …]}`, and the phone opens the ones it can and shows each as its own
+ * notification (sw.js: the first one sounds, the rest come quietly with it).
  *
  * One note alone goes as it always did (a phone running an older app reads that). A push holds
  * about 4 KB, so a long morning is split into as many as it takes.

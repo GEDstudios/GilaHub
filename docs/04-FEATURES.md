@@ -164,7 +164,8 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   their colour; a note as a sticky. Each kind has its own short sound. It goes by itself, with a flick up, or with its small ×.
 - **On the phone**: the task's folder icon on its colour (my person's initial on theirs), the
   buttons that fit (Done · In an hour / Tomorrow · I'm on it · OK), and its card when opened
-  out. Reminders due together arrive as one ("3 things today").
+  out. Reminders due together are each their own notification, to tick, put
+  off or swipe away by itself; the phone sounds once for all of them.
 - **Our question**: every day at my own time of day, from Sunday until I've answered it, the
   week's question comes to my phone (after Sunday, "Answer to reveal Hila's answer" once they
   have); when my person answers, I hear "Hila answered", with their words if mine is already in,
