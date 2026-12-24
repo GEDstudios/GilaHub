@@ -210,8 +210,11 @@ export function InlineEditor({
 }: {
   /** The editor of something being written (New): see `back` below. */
   keepTyping?: boolean;
-  /** The fields lead; the extras wait behind an expand arrow (those already set stay in sight). */
-  more?: boolean;
+  /**
+   * The fields lead; the extras wait behind an expand arrow (those already set stay in sight).
+   * 'all': the same order, with everything in sight.
+   */
+  more?: boolean | 'all';
   /** Fields that wait behind it too, while they're unset (Who). */
   later?: Field[];
   value: Draft;
@@ -273,7 +276,7 @@ export function InlineEditor({
   const extraChips: ReactNode[] = [];
   const hiddenChips: ReactNode[] = [];
   for (const x of extras) {
-    const into = (more || x.late) && !(x.set ?? true) && open !== x.key ? hiddenChips : extraChips;
+    const into = (more === true || x.late) && !(x.set ?? true) && open !== x.key ? hiddenChips : extraChips;
     into.push(chip(x.key, x.label, x.icon, x.set ?? true, x.lead, x.toggle));
     if (open === x.key && x.panel) into.push(<Panel key={`${x.key}:panel`}>{x.panel(() => setOpen(null))}</Panel>);
   }
@@ -281,7 +284,7 @@ export function InlineEditor({
   const fieldSet = (f: Field) => (f === 'who' ? value.assignee != null : f === 'urgent' ? value.urgent : f === 'when' ? !!value.due : true);
   for (const f of fields) {
     const from = chips.length;
-    const waits = !!more && later.includes(f) && !fieldSet(f) && open !== f;
+    const waits = more === true && later.includes(f) && !fieldSet(f) && open !== f;
     // One "When" chip holds the day, the time, the repeat and the notification (when this editor
     // has a date at all; new chores, with no date chip, keep Repeat and Notification as chips).
     const inWhen = fields.includes('when');

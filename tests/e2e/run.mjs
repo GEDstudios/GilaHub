@@ -1799,6 +1799,44 @@ try {
     await guy.keyboard.press('Escape');
   });
 
+  await check('A row’s “…” menu has everything the task can be set to: changed there without going in, and one Undo takes it all back', async () => {
+    await guy.goto(`${url}/lists`);
+    await guy.locator('.foldercard__name', { hasText: /^To do$/ }).click();
+    await addVia(guy, ['Mend the gate']);
+    const row = guy.locator('li.row', { hasText: 'Mend the gate' }).first();
+    const chip = (t) => guy.locator('.sheet .echip', { hasText: t }).first();
+    const open = async () => {
+      await row.locator(':scope > .row__more').click();
+      await chip('Urgent').waitFor({ timeout: 3000 });
+    };
+    const shut = async () => {
+      await guy.locator('.sheet__close').click();
+      await guy.locator('.sheet').first().waitFor({ state: 'detached', timeout: 4000 });
+    };
+    await open();
+    for (const t of ['Date', 'Urgent', 'Who', 'Ours', 'Ongoing', 'Stock', 'Tags', 'Highlight', 'Photo']) {
+      if (!(await chip(t).count())) throw new Error(`the menu has no ${t}: ${(await guy.locator('.sheet .echip').allInnerTexts()).join(', ')}`);
+    }
+    if (await guy.locator('.sheet .echip--expand').count()) throw new Error('some of the settings are behind an arrow');
+    await chip('Urgent').click();
+    await chip('Who').click();
+    await guy.locator('.sheet .panel .option', { hasText: 'Together' }).click();
+    await chip('Ongoing').click();
+    await shot(guy, '38f-row-menu');
+    if (!/\/l\//.test(new URL(guy.url()).pathname)) throw new Error('setting it left the folder');
+    await shut();
+    await guy.locator('.toast', { hasText: 'Changed “Mend the gate”' }).locator('.toast__action--undo').click();
+    await guy.waitForTimeout(500);
+    await open();
+    if ((await chip('Urgent').getAttribute('aria-pressed')) !== 'false') throw new Error('Undo left it urgent');
+    if (!(await chip('Who').count())) throw new Error('Undo left who does it');
+    if (await guy.locator('.sheet .echip.is-set', { hasText: 'Ongoing' }).count()) throw new Error('Undo left it in Ongoing');
+    // Looked at, nothing changed: nothing said.
+    await guy.locator('.toast').first().waitFor({ state: 'detached', timeout: 9000 }).catch(() => {});
+    await shut();
+    if (await guy.locator('.toast', { hasText: 'Changed' }).count()) throw new Error('it says “Changed” when nothing was');
+  });
+
   let recoveryCode = null;
   await check('Recovery: Guy makes a code; a brand-new phone comes back as Guy, private things and all', async () => {
     await guy.goto(`${url}/settings`);

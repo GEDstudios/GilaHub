@@ -2,135 +2,37 @@ import { PathCrumbs } from '../components/PathCrumbs';
 import { addPhotoTo, Photos } from '../components/Photos';
 import { useBackGuard } from '../ui/backGuard';
 import { AlsoSheet, alsoLabel, ItemMenu } from '../components/ItemMenu';
-import { STOCK_START, StockCount, StockSteppers, stockTone, useStockSet } from '../components/StockCount';
-import { isStocked } from '../../core/model';
+import { StockCount } from '../components/StockCount';
 import { useAlsoShop } from '../alsoShop';
 import { tourOpened } from '../tour';
 import { useEffect, useRef, useState } from 'react';
-import { addDays, humanDate, relativeAgo, today as todayStr } from '../../core/dates';
-import { isFlexible } from '../../smart/recurrence';
+import { relativeAgo } from '../../core/dates';
 import { Children } from '../components/Children';
 import { OngoingTray } from '../components/FolderItems';
 import { taskOngoing } from '../views';
-import { InlineEditor, useSummary } from '../components/InlineEditor';
-import { TaskSwatches } from '../components/pickers';
-import { notifyAsked, setUpReminders } from '../notify';
-import { freshAgain, putOff, useLater, useTick } from '../tick';
+import { useSummary } from '../components/InlineEditor';
+import { draftOf, TaskSettings, useHighlight } from '../components/TaskSettings';
+import { putOff, useTick } from '../tick';
 import { QuickAddSheet } from '../components/QuickAddSheet';
 import { useAddAction } from '../addAction';
-import { TagMark, TagPicker, tagsLabel } from '../components/Tags';
-import { useHub, useRt } from '../context';
+import { useHub } from '../context';
 import { back, navigate } from '../router';
-import { isHighlight, setHighlight } from '../highlights';
-import { usePrefs } from '../usePrefs';
-import { allowedVis, itemVisChoice, setItemVis } from '../privacy';
 import { Icon } from '../ui/Icon';
 import { useOverlays } from '../ui/overlays';
 import { SyncBadge } from '../components/SyncBadge';
-import { Avatar, Band, Check, Empty, IconButton, lineVars, Section, StarButton, ThanksButton, Button, GlyphButton } from '../ui/primitives';
+import { Avatar, Band, Check, Empty, IconButton, lineVars, Section, StarButton, ThanksButton, Button } from '../ui/primitives';
 import { RequestActions } from '../components/RowTags';
 import { AutoTitle } from '../ui/AutoTitle';
-import type { Draft } from '../draft';
 import { G } from '../ui/glyphs';
 import { haptic } from '../ui/haptics';
 
-/**
- * Stock on a task: Have · Buy at · Urgent, each − n +. At or under "Buy at" it's one of its
- * folder's tasks (to buy); above it, it waits in the folder's "In stock". At or under "Urgent" it's
- * urgent (off: never). One quiet line under them says where it is now, and stops counting.
- * Opening it starts counting.
- */
-function StockPanel({ id }: { id: string }) {
-  const hub = useHub();
-  const item = hub.item(id);
-  const on = item?.stock != null;
-  const set = useStockSet(id);
-  // Opening it is starting it.
-  useEffect(() => {
-    if (item && item.stock == null) hub.setStock(id, STOCK_START);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  if (!item || !on) return null;
-  const folder = hub.list(item.listId)?.name ?? 'its folder';
-  return (
-    <>
-      <StockSteppers value={{ stock: item.stock ?? 0, stockAddAt: item.stockAddAt ?? 1, stockUrgentAt: item.stockUrgentAt ?? null }} tone={stockTone(item)} onChange={set} />
-      <div className="stockfoot">
-        <span className="stockfoot__where">
-          <Icon name={G.stock} className="icon--xs" />
-          {isStocked(item) ? `In stock, in ${folder}` : `Time to buy: one of the tasks in ${folder}`}
-        </span>
-        <GlyphButton icon={G.close} className="stockfoot__stop" label="Stop counting" onClick={() => set({ stock: null })} />
-      </div>
-    </>
-  );
-}
-
-/** More ways to finish a repeating thing: earlier, skip it, or pause it. */
-function DonePanel({ id, close }: { id: string; close: () => void }) {
-  const hub = useHub();
-  const { toast } = useOverlays();
-  const later = useLater();
-  const item = hub.item(id);
-  const ref = todayStr();
-  if (!item?.repeat) return null;
-  /** Today says what every tick says; an earlier day says which day it counted for. */
-  const done = (day: string, label: string | null) => {
-    const undo = hub.completeRepeating(id, day);
-    toast(label ?? freshAgain(hub, id), {
-      undo,
-    });
-    close();
-  };
-  return (
-    <div className="options">
-      <button type="button" className="option" onClick={() => done(ref, null)}>
-        Today
-      </button>
-      <button type="button" className="option" onClick={() => done(addDays(ref, -1), 'Counted for yesterday')}>
-        Yesterday
-      </button>
-      <label className="option option--input">
-        <Icon name={G.date} className="icon--sm" />
-        <input
-          type="date"
-          max={ref}
-          aria-label="Done on a day"
-          onChange={(e) => e.target.value && done(e.target.value, `Counted for ${humanDate(e.target.value, ref)}`)}
-        />
-      </label>
-      <button
-        type="button"
-        className="option"
-        onClick={() => {
-          later.run(item);
-          close();
-        }}
-      >
-        {isFlexible(item.repeat) ? 'Not today' : 'Skip this one'}
-      </button>
-      <button
-        type="button"
-        className="option"
-        onClick={() => {
-          hub.setPaused(id, !item.paused);
-          close();
-        }}
-      >
-        {item.paused ? 'Resume' : 'Pause'}
-      </button>
-    </div>
-  );
-}
-
 export function ItemScreen({ id }: { id: string }) {
   const hub = useHub();
-  const rt = useRt();
   const tick = useTick();
   const { openSheet, toast } = useOverlays();
   const summarize = useSummary();
   const item = hub.item(id);
-  const inQuick = isHighlight(id, usePrefs().quick);
+  const [inQuick, setQuick] = useHighlight(id);
   const [notes, setNotes] = useState(item?.notes ?? '');
   useEffect(() => setNotes(item?.notes ?? ''), [item?.notes]);
   // The + adds a step of this item (a chip in the sheet makes it its own task instead).
@@ -207,17 +109,10 @@ export function ItemScreen({ id }: { id: string }) {
   const list = hub.list(item.listId);
   const ancestors = hub.ancestors(item);
   const editable = hub.canEdit(item);
-  const vis = hub.visibilityOf(item);
-  const partner = hub.partner();
-  const partnerName = partner?.name ?? 'your person';
   const logs = hub
     .logsFor(id)
     .filter((l) => l.kind === 'done')
     .slice(0, 5);
-  // My partner's thing can be theirs, ours or mine again, but hiding it from them isn't mine to do.
-  // Every choice, whatever it is now: a task set to Hila's can be made Private (mine) straight away.
-  const allowed = allowedVis(hub, list, ancestors.at(-1));
-  const visChoice = itemVisChoice(hub, item);
   const asker = item.requestedBy ? hub.member(item.requestedBy) : undefined;
   const iAsked = item.requestedBy === hub.meId;
   const upTo = ancestors.length
@@ -238,58 +133,11 @@ export function ItemScreen({ id }: { id: string }) {
   const photoN = hub.photosOf(`item:${id}`).length;
   const addPhoto = () => addPhotoTo(hub, toast, `item:${id}`);
 
-  // Its tags (what the words suggest is offered first), and on a shopping list how many.
-  const tags = hub.tagsOf(item);
-  const tl = tagsLabel(hub, tags);
-  const suggest = hub.suggestTags(item.title, item.listId);
-  const tagsChip = {
-    key: 'tags',
-    label: tl.label,
-    icon: tl.lead ? undefined : G.tag,
-    lead: tl.lead ? <TagMark icon={tl.lead} /> : undefined,
-    set: tags.length > 0,
-    panel: () => <TagPicker value={tags} onChange={(next) => hub.setTags(id, next)} suggested={[...suggest.auto, ...suggest.more]} />,
-  };
-
   const onToggle = () => {
     if (hub.canEdit(item)) tick(item);
   };
 
-  const draft: Draft = {
-    due: item.due ?? null,
-    dueTime: item.dueTime ?? null,
-    repeat: item.repeat ?? null,
-    remind: item.remind ?? null,
-    nag: item.nag ?? null,
-    assignee: item.assignee ?? null,
-    urgent: !!item.urgent,
-    visibility: visChoice,
-    needsOk: !!item.needsOk,
-  };
-
-  const change = (p: Partial<Draft>) => {
-    if ('visibility' in p && p.visibility && p.visibility !== visChoice) {
-      if (p.visibility === 'private' && partner) toast(`This will disappear for ${partnerName}`);
-      setItemVis(hub, id, p.visibility);
-      return;
-    }
-    if ('assignee' in p) {
-      hub.assign(id, p.assignee ?? null);
-      const now = hub.item(id);
-      if (now && hub.isRequest(p.assignee) && now.requestedBy === hub.meId && item.assignee !== p.assignee) {
-        notifyAsked(rt, hub, now, p.assignee as string);
-      }
-      return;
-    }
-    if ('needsOk' in p) {
-      hub.updateItem(id, { needsOk: !!p.needsOk });
-      return;
-    }
-    if ('remind' in p && p.remind !== null && p.remind !== undefined) setUpReminders(rt, toast);
-    const { visibility: _v, ...rest } = p;
-    void _v;
-    hub.updateItem(id, rest);
-  };
+  const draft = draftOf(hub, item);
 
   return (
     <>
@@ -310,10 +158,7 @@ export function ItemScreen({ id }: { id: string }) {
                 on={inQuick}
                 onLabel="In your Highlights"
                 offLabel="Add to your Highlights"
-                onChange={(on) => {
-                  const undo = setHighlight(id, on);
-                  toast(on ? 'In your Highlights, on Today' : 'Out of your Highlights', { undo });
-                }}
+                onChange={setQuick}
               />
               <IconButton
                 icon={G.more}
@@ -381,68 +226,7 @@ export function ItemScreen({ id }: { id: string }) {
       <div className="column">
         {item.submittedAt && !item.done && iAsked ? <RequestActions item={item} className="reqacts--page" /> : null}
 
-        {editable ? (
-          <InlineEditor
-            extras={[
-              ...(item.repeat
-                ? [
-                    {
-                      key: 'done',
-                      label: 'Done…',
-                      icon: G.done,
-                      panel: (close: () => void) => <DonePanel id={id} close={close} />,
-                    },
-                  ]
-                : []),
-              // (Kept stocked: while it's one to buy, or still in Ongoing from when it was.)
-              ...((!item.done && !isStocked(item)) || item.ongoingAt
-                ? [
-                    {
-                      key: 'ongoing',
-                      label: 'Ongoing',
-                      icon: G.ongoing,
-                      set: !!item.ongoingAt,
-                      toggle: () => {
-                        haptic('select');
-                        hub.setOngoing(id, !item.ongoingAt);
-                      },
-                    },
-                  ]
-                : []),
-              ...(!item.parentId
-                ? [
-                    {
-                      key: 'stock',
-                      label: item.stock != null ? `${item.stock} in stock` : 'Stock',
-                      icon: G.stock,
-                      set: item.stock != null,
-                      panel: () => <StockPanel id={id} />,
-                    },
-                  ]
-                : []),
-              tagsChip,
-              // Its own colour: its row wherever it shows, and this card (white: none of its own).
-              {
-                key: 'color',
-                label: 'Color',
-                lead: <span className="echip__dot" style={lineVars(item.color ?? 'white')} />,
-                set: !!item.color,
-                panel: () => <TaskSwatches value={item.color} onChange={(color) => hub.updateItem(id, { color })} />,
-              },
-            ]}
-            more
-            later={['who']}
-            value={draft}
-            onChange={change}
-            // First: when, urgent, who sees it; Who and the rest under the arrow.
-            fields={(['when', 'repeat', 'remind', 'urgent', 'who', 'vis'] as const).filter(
-              (f) => (f !== 'vis' || hub.canSetPrivacy(item)) && (f !== 'who' || vis !== 'private'),
-            )}
-            allowedVis={allowed}
-            turn={item.turn}
-            repeatFrom={item.repeat?.type === 'interval' ? item.repeat.from : 'schedule'}
-          />
-        ) : null}
+        {editable ? <TaskSettings id={id} /> : null}
 
         <Photos on={`item:${id}`} />
 

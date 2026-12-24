@@ -1,19 +1,22 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Hub } from '../../core/hub';
 import type { Item } from '../../core/model';
 import { useHub } from '../context';
+import { putBack } from '../putBack';
 import { back, currentPath, href, navigate } from '../router';
 import { G } from '../ui/glyphs';
 import { Sheet, useOverlays } from '../ui/overlays';
 import { Choices, GlyphButton, TextButton } from '../ui/primitives';
 import { ActionSheet, colorName, OptRow, TaskSwatches } from './pickers';
 import { PlaceTree } from './PlaceTree';
+import { TaskSettings } from './TaskSettings';
 import { movedTo } from './TemplateAsk';
 
 /**
  * A task's "…" and the sheets it opens: where it lives (move it, or have it in other places
- * too), a duplicate, delete. It stands on its own (give it the task), so it opens the same from
- * the task's page and from a right click on its row anywhere.
+ * too), a duplicate, delete. It stands on its own (give it the task), so it opens from the task's
+ * page and from its row anywhere (three dots, or a right click). From a row it also has
+ * everything the task is set to (`settings`), which its page already shows.
  */
 
 /** Where a task (or one of its copies) is, in a word: the task it's under, else its folder. */
@@ -28,24 +31,40 @@ export function alsoLabel(hub: Hub, item: Item): string {
 /** I'm on this task's own page (what's done to it there may have to leave the page). */
 const onItsPage = (id: string) => currentPath() === href({ name: 'item', id });
 
-export function ItemMenu({ id, onClose }: { id: string; onClose: () => void }) {
+export function ItemMenu({ id, settings, onClose }: { id: string; settings?: boolean; onClose: () => void }) {
   const hub = useHub();
   const { toast, openSheet } = useOverlays();
   const item = hub.item(id);
+  // What's set here is set at once, several things in one go; closing it says so, with one Undo
+  // for all of it (its page asks "Keep your changes?" instead).
+  const [changes] = useState(() => putBack(hub, id));
+  const say = useRef(toast);
+  say.current = toast;
+  useEffect(
+    () => () => {
+      const undo = changes.undo();
+      if (undo) say.current(`Changed “${hub.item(id)?.title || 'Untitled'}”`, { undo });
+    },
+    [changes, hub, id],
+  );
   if (!item) return null;
   return (
     <ActionSheet
       title={item.title || 'More'}
       onClose={onClose}
-      // Its colour, first: a task or a subtask is coloured from its row, without going in.
+      // Everything it's set to, and its colour: a task or a subtask is changed from its row,
+      // without going in.
       head={
-        <TaskSwatches
-          value={item.color}
-          onChange={(color) => {
-            onClose();
-            toast(color ? `Color: ${colorName(color)}` : 'No color of its own', { ms: 2200, undo: hub.updateItem(id, { color }) });
-          }}
-        />
+        <>
+          {settings ? <TaskSettings id={id} menu write={changes.write} /> : null}
+          <TaskSwatches
+            value={item.color}
+            onChange={(color) => {
+              onClose();
+              toast(color ? `Color: ${colorName(color)}` : 'No color of its own', { ms: 2200, undo: hub.updateItem(id, { color }) });
+            }}
+          />
+        </>
       }
       actions={[
         { icon: G.move, title: 'Move to…', run: () => openSheet((close) => <MoveSheet id={id} from={null} onClose={close} />) },

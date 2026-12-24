@@ -41,7 +41,10 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   after what matches as written, as close matches; a #tag a slip away is still read.
 - **A right click** on a task, a subtask or a folder's card opens its "…" menu right there:
   delete, move, duplicate and the rest, without going in. On a phone, three dots at the row's end
-  (or the card's corner) do the same.
+  (or the card's corner) do the same. A task's or subtask's has everything it can be set to, all in
+  sight: date (with time, repeat, notify), urgent, who, who sees it, Ongoing, stock, tags,
+  Highlight, a photo, its colour. Several can be changed in one go; closing it offers one Undo for
+  them all (what my person changed meanwhile stays).
 - **Closing things**: Back, Esc or a tap outside closes only what's on top (an open option before
   the sheet it's in, one sheet of two, the + menu, search, Edit Today), never the page under it. A
   sheet with something written is never thrown away by a slip of the hand: Back, Esc, its ×, a
@@ -66,7 +69,7 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   move.
 - A task page: its path, its card (title, tick, star, photo), chips that open in place (date
   with time, repeat, notify; urgent; who; who sees it; Ongoing; stock; tags; its colour), a note, photos,
-  subtasks. Its "…" menu: move, also in other places (one thing in as many folders or tasks as
+  subtasks. Its "…" menu (the chips are already on the page, so not in it): its colour, move, also in other places (one thing in as many folders or tasks as
   wanted: ticked or renamed in one, it is in all, from the moment it's put there; each can be
   taken out of), duplicate (it asks where the copy goes: right here, another folder, or under
   another task), delete.

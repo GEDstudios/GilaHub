@@ -254,9 +254,9 @@ export const ItemRow = memo(function ItemRow({
   // in place for a moment, then folds away (its own settle, so it doesn't hold the list's rows).
   const subSettle = useSettle<Item>();
   const kids = subSettle.view('kids', unfolded ? hub.childrenOf(item.id).filter((k) => !k.done) : []);
-  // Its "…" menu, right here (delete without going in, move, duplicate…): a right click, or on a
+  // Its "…" menu, right here (everything it's set to, move, duplicate, delete, without going in): a right click, or on a
   // phone the three dots at the row's end.
-  const menu = readonly || !hub.canEdit(item) ? undefined : () => overlays.openSheet((close) => <ItemMenu id={item.id} onClose={close} />);
+  const menu = readonly || !hub.canEdit(item) ? undefined : () => overlays.openSheet((close) => <ItemMenu id={item.id} settings onClose={close} />);
   const photo = hub.photosOf(`item:${item.id}`)[0];
   const thumb = photo ? hub.shotOf('photo', photo.id) : null;
 
