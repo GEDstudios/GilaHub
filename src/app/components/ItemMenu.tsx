@@ -9,6 +9,7 @@ import { Sheet, useOverlays } from '../ui/overlays';
 import { Choices, GlyphButton, TextButton } from '../ui/primitives';
 import { ActionSheet, colorName, OptRow, TaskSwatches } from './pickers';
 import { PlaceTree } from './PlaceTree';
+import { usePastePhotos } from './Photos';
 import { TaskSettings } from './TaskSettings';
 import { movedTo } from './TemplateAsk';
 
@@ -47,6 +48,7 @@ export function ItemMenu({ id, settings, onClose }: { id: string; settings?: boo
     },
     [changes, hub, id],
   );
+  usePastePhotos(`item:${id}`, !!item && hub.canEdit(item));
   if (!item) return null;
   return (
     <ActionSheet

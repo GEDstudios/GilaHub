@@ -98,6 +98,10 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   colour, photos.
   Enter on a subtask leaves the cursor there for the next. No duplicates: a thing
   already there says so; one ticked off comes back.
+- **Pasting a picture** (a screenshot, an image or a picture file copied on the computer) with
+  Ctrl/⌘ V puts it on what's on top: the task or folder whose page or "…" menu is open, or the task
+  being written in New. The cursor needn't be anywhere; in a row's name, it goes on that row's task.
+  Several at once all go on, with one Undo. In a field, copied words are still pasted as words.
 - **Tags** with icons, mine to manage in Settings; a folder viewed by tag groups by them (a
   shopping folder gets its aisles this way, sorted automatically from a bilingual catalog).
 - **Templates**: a folder can give every new task a day, a reminder, a note and subtasks.

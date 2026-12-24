@@ -60,7 +60,19 @@ export interface ToastOpts {
 interface OverlayApi {
   openSheet: (render: SheetRender, closed?: SheetClosed) => number;
   closeSheet: (id?: number) => void;
+  /** The sheet on top (null: none open, the page is). */
+  topSheet: () => number | null;
   toast: (message: string, opts?: ToastOpts) => void;
+}
+
+/** The sheet this is drawn in (null: the page). */
+const SheetIdCtx = createContext<number | null>(null);
+
+/** Is what this is drawn in (its sheet, or the page) the one on top? For what's heard by the whole window. */
+export function useOnTop(): () => boolean {
+  const { topSheet } = useOverlays();
+  const mine = useContext(SheetIdCtx);
+  return () => topSheet() === mine;
 }
 
 /** Plain ticks in a row fold into one toast: "3 done". */
@@ -97,6 +109,8 @@ let seq = 1;
 export function OverlayProvider({ children }: { children: ReactNode }) {
   const [sheets, setSheets] = useState<SheetEntry[]>([]);
   const [toasts, setToasts] = useState<ToastEntry[]>([]);
+  const open = useRef<SheetEntry[]>([]);
+  open.current = sheets;
   const live = useRef<ToastEntry[]>([]);
   live.current = toasts;
   const timers = useRef(new Map<number, { t?: ReturnType<typeof setTimeout>; end: number }>());
@@ -111,6 +125,8 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
     setSheets((s) => [...s, { id, render, closed }]);
     return id;
   }, []);
+
+  const topSheet = useCallback(() => open.current.at(-1)?.id ?? null, []);
 
   /** `acted`: one of its buttons was tapped, so it doesn't expire. */
   const dismiss = useCallback((id: number, acted = false) => {
@@ -192,20 +208,21 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const api = useMemo(() => ({ openSheet, closeSheet, toast }), [openSheet, closeSheet, toast]);
+  const api = useMemo(() => ({ openSheet, closeSheet, topSheet, toast }), [openSheet, closeSheet, topSheet, toast]);
 
   return (
     <OverlayCtx.Provider value={api}>
       {children}
       {sheets.map((s) => (
-        <SheetHost
-          key={s.id}
-          onClosed={(byBack) => {
-            closeSheet(s.id);
-            s.closed?.(byBack);
-          }}
-          render={s.render}
-        />
+        <SheetIdCtx.Provider key={s.id} value={s.id}>
+          <SheetHost
+            onClosed={(byBack) => {
+              closeSheet(s.id);
+              s.closed?.(byBack);
+            }}
+            render={s.render}
+          />
+        </SheetIdCtx.Provider>
       ))}
       {createPortal(
         <div className={`toasts ${top ? 'toasts--top' : ''}`} role="status" aria-live="polite">

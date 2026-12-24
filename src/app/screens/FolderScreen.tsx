@@ -17,7 +17,7 @@ import { TagMark, TagPicker, tagsLabel } from '../components/Tags';
 import { CardIcon, IconPicker } from '../components/IconPicker';
 import { QuickAddSheet } from '../components/QuickAddSheet';
 import { FolderItems, OngoingTray } from '../components/FolderItems';
-import { Photos, useAddPhoto } from '../components/Photos';
+import { Photos, useAddPhoto, usePastePhotos } from '../components/Photos';
 import { ItemRow } from '../components/ItemRow';
 import { useHub, usePartnerHere, useRt } from '../context';
 import { notifyMembers } from '../runtime';
@@ -62,6 +62,7 @@ export function FolderMenu({ listId, onClose }: { listId: string; onClose: () =>
   const { toast, openSheet } = useOverlays();
   const list = hub.list(listId);
   const addPhoto = useAddPhoto(`list:${listId}`);
+  usePastePhotos(`list:${listId}`, !!list);
   if (!list) return null;
   const photoN = hub.photosOf(`list:${listId}`).length;
   const shows = hub.shownIn(listId);
@@ -571,6 +572,7 @@ export function FolderScreen({ id }: { id: string }) {
   const label = `Add to ${list?.name ?? 'folder'}`;
   const openNew = () => openSheet((close) => <QuickAddSheet onClose={close} listId={id} route={inside} />);
   useAddAction(openNew, label);
+  usePastePhotos(`list:${id}`, !!list);
 
   if (!list) {
     return (

@@ -4,16 +4,21 @@ import { useHub } from '../context';
 import { haptic } from '../ui/haptics';
 import { Icon } from '../ui/Icon';
 import { Sheet, useOverlays } from '../ui/overlays';
-import { shrinkImage } from './Sketch';
+import { usePasteImages } from '../ui/pasteImage';
+import { readImage, shrinkImage } from './Sketch';
 import { TOAST } from '../ui/tokens';
 import { G } from '../ui/glyphs';
 import { Button } from '../ui/primitives';
 
 /**
  * Photos on a task or a folder: a strip of little prints (each a touch turned, like the notes),
- * a + at its end for another, a tap opens one big. They're kept the way the thing is: an Only me
+ * a + at its end for another, a tap opens one big. On a computer a copied picture can be pasted
+ * straight on. They're kept the way the thing is: an Only me
  * task's photos are only mine.
  */
+
+/** A picture file made small enough to keep. */
+const photoOf = async (f: File): Promise<string> => shrinkImage(await readImage(f), 1080);
 
 /** Ask for a photo (the camera or the library) and make it small enough to keep. Call it from a tap. */
 export function pickPhoto(): Promise<string | null> {
@@ -33,13 +38,9 @@ export function pickPhoto(): Promise<string | null> {
     input.onchange = () => {
       const f = input.files?.[0];
       if (!f) return done(null);
-      const r = new FileReader();
-      r.onload = () =>
-        shrinkImage(String(r.result), 1080)
-          .then(done)
-          .catch(() => done(null));
-      r.onerror = () => done(null);
-      r.readAsDataURL(f);
+      photoOf(f)
+        .then(done)
+        .catch(() => done(null));
     };
     // Closed without picking (where the browser says so).
     input.addEventListener('cancel', () => done(null));
@@ -60,6 +61,38 @@ export function useAddPhoto(on: string) {
   const hub = useHub();
   const { toast } = useOverlays();
   return () => addPhotoTo(hub, toast, on);
+}
+
+/** Pictures pasted, made small enough to keep, in their order. One that can't be opened is said, and left out. */
+export async function photosFrom(files: File[], toast: (text: string) => void): Promise<string[]> {
+  const read = await Promise.allSettled(files.map(photoOf));
+  const urls = read.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+  if (urls.length < files.length) toast('Couldn’t open that picture');
+  return urls;
+}
+
+/**
+ * While this page or sheet is on top, a picture pasted goes on `on` ("item:<id>", "list:<id>"), or,
+ * with the cursor in a row's name, on that row's task. One paste, one Undo.
+ */
+export function usePastePhotos(on: string, enabled = true): void {
+  const hub = useHub();
+  const { toast } = useOverlays();
+  usePasteImages((files, field) => {
+    const row = hub.item(field?.closest<HTMLElement>('li.row[data-id]')?.dataset.id);
+    if (row && !hub.canEdit(row)) return;
+    const to = row ? `item:${row.id}` : on;
+    const id = to.slice(to.indexOf(':') + 1);
+    const thing = () => (to.startsWith('item:') ? hub.item(id)?.title : hub.list(id)?.name);
+    void photosFrom(files, toast).then((urls) => {
+      // (Gone while the picture was being read: nothing to put it on.)
+      const name = thing();
+      if (!urls.length || name === undefined) return;
+      const ids = urls.map((u) => hub.addPhoto(to, u));
+      haptic('success');
+      toast(`${ids.length > 1 ? `${ids.length} photos` : 'Photo'} added to ${name || 'Untitled'}`, { undo: () => ids.forEach((p) => hub.removePhoto(p)) });
+    });
+  }, enabled);
 }
 
 const TURN = [-3, 2, -1.5, 3, -2.5, 1.5];

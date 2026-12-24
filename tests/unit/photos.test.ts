@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Hub } from '../../src/core/hub';
+import { imagesIn } from '../../src/app/ui/pasteImage';
 import { person, sync } from './_helpers';
 
 describe('Photos', () => {
@@ -57,5 +58,27 @@ describe('pictures on ideas', () => {
     expect(hub.ideaShot(id)).toBeNull();
     hub.setIdeaShot(id, null);
     expect(hub.ideaShot(id)).toBeNull();
+  });
+});
+
+describe('pasting a picture', () => {
+  const png = (name: string) => new File(['x'], name, { type: 'image/png' });
+  const pasted = (files: File[], text = '') => ({ files: files as unknown as FileList, getData: (t: string) => (t === 'text/plain' ? text : '') });
+
+  it('takes the pictures and leaves other files', () => {
+    const shot = png('image.png');
+    const pdf = new File(['x'], 'bill.pdf', { type: 'application/pdf' });
+    expect(imagesIn(pasted([shot, pdf]), false)).toEqual([shot]);
+    expect(imagesIn(pasted([shot]), true)).toEqual([shot]);
+    expect(imagesIn(pasted([], 'milk'), false)).toEqual([]);
+  });
+
+  it('in a field, copied words stay words; a copied file’s own name isn’t words', () => {
+    const cells = pasted([png('image.png')], 'Milk\t2\nEggs\t12');
+    expect(imagesIn(cells, true)).toEqual([]);
+    expect(imagesIn(cells, false)).toHaveLength(1);
+    const two = [png('shelf.png'), png('door.png')];
+    expect(imagesIn(pasted(two, 'shelf.png\ndoor.png'), true)).toEqual(two);
+    expect(imagesIn(pasted([two[0]], '/Users/guy/Desktop/shelf.png'), true)).toEqual([two[0]]);
   });
 });

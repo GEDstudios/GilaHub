@@ -1837,6 +1837,73 @@ try {
     if (await guy.locator('.toast', { hasText: 'Changed' }).count()) throw new Error('it says “Changed” when nothing was');
   });
 
+  await check('A copied picture is pasted straight on: on a task’s page, in a folder, in New, and on the row being renamed; words in a field stay words', async () => {
+    await guyCtx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin });
+    const png = readFileSync(fileURLToPath(new URL('./fixtures/photo.png', import.meta.url))).toString('base64');
+    // The real clipboard and the real keys, as on a computer.
+    const copy = (text) =>
+      guy.evaluate(
+        async ([b64, t]) => {
+          const image = new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'image/png' });
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': image, ...(t ? { 'text/plain': new Blob([t], { type: 'text/plain' }) } : {}) })]);
+        },
+        [png, text],
+      );
+    const paste = () => guy.keyboard.press('ControlOrMeta+v');
+    const prints = guy.locator('.column > .photos .photos__print img');
+    const count = async (n, what) => {
+      await waitFor(async () => (await prints.count()) === n, 5000, `${n} photo(s): ${what}`);
+    };
+    await guy.goto(`${url}/lists`);
+    await guy.locator('.foldercard__name', { hasText: /^To do$/ }).click();
+    await addVia(guy, ['Glue the vase']);
+    // On the folder, with the cursor nowhere; Undo takes it off again.
+    await copy();
+    await paste();
+    await guy.locator('.toast', { hasText: 'Photo added to To do' }).waitFor({ timeout: 5000 });
+    await count(1, 'pasted on the folder');
+    await guy.locator('.toast', { hasText: 'Photo added' }).locator('.toast__action--undo').click();
+    await count(0, 'after Undo');
+    // With the cursor in a row's name, it goes on that task, not on the folder.
+    const row = guy.locator('li.row', { hasText: 'Glue the vase' }).first();
+    await row.locator(':scope > .row__body .row__title').click();
+    await guy.waitForFunction(() => document.activeElement?.matches('li.row input, li.row textarea, li.row [contenteditable]'), null, { timeout: 4000 });
+    await paste();
+    await guy.locator('.toast', { hasText: 'Photo added to Glue the vase' }).waitFor({ timeout: 5000 });
+    await count(0, 'on the folder, when it was for a row');
+    await guy.keyboard.press('Escape');
+    // On the task's page; from its note too, unless words came with it.
+    await guy.goto(`${url}/i/${await row.getAttribute('data-id')}`);
+    await count(1, 'on the task');
+    await paste();
+    await count(2, 'pasted on its page');
+    const note = guy.locator('.column > textarea.notes');
+    await note.click();
+    await paste();
+    await count(3, 'pasted with the cursor in its note');
+    await copy('Two parts epoxy');
+    await paste();
+    await guy.waitForTimeout(600);
+    if ((await note.inputValue()) !== 'Two parts epoxy') throw new Error(`the note reads “${await note.inputValue()}”`);
+    await count(3, 'words pasted into its note');
+    await shot(guy, '38g-pasted-photos');
+    // In New: Enter straight after the paste still keeps it, and the page under it gets nothing.
+    await copy();
+    await guy.goto(`${url}/lists`);
+    await guy.locator('.foldercard__name', { hasText: /^To do$/ }).click();
+    await plus(guy);
+    await guy.locator('.composer__input').fill('Frame the print');
+    await paste();
+    await guy.locator('.composer__photos img').waitFor({ timeout: 5000 });
+    await paste();
+    await guy.keyboard.press('Enter');
+    await guy.locator('.composer').waitFor({ state: 'detached', timeout: 5000 });
+    await count(0, 'on the folder under New');
+    const made = guy.locator('li.row', { hasText: 'Frame the print' }).first();
+    await guy.goto(`${url}/i/${await made.getAttribute('data-id')}`);
+    await count(2, 'on the task made in New');
+  });
+
   let recoveryCode = null;
   await check('Recovery: Guy makes a code; a brand-new phone comes back as Guy, private things and all', async () => {
     await guy.goto(`${url}/settings`);

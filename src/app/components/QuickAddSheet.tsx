@@ -11,11 +11,12 @@ import { usePrefs } from '../usePrefs';
 import { folderView } from '../views';
 import { Icon } from '../ui/Icon';
 import { Sheet, useOverlays } from '../ui/overlays';
+import { usePasteImages } from '../ui/pasteImage';
 import { useBackGuard } from '../ui/backGuard';
 import { lineVars, Button, GlyphButton, useNudge } from '../ui/primitives';
 import { TaskSwatches } from './pickers';
 import { setHighlight } from '../highlights';
-import { pickPhoto } from './Photos';
+import { pickPhoto, photosFrom } from './Photos';
 import { STOCK_START, StockSteppers, type StockLevels } from './StockCount';
 import { UrgentTag } from './RowTags';
 import { EChip } from './chips';
@@ -188,6 +189,16 @@ function Composer({
   // Everything else a task can have, here from the start: a note, photos, a count, Ongoing, a star.
   const [more, setMore] = useState<More>(restore?.more ?? NO_MORE);
   const [photos, setPhotos] = useState<string[]>([]);
+  // A picture pasted anywhere in the sheet. It takes a moment to read: added before that (paste,
+  // Enter), it goes on the task that was made.
+  const madeId = useRef<string | null>(null);
+  usePasteImages((files) => {
+    void photosFrom(files, toast).then((urls) => {
+      const id = madeId.current;
+      if (!id) return setPhotos((p) => [...p, ...urls]);
+      if (hub.item(id)) for (const u of urls) hub.addPhoto(`item:${id}`, u);
+    });
+  });
   const noteField = useRef<HTMLTextAreaElement>(null);
   useAutosize(more.note, noteField);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -268,6 +279,7 @@ function Composer({
       then:
         raw === undefined
           ? (id) => {
+              madeId.current = id;
               if (more.note.trim()) hub.updateItem(id, { notes: more.note.trim() });
               for (const p of photos) hub.addPhoto(`item:${id}`, p);
               if (more.stock && !c.parent) hub.setStock(id, more.stock);

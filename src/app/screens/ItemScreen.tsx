@@ -1,5 +1,5 @@
 import { PathCrumbs } from '../components/PathCrumbs';
-import { addPhotoTo, Photos } from '../components/Photos';
+import { addPhotoTo, Photos, usePastePhotos } from '../components/Photos';
 import { useBackGuard } from '../ui/backGuard';
 import { AlsoSheet, alsoLabel, ItemMenu } from '../components/ItemMenu';
 import { StockCount } from '../components/StockCount';
@@ -38,6 +38,7 @@ export function ItemScreen({ id }: { id: string }) {
   // The + adds a step of this item (a chip in the sheet makes it its own task instead).
   const openNew = () => openSheet((close) => <QuickAddSheet onClose={close} listId={item?.listId} parentId={item?.id} />);
   useAddAction(openNew, 'Add a subtask');
+  usePastePhotos(`item:${id}`, !!item && hub.canEdit(item));
   // From a notification's buttons: ?do=done (or ok) ticks it, ?do=later puts it off, ?do=onit says I'm on it.
   useEffect(() => {
     const act = new URLSearchParams(location.search).get('do');
@@ -215,7 +216,7 @@ export function ItemScreen({ id }: { id: string }) {
           </p>
           {editable ? (
             // A photo: at the card's foot, under the tick.
-            <button type="button" className="herophoto" aria-label={photoN ? `Add a photo (${photoN})` : 'Add a photo'} title="Add a photo" onClick={() => void addPhoto()}>
+            <button type="button" className="herophoto" aria-label={photoN ? `Add a photo (${photoN})` : 'Add a photo'} title="Add a photo, or paste one" onClick={() => void addPhoto()}>
               <Icon name={G.photo} />
               {photoN ? <span className="herophoto__n num">{photoN}</span> : null}
             </button>

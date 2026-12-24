@@ -16,7 +16,7 @@ function watchInput(): void {
   if (watching || typeof window === 'undefined') return;
   watching = true;
   const mark = () => (lastInput = performance.now());
-  for (const ev of ['pointerdown', 'keydown', 'input', 'change', 'drop'] as const) window.addEventListener(ev, mark, { capture: true, passive: true });
+  for (const ev of ['pointerdown', 'keydown', 'input', 'change', 'drop', 'paste'] as const) window.addEventListener(ev, mark, { capture: true, passive: true });
   // A drag ends on a pointerup a while after its pointerdown.
   window.addEventListener('pointerup', mark, { capture: true, passive: true });
 }
@@ -70,6 +70,10 @@ const SHORTCUTS: Array<{ where: string; keys: Array<{ keys: string[]; what: stri
       { keys: ['X'], what: 'Tick it (Space too)' },
       { keys: ['U'], what: 'Urgent, or not' },
     ],
+  },
+  {
+    where: 'On a task, a folder, or a new task',
+    keys: [{ keys: ['MOD', 'V'], what: 'Add the picture you copied' }],
   },
   {
     where: 'In search',

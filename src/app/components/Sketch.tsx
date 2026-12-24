@@ -23,7 +23,7 @@ const MAX_SIDE = 1100;
 type Stroke = { color: string; w: number; pts: Array<[number, number]> };
 
 /** Read a picked file as a data URL. */
-function readImage(file: File): Promise<string> {
+export function readImage(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result));
@@ -191,7 +191,11 @@ export function shrinkImage(src: string, max = 720): Promise<string> {
       const c = document.createElement('canvas');
       c.width = Math.round(i.naturalWidth * k);
       c.height = Math.round(i.naturalHeight * k);
-      c.getContext('2d')!.drawImage(i, 0, 0, c.width, c.height);
+      const ctx = c.getContext('2d')!;
+      // A JPEG has no see-through: without paper under it, a window's screenshot gets a black edge.
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(i, 0, 0, c.width, c.height);
       let out = c.toDataURL('image/jpeg', 0.8);
       if (out.length > 160_000) out = c.toDataURL('image/jpeg', 0.6);
       resolve(out);
