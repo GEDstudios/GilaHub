@@ -6,11 +6,13 @@
  *   /api/invite/:id           claim a pairing invite (one-time)
  *   /api/recovery/:id         fetch a recovery copy (sealed with the person's recovery code)
  *   /api/whatsapp             what's sent to the hub's WhatsApp contact (Meta calls it)
+ *   /api/privacy              what that contact does with it, in plain words (Meta asks for the address)
  *   everything else           the PWA (static assets, SPA fallback)
  */
 import { Household, type Env } from './household';
 import { Invites } from './invites';
 import { signedByMeta } from './mailbox';
+import { privacyPage } from './privacy';
 import { configured, WhatsApp } from './whatsapp';
 
 export { Household, Invites, WhatsApp };
@@ -43,6 +45,7 @@ export default {
       return stub.fetch(req);
     }
 
+    if (url.pathname === '/api/privacy') return privacyPage(SECURITY_HEADERS);
     if (url.pathname === '/api/whatsapp' && configured(env)) return whatsapp(req, url, env);
 
     if (url.pathname.startsWith('/api/')) return Response.json({ error: 'not found' }, { status: 404 });

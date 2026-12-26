@@ -32,8 +32,9 @@ these pages about; the names below are what to look for.
    App, choose the WhatsApp use case, and make (or pick) a business portfolio for it.
 2. **A number.** The app's WhatsApp → API Setup page gives a **test number**, free. Note its
    *Phone number ID* (not the number itself). Add both our phones under the "To" recipients: a test
-   number only writes to phones listed there. A number of our own (one that isn't on WhatsApp
-   already) can take its place later: only `WA_PHONE_ID` changes.
+   number only writes to phones listed there, and is free for 90 days. A number of our own (one
+   that isn't on WhatsApp already) can take its place: `WA_PHONE_ID` changes, the system user of
+   step 3 is given its WhatsApp account, and we each connect again.
 3. **A key that lasts.** The token on that page works for a day. For a lasting one: Business
    settings → System users → add one, give it the app and the WhatsApp account with full control,
    then Generate token with `whatsapp_business_messaging` and `whatsapp_business_management`. Pick
@@ -41,7 +42,7 @@ these pages about; the names below are what to look for.
    (Settings → WhatsApp says so).
 4. **The app's secret.** App settings → Basic → App secret.
 5. **Give the three to the hub**: Cloudflare → Workers → `gila-hub` → Settings → Variables and
-   Secrets, each as a *Secret*, or from a checkout of this repository:
+   Secrets, each at *runtime* (not Build), as a *Secret*, or from a checkout of this repository:
    ```bash
    npx wrangler secret put WA_TOKEN
    ```
@@ -58,8 +59,10 @@ these pages about; the names below are what to look for.
    - Verify token: `gila-hub`
 
    Verify and save, then subscribe to the **messages** field.
-7. **Publish the app** (switch it to *Live*). Meta says some messages aren't passed on while it's in
-   development. It asks for a privacy policy address; nobody else will see the app.
+7. **Publish the app.** Until it's published Meta passes on only its own test messages, not ours. It
+   asks for a privacy policy address (App settings → Basic): `https://<our-hub-address>/api/privacy`,
+   a page the hub serves itself ([`worker/privacy.ts`](../worker/privacy.ts); keep it true to
+   *Who can read what* below).
 8. **Connect our phones**, each of us in our own app: Settings → **WhatsApp** → Connect my WhatsApp
    → **Send it**. Then pick the folders it offers.
 
@@ -67,10 +70,13 @@ If nothing comes: Settings → WhatsApp shows the last thing WhatsApp turned dow
 ran out). No answer at all to a connected phone means the message never reached the hub: look at
 steps 6 and 7.
 
-**What it costs.** Writing to it is free. Meta sets the price of its answers and changes it: see
-[their pricing](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing).
-If an answer can't be sent, what we wrote is added all the same; the buttons are all that's missing,
-so it goes to my own To-Do unless I named a folder.
+**What it costs.** Writing to it is free, and so are its first 1,000 answers a month for each number;
+what we'd send it is far below that. Past them Meta charges for each answer, but only a WhatsApp
+account with a payment method of its own: without one it stops delivering answers and bills nothing
+([their pricing](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing),
+read in December 2026). So leave the payment method empty. If an answer can't be sent, what we wrote
+is added all the same; the buttons are all that's missing, so it goes to my own To-Do unless I named
+a folder.
 
 ## Who can read what
 

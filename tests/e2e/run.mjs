@@ -2139,6 +2139,8 @@ try {
     const has = async (p, title) => (await p.locator('.row__title', { hasText: title }).count()) > 0;
 
     await check('WhatsApp: a code from Settings connects each phone, and nobody else is answered', async () => {
+      const policy = await fetch(`${url}/api/privacy`);
+      if (!policy.ok || !/text\/html/.test(policy.headers.get('content-type')) || !(await policy.text()).includes('Having it removed')) throw new Error('no privacy page for Meta');
       await connect(guy, GUY, ['Shopping', 'Chores', 'To do']);
       await connect(hila, HILA, ['Shopping']);
       if (!(await write(STRANGER, 'hello')).none) throw new Error('a stranger was answered');
