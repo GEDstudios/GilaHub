@@ -194,9 +194,12 @@ interface FolderView {
 /**
  * A folder's Ongoing card, apart from the rest of its page: what's still to do there, and what's
  * done there until cleared (ticked, or a kept-stocked thing bought: enough in again).
+ * With `own` (a page that lists each folder apart), only that folder's: what's ongoing in a folder
+ * inside stays in that folder's list. By tag there are no such lists, so the one card has it all.
  */
-export function ongoingOf(v: Pick<FolderView, 'open' | 'tray' | 'stocked'>): { open: Item[]; done: Item[] } {
-  return { open: v.open.filter((i) => i.ongoingAt), done: [...v.tray, ...v.stocked].filter(ongoingDone) };
+export function ongoingOf(v: Pick<FolderView, 'open' | 'tray' | 'stocked'>, own?: string): { open: Item[]; done: Item[] } {
+  const here = (i: Item) => !own || i.listId === own;
+  return { open: v.open.filter((i) => i.ongoingAt && here(i)), done: [...v.tray, ...v.stocked].filter((i) => ongoingDone(i) && here(i)) };
 }
 
 /** Neither it nor a task it's under was cleared away. */

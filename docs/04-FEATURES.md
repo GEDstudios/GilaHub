@@ -122,6 +122,9 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   of every task it's under, saying which one it's part of when that's not this one). In the
   folder it stays under its task, marked Ongoing. Clear only takes it out, still ticked under its task. A kept-stocked thing to buy goes in the same way: counted back up there
   (bought), it's done, a chip carrying its count that opens in place; Clear sends it to In stock.
+  A folder's card is only for its own tasks: what's ongoing in a folder inside it (or one it
+  shows) stays in that folder's list on the page, marked Ongoing, and is in the card on that
+  folder's own page. By tag, where the folders are mixed (Shopping), the one card has them all.
 - **Dragging** in a list: up and down places it; pulled right it goes under the task above;
   a subtask pulled left comes out. As cards: drag to reorder, rest one on another to nest it.
   Onto a folder, a step of the path or a tab moves it there; a subtask let go on one becomes a

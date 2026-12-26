@@ -559,10 +559,13 @@ export function FolderScreen({ id }: { id: string }) {
   const filter = useFilter(listKey(id));
   // Ongoing (swiped right): in its own card above, not in the lists below. Done there: ticked,
   // or a kept-stocked thing bought (it waits there, not under In stock, until cleared).
-  const { open: ongoingOpen, done: ongoingDone } = ongoingOf(v);
-  // On it: something I put in Ongoing here (a task, or a subtask: that's in its task's own card)
-  // is still open, and I'm looking at it.
-  const onNow = [...ongoingOpen, ...v.steps.filter(isTodo)];
+  // A folder inside keeps its own ongoing ones in its list here, marked: its card is on its page.
+  // (By tag, the folders are mixed: the one card is for all of them, as in the store.)
+  const { open: ongoingOpen, done: ongoingDone } = ongoingOf(v, view === 'tags' ? undefined : id);
+  const inCard = new Set([...ongoingOpen, ...ongoingDone].map((i) => i.id));
+  // On it: something I put in Ongoing here (a task, one of a folder inside too, or a subtask:
+  // that's in its task's own card) is still open, and I'm looking at it.
+  const onNow = [...v.open.filter((i) => i.ongoingAt), ...v.steps.filter(isTodo)];
   const focus = onNow.some((i) => i.ongoingBy === hub.meId);
   // My partner hears of it only for what they can see: in a private folder, or on an "Only me"
   // thing, I'm on it quietly (no alert, no "on it" for their phone).
@@ -584,8 +587,8 @@ export function FolderScreen({ id }: { id: string }) {
   }
 
   // (A subtask in Ongoing stays under its task below, marked: its own card is on its task's page.)
-  const stocked = v.stocked.filter((i) => !i.ongoingAt);
-  const keep = (i: Item) => !i.ongoingAt && filter.test(i, true);
+  const stocked = v.stocked.filter((i) => !inCard.has(i.id));
+  const keep = (i: Item) => !inCard.has(i.id) && filter.test(i, true);
   const groups = v.groups.map((g) => ({ ...g, items: g.items.filter(keep) })).filter((g) => g.items.length || g.listId === id || !filter.active);
   const urgent = v.urgent.filter(keep);
   const shownN = groups.reduce((n, g) => n + g.items.length, 0);
@@ -593,7 +596,7 @@ export function FolderScreen({ id }: { id: string }) {
   const parent = hub.parentOf(id);
   const n = v.open.length;
   // Everything else done is just Done.
-  const done = [...v.tray.filter((i) => !i.ongoingAt), ...v.cleared].sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0));
+  const done = [...v.tray.filter((i) => !inCard.has(i.id)), ...v.cleared].sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0));
 
   const clearOngoing = () => {
     const k = ongoingDone.length;
