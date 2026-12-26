@@ -66,8 +66,9 @@ these pages about; the names below are what to look for.
 8. **Connect our phones**, each of us in our own app: Settings → **WhatsApp** → Connect my WhatsApp
    → **Send it**. Then pick the folders it offers.
 
-If nothing comes: Settings → WhatsApp shows the last thing WhatsApp turned down (190 is a key that
-ran out). No answer at all to a connected phone means the message never reached the hub: look at
+If nothing comes: Settings → WhatsApp shows why the last answer wasn't sent or delivered, as Meta's own code (190 is a
+key that ran out; the rest are in
+[their list](https://developers.facebook.com/documentation/business-messaging/whatsapp/support/error-codes)). No answer at all to a connected phone means the message never reached the hub: look at
 steps 6 and 7.
 
 **What it costs.** Writing to it is free, and so are its first 1,000 answers a month for each number;

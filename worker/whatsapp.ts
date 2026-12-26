@@ -29,6 +29,12 @@ interface Incoming {
   interactive?: { button_reply?: { id?: string }; list_reply?: { id?: string } };
 }
 
+/** What became of an answer: Meta takes one first, and says only later that it couldn't be delivered. */
+interface Status {
+  status?: string;
+  errors?: Array<{ code?: number }>;
+}
+
 export interface Contact {
   /** The hub has a WhatsApp number to use at all. */
   on: boolean;
@@ -103,10 +109,11 @@ export class WhatsApp extends DurableObject<Env> {
 
   /** A webhook call, already known to be Meta's. Throws when something should be sent again. */
   async receive(body: unknown): Promise<void> {
-    const entries = (body as { entry?: Array<{ changes?: Array<{ field?: string; value?: { metadata?: { phone_number_id?: string }; messages?: Incoming[] } }> }> })?.entry ?? [];
+    const entries = (body as { entry?: Array<{ changes?: Array<{ field?: string; value?: { metadata?: { phone_number_id?: string }; messages?: Incoming[]; statuses?: Status[] } }> }> })?.entry ?? [];
     for (const change of entries.flatMap((e) => e.changes ?? [])) {
       const v = change.value;
       if (change.field !== 'messages' || !v || (v.metadata?.phone_number_id && v.metadata.phone_number_id !== this.env.WA_PHONE_ID)) continue;
+      for (const s of v.statuses ?? []) this.became(s);
       for (const m of v.messages ?? []) {
         if (typeof m.id !== 'string') continue;
         const now = Date.now();
@@ -122,6 +129,15 @@ export class WhatsApp extends DurableObject<Env> {
         }
       }
     }
+  }
+
+  /** One that Meta took and then couldn't deliver is trouble until another gets through. */
+  private became(s: Status): void {
+    if (s.status === 'failed') {
+      const code = Number(s.errors?.[0]?.code) || 0;
+      console.warn(`whatsapp not delivered: code ${code}`);
+      this.setKv('trouble', JSON.stringify({ at: Date.now(), code, late: true }));
+    } else if (s.status === 'delivered' || s.status === 'read') this.sql.exec("DELETE FROM kv WHERE k = 'trouble'");
   }
 
   private async hear(m: Incoming): Promise<void> {
@@ -227,7 +243,8 @@ export class WhatsApp extends DurableObject<Env> {
       });
       const out = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       if (res.ok) {
-        this.sql.exec("DELETE FROM kv WHERE k = 'trouble'");
+        // Taken isn't delivered: trouble that came later stays until one gets through (`became`).
+        if (!(JSON.parse(this.kv('trouble') ?? '{}') as { late?: boolean }).late) this.sql.exec("DELETE FROM kv WHERE k = 'trouble'");
         return out;
       }
       const code = Number((out.error as { code?: number } | undefined)?.code) || res.status;

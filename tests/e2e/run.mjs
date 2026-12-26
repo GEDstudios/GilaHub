@@ -2216,6 +2216,17 @@ try {
       await shot(guy, '94-whatsapp-later');
     });
 
+    await check('WhatsApp: an answer Meta took and couldn’t deliver is said in Settings, until one gets through', async () => {
+      const became = (status, code) => post({ entry: [{ changes: [{ field: 'messages', value: { metadata: { phone_number_id: wa.phone }, statuses: [{ id: 'out', status, ...(code ? { errors: [{ code }] } : {}) }] } }] }] });
+      await became('failed', 131026);
+      await write(GUY, 'private: still trying');
+      await guy.goto(`${url}/settings`);
+      await guy.getByText(/couldn’t answer last time \(131026\)/).waitFor({ timeout: 5000 });
+      await became('delivered');
+      await guy.goto(`${url}/settings`);
+      await guy.getByText(/ending 0001/).waitFor({ timeout: 5000 });
+    });
+
     await check('WhatsApp: Disconnect, and it no longer knows the phone', async () => {
       await guy.goto(`${url}/settings`);
       await guy.getByRole('button', { name: 'Disconnect', exact: true }).click();
