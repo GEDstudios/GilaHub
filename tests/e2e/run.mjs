@@ -1205,6 +1205,26 @@ try {
     await guy.getByRole('heading', { name: 'Next trip', level: 1 }).waitFor({ timeout: 3000 });
   });
 
+  await check('Ongoing in a folder inside: it stays in that folder’s list, marked, not in the outer folder’s card; on its own page it is in the card', async () => {
+    // Still on Next trip, with Packing inside it.
+    const inner = guy.locator('.aisle[data-list]', { has: guy.locator('.aisle__head', { hasText: 'Packing' }) });
+    const passport = inner.locator('li.row:not(.row--nested)', { hasText: 'Passport' }).first();
+    await swipeRow(guy, guyCtx, passport.locator(':scope > .row__body .row__title'), 150);
+    await passport.locator(':scope > .row__body .meta--ongoing').waitFor({ timeout: 3000 });
+    if (await guy.locator('.ongoing li.row', { hasText: 'Passport' }).count()) throw new Error('the inner folder’s task went into the outer folder’s Ongoing card');
+    await shot(guy, '12c-ongoing-inside');
+    await guy.locator('.foldercard__name', { hasText: /^Packing$/ }).click();
+    await guy.getByRole('heading', { name: 'Packing', level: 1 }).waitFor({ timeout: 5000 });
+    await guy.locator('.ongoing li.row', { hasText: 'Passport' }).waitFor({ timeout: 3000 });
+    await shot(guy, '12d-ongoing-its-page');
+    await guy.goBack();
+    await guy.getByRole('heading', { name: 'Next trip', level: 1 }).waitFor({ timeout: 5000 });
+    // Swiped left where it is, it's out.
+    await swipeRow(guy, guyCtx, passport.locator(':scope > .row__body .row__title'), -150);
+    await passport.locator(':scope > .row__body .meta--ongoing').waitFor({ state: 'detached', timeout: 3000 });
+    await waitFor(async () => (await guy.locator('.toast').count()) === 0, 8000, 'the toasts to go');
+  });
+
   await check('The … menus: a task moves and lives in a second place from its menu; a folder’s settings open from its own', async () => {
     // Still on Next trip. Into Packing, then its task.
     await guy.locator('.foldercard__name', { hasText: /^Packing$/ }).click();

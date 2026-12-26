@@ -145,6 +145,24 @@ describe('Ongoing (swiped right)', () => {
     expect(guy.item(paint)?.ongoingAt).toBeGreaterThan(0);
   });
 
+  it('a folder’s card is for its own tasks: one inside keeps its ongoing ones in its own list; by tag, one card has them all', async () => {
+    const guy = await person('guy');
+    const home = guy.createList({ name: 'Home' });
+    const garden = guy.createList({ name: 'Garden', parentId: home });
+    const shelf = guy.addItem(home, { title: 'Fix the shelf' });
+    const roses = guy.addItem(garden, { title: 'Cut the roses' });
+    const weeds = guy.addItem(garden, { title: 'Pull the weeds' });
+    for (const id of [shelf, roses, weeds]) guy.setOngoing(id, true);
+    guy.toggle(weeds);
+    const ids = (o: { open: { id: string }[]; done: { id: string }[] }) => ({ open: o.open.map((i) => i.id).sort(), done: o.done.map((i) => i.id) });
+    const page = folderView(guy, home, true, 'list', {});
+    expect(ids(ongoingOf(page, home))).toEqual({ open: [shelf], done: [] });
+    expect(page.groups.find((g) => g.listId === garden)?.items.map((i) => i.id)).toEqual([roses]);
+    // On its own page, they're in its card.
+    expect(ids(ongoingOf(folderView(guy, garden, false, 'list', {}), garden))).toEqual({ open: [roses], done: [weeds] });
+    expect(ids(ongoingOf(folderView(guy, home, true, 'tags', {})))).toEqual({ open: [shelf, roses].sort(), done: [weeds] });
+  });
+
   it('my person sees what I am on, and who is on it', async () => {
     const guy = await person('guy');
     const hila = await person('hila');
