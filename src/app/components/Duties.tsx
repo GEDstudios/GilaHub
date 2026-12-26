@@ -2,6 +2,8 @@ import { tourDone, tourList, tourWatch } from '../tour';
 import { updateReady } from '../update';
 import { useEffect } from 'react';
 import { afterTick } from '../notify';
+import { sendOffer, takeMail, type FromMail } from '../mail';
+import { markFresh } from '../ui/fresh';
 import { watchActivity } from '../activity';
 import { putOff } from '../tick';
 import { announce, sawItHappen, useArrivalWatch, type Arrival } from './Arrivals';
@@ -105,6 +107,63 @@ export function Duties() {
       clearInterval(timer);
     };
   }, [rt, hub, toast]);
+
+  // What we sent the hub's WhatsApp contact: added as soon as the hub says there's some.
+  useEffect(() => {
+    const collect = (done?: (added: FromMail[]) => void) =>
+      void takeMail(rt)
+        .then((added) => {
+          done?.(added);
+          const mine = added.filter((a) => a.from === hub.meId && a.fresh);
+          if (!mine.length) return;
+          markFresh(mine[0].id);
+          const made = mine.filter((a) => a.made);
+          toast(`From WhatsApp: ${mine.length === 1 ? mine[0].title : `${mine.length} things`}`, {
+            ...(made.length === mine.length ? { undo: () => made.forEach((a) => hub.delete(a.id)) } : {}),
+          });
+        })
+        .catch(() => {
+          /* offline: the hub says so again when it's back */
+        });
+    const listen = () => rt.sync?.whenMail(() => collect());
+    listen();
+    const off = rt.onRelay(listen);
+    // A phone's push, while a page is open: it's asked to do it, and says it will.
+    const sw = swContainer();
+    const onMail = (e: MessageEvent) => {
+      if (e.data?.type !== 'mail') return;
+      e.ports[0]?.postMessage({ yes: true });
+      collect((added) => e.ports[0]?.postMessage({ added }));
+    };
+    sw?.addEventListener('message', onMail);
+    return () => {
+      rt.sync?.whenMail(null);
+      off();
+      sw?.removeEventListener('message', onMail);
+    };
+  }, [rt, hub, toast]);
+
+  // The folders I offer in WhatsApp, kept as they're called now.
+  const offers = !!prefs.whatsapp;
+  useEffect(() => {
+    if (!offers) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const send = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        // Only once it's all here: a folder that hasn't arrived isn't one taken away.
+        void rt.sync?.whenCaughtUp().then(() => sendOffer(rt)).catch(() => {});
+      }, 1500);
+    };
+    send();
+    const offStore = rt.store.subscribe(send);
+    const offRelay = rt.onRelay(send);
+    return () => {
+      clearTimeout(timer);
+      offStore();
+      offRelay();
+    };
+  }, [rt, offers]);
 
   useEffect(() => {
     const wake = () => {

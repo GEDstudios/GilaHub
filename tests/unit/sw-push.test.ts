@@ -16,17 +16,28 @@ const ANDROID = 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
 
 /** The worker as the phone runs it, with a push to give it and what it showed. */
-async function phone(opts: { ua?: string; looking?: boolean } = {}) {
+async function phone(opts: { ua?: string; looking?: boolean; mail?: Array<{ id: string; title: string; where: string }>; page?: 'visible' | 'hidden' | 'frozen' } = {}) {
   const factory = new IDBFactory();
   const session = newSession();
   await saveSession(await IdbPersistence.open(factory), session);
   const shown: Shown[] = [];
   const posted: Array<{ notes: unknown[]; brief: { title: string } | null }> = [];
   const on: Record<string, (e: unknown) => void> = {};
+  let alone = 0;
+  /** An open page: it answers "there's mail", unless it's frozen. */
+  const page = {
+    visibilityState: opts.page === 'visible' ? 'visible' : 'hidden',
+    postMessage: (_: unknown, ports: MessagePort[]) => {
+      if (opts.page === 'frozen') return;
+      ports[0].postMessage({ yes: true });
+      ports[0].postMessage({ added: opts.mail ?? [] });
+    },
+  };
   const self = {
+    GilaAct: { mail: async () => (alone++, opts.mail ?? []) },
     addEventListener: (name: string, f: (e: unknown) => void) => (on[name] = f),
     registration: { showNotification: async (title: string, options: Shown['options']) => void shown.push({ title, options }) },
-    clients: { matchAll: async () => (opts.looking ? [{ visibilityState: 'visible', focused: true, postMessage: (m: (typeof posted)[number]) => posted.push(m) }] : []) },
+    clients: { matchAll: async () => (opts.page ? [page] : opts.looking ? [{ visibilityState: 'visible', focused: true, postMessage: (m: (typeof posted)[number]) => posted.push(m) }] : []) },
   };
   const caches = { open: async () => ({ put: async () => {} }), match: async () => undefined };
   const source = readFileSync(resolve(__dirname, '../../src/sw/sw.js'), 'utf8').replace('__PRECACHE__', '[]').replace('__FONTS__', '{}');
@@ -39,7 +50,12 @@ async function phone(opts: { ua?: string; looking?: boolean } = {}) {
       await done;
     }
   };
-  return { push, shown, posted };
+  const mail = async () => {
+    let done: Promise<unknown> = Promise.resolve();
+    on.push({ data: { json: () => ({ mail: 1 }) }, waitUntil: (p: Promise<unknown>) => (done = p) });
+    await done;
+  };
+  return { push, mail, shown, posted, alone: () => alone };
 }
 
 const reminder = (id: string, title: string): NotePayload => ({ title, body: 'Today · Home', url: `/i/${id}`, tag: id, kind: 'reminder', later: 'day' });
@@ -97,5 +113,33 @@ describe('reminders that come due together', () => {
     await p.push([three[0]]);
     expect(p.shown).toHaveLength(1);
     expect(p.shown[0].options).toMatchObject({ silent: false, renotify: true });
+  });
+});
+
+describe('something sent to our WhatsApp contact', () => {
+  const milk = [{ id: 'w1', title: 'Milk', where: 'Shopping' }];
+
+  it('is added with the app closed, and said without a sound', async () => {
+    const p = await phone({ mail: milk });
+    await p.mail();
+    expect(p.alone()).toBe(1);
+    expect(p.shown).toHaveLength(1);
+    expect(p.shown[0]).toMatchObject({ title: 'Milk', options: { body: 'From WhatsApp · Shopping', silent: true, data: { url: '/i/w1' } } });
+  });
+
+  it('is left to the page I’m looking at, which says so itself', async () => {
+    const p = await phone({ mail: milk, page: 'visible' });
+    await p.mail();
+    expect(p.alone()).toBe(0);
+    expect(p.shown).toEqual([]);
+  });
+
+  it('is left to a page in the background, but one that’s frozen can’t', async () => {
+    const back = await phone({ mail: milk, page: 'hidden' });
+    await back.mail();
+    expect([back.alone(), back.shown.map((n) => n.title)]).toEqual([0, ['Milk']]);
+    const frozen = await phone({ mail: milk, page: 'frozen' });
+    await frozen.mail();
+    expect([frozen.alone(), frozen.shown.map((n) => n.title)]).toEqual([1, ['Milk']]);
   });
 });

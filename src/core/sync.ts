@@ -50,6 +50,8 @@ type ServerMsg =
   | { type: 'ops'; ops: Array<{ seq: number; k: Scope; c: string }>; cursor: number; more?: boolean; epoch?: string | null }
   | { type: 'ack'; acks: Array<[string, number]>; cursor: number }
   | { type: 'presence'; list: Presence[] }
+  /** Something we sent the WhatsApp contact waits to be added (app/mail.ts). */
+  | { type: 'mail' }
   | { type: 'error'; error: string };
 
 const BACKOFF = [800, 1500, 3000, 6000, 12000, 30000];
@@ -94,6 +96,7 @@ export class SyncClient {
   private label: string | null = null;
   /** Called once if the relay says this device was removed (from my list of devices, elsewhere). */
   onRemoved: (() => void) | null = null;
+  private mail: { waits: boolean; fn: (() => void) | null } = { waits: false, fn: null };
   private caughtUp!: () => void;
   private readonly firstBacklog = new Promise<void>((done) => (this.caughtUp = done));
 
@@ -127,6 +130,13 @@ export class SyncClient {
    */
   whenCaughtUp(): Promise<void> {
     return this.firstBacklog;
+  }
+
+  /** Called whenever the relay says there's mail (and at once, if it said so already). */
+  whenMail(fn: (() => void) | null): void {
+    this.mail.fn = fn;
+    if (fn && this.mail.waits) fn();
+    if (fn) this.mail.waits = false;
   }
 
   async start(): Promise<void> {
@@ -285,6 +295,10 @@ export class SyncClient {
         this.emit();
         break;
       }
+      case 'mail':
+        if (this.mail.fn) this.mail.fn();
+        else this.mail.waits = true;
+        break;
       case 'error':
         if (msg.error === 'removed') {
           // Taken off my list of devices: stop for good, and let the owner of this client forget.

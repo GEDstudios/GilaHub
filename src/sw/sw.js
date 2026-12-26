@@ -491,6 +491,50 @@ async function show(note, at, quiet) {
   }
 }
 
+/**
+ * Ask an open page to add it: it says at once that it will, then what it added. One that's frozen
+ * in the background never answers (null): then it's ours to do.
+ */
+const pageTakes = (client) =>
+  new Promise((resolve) => {
+    const ch = new MessageChannel();
+    let slow = setTimeout(() => resolve(null), 1500);
+    ch.port1.onmessage = (e) => {
+      clearTimeout(slow);
+      if (e.data.added) resolve(e.data.added);
+      else slow = setTimeout(() => resolve([]), 20_000);
+    };
+    client.postMessage({ type: 'mail' }, [ch.port2]);
+  });
+
+/**
+ * "There's mail" (the only push that isn't a sealed note: it says nothing else): something we
+ * sent the hub's WhatsApp contact. Added right here, and said quietly, for a push must show
+ * something; WhatsApp itself already said it's in.
+ */
+async function collect() {
+  const open = await within(self.clients.matchAll({ type: 'window', includeUncontrolled: true }), 2000, []);
+  let added = null;
+  for (const c of open) {
+    added = await pageTakes(c);
+    // I'm looking at it: the page says so itself.
+    if (added && c.visibilityState === 'visible') return logPush(true);
+    if (added) break;
+  }
+  if (!added) added = self.GilaAct && self.GilaAct.mail ? await within(self.GilaAct.mail(), 25_000, []) : [];
+  const one = added.length === 1 ? added[0] : null;
+  const where = added.length && added.every((a) => a.where === added[0].where) ? added[0].where : '';
+  await self.registration.showNotification(one ? one.title : added.length ? `${added.length} things` : 'Gila Hub', {
+    body: ['From WhatsApp', where].filter(Boolean).join(' · '),
+    tag: 'mail',
+    silent: true,
+    icon: '/icons/icon-192.png',
+    badge: '/icons/b-added.png',
+    data: { url: one ? `/i/${one.id}` : '/' },
+  });
+  await logPush(true);
+}
+
 self.addEventListener('push', (event) => {
   event.waitUntil(
     (async () => {
@@ -500,6 +544,7 @@ self.addEventListener('push', (event) => {
       } catch {
         /* show the generic note */
       }
+      if (msg && msg.mail) return collect();
       const notes = await within(openAll(msg), 4000, []);
       const some = notes.length ? notes.map((n) => ({ title: 'Gila Hub', url: '/', ...n })) : [{ title: 'Gila Hub', body: 'Something needs you.', url: '/' }];
       // Looking at the app right now: it shows there (with its doorbell), not over it. Never on

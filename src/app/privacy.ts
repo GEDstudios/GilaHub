@@ -25,6 +25,12 @@ export function listVisLabel(hub: Hub, list: Pick<List, 'visibility' | 'owner'>)
   return visLabel(listDefaultVis(hub, list), hub.member(list.owner)?.name);
 }
 
+/** Where a thing for both of us goes when nobody said: the last shared folder used, else To do, else the first there is. */
+export function sharedHome(hub: Hub, last: string | null): List | undefined {
+  const shared = hub.lists().filter((l) => l.visibility !== 'private');
+  return shared.find((l) => l.id === last) ?? shared.find((l) => l.name === 'To do') ?? shared[0];
+}
+
 /** The choices an item in this folder (under this parent) can take, the folder's default first. */
 export function allowedVis(hub: Hub, list: Pick<List, 'visibility' | 'owner'> | undefined, parent?: Item | null): VisChoice[] {
   if (list?.visibility === 'private' || (parent && hub.visibilityOf(parent) === 'private')) return ['private'];

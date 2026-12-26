@@ -1,12 +1,31 @@
 import { DurableObject } from 'cloudflare:workers';
 import { generateVapidKeys, sendPush, type PushSub, type SendResult, type VapidKeys } from './webpush';
 import { bundles } from './bundle';
+import type { How, Offered } from './chat';
+import { sealLetter } from './mailbox';
+import type { WhatsApp } from './whatsapp';
 
 export interface Env {
   HOUSEHOLD: DurableObjectNamespace<Household>;
   INVITES: DurableObjectNamespace;
   ASSETS: Fetcher;
+  WHATSAPP: DurableObjectNamespace<WhatsApp>;
+  /** The WhatsApp contact (docs/10-WHATSAPP.md): all three, or there is none. Secrets, set on Cloudflare. */
+  WA_TOKEN?: string;
+  WA_PHONE_ID?: string;
+  WA_SECRET?: string;
+  /** For tests: another address than Meta's, and a shorter wait for an answer. */
+  WA_API?: string;
+  WA_HOLD_MS?: string;
 }
+
+/** A letter lent to a device is its own for this long; then, if it never said it was added, another may have it. */
+const LEND_MS = 30_000;
+/** No open app took it in this long: a phone is woken. */
+const WAKE_MS = 6_000;
+/** Lent this often and never added: it waits for an app to open, and nobody is woken again. */
+const MAX_LENT = 5;
+const SCOPE = /^(?:h|p:[A-Za-z0-9]{1,64})$/;
 
 interface Attachment {
   dev: string;
@@ -67,6 +86,8 @@ export class Household extends DurableObject<Env> {
       CREATE INDEX IF NOT EXISTS reminders_at ON reminders(at);
       CREATE TABLE IF NOT EXISTS recs (rid TEXT PRIMARY KEY, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS devices (dev TEXT PRIMARY KEY, member TEXT NOT NULL, label TEXT, first INTEGER NOT NULL, last INTEGER NOT NULL, gone INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS boxes (k TEXT PRIMARY KEY, pub TEXT NOT NULL, priv TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS mail (id TEXT PRIMARY KEY, sender TEXT NOT NULL, folder TEXT, k TEXT NOT NULL, h TEXT, p TEXT, at INTEGER NOT NULL, ready INTEGER NOT NULL, lent INTEGER NOT NULL DEFAULT 0, times INTEGER NOT NULL DEFAULT 0, ring INTEGER, rung INTEGER NOT NULL DEFAULT 0);
     `);
     // What a phone's app understands (2: several notes in one push, bundle.ts). Added later:
     // phones from before it are 1 until their app says otherwise.
@@ -140,7 +161,7 @@ export class Household extends DurableObject<Env> {
         body.member,
         JSON.stringify(body.sub),
         Date.now(),
-        Number(body.v) >= 2 ? 2 : 1,
+        Math.min(3, Math.max(1, Math.floor(Number(body.v)) || 1)),
       );
       return json({ ok: true });
     }
@@ -252,6 +273,9 @@ export class Household extends DurableObject<Env> {
     // The sealed log, a page at a time: for looking back in time (the app, its own scopes).
     if (action === 'export' && req.method === 'GET') return this.export(url, false);
 
+    if (action === 'mail' && req.method === 'POST') return this.mail(await req.json());
+    if (action === 'whatsapp' && req.method === 'POST') return this.whatsapp(url.pathname.split('/')[3], await req.json());
+
     if (action === 'stats' && req.method === 'GET') {
       const ops = this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM ops').toArray()[0]?.n ?? 0;
       const subs = this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM subs').toArray()[0]?.n ?? 0;
@@ -259,6 +283,126 @@ export class Household extends DurableObject<Env> {
     }
 
     return json({ error: 'not found' }, 404);
+  }
+
+  // ---------- mail: what we send the WhatsApp contact, until a device of ours adds it ----------
+
+  /**
+   * A message comes in. It's sealed here and now, and only that is kept. With nowhere picked yet
+   * (`to` null) it's sealed both ways, for us and for its sender alone, and held for their answer:
+   * the one they pick is delivered and the other is never handed out. No answer in `hold`: theirs
+   * alone. False when their boxes aren't there (their app makes them when the phone is connected).
+   */
+  async mailIn(hh: string, m: { id: string; member: string; text: string; at: number; to: { private: boolean; folder: string | null } | null; hold: number }): Promise<boolean> {
+    const mine = `p:${m.member}`;
+    const pub = (k: string) => this.sql.exec<{ pub: string }>('SELECT pub FROM boxes WHERE k = ?', k).toArray()[0]?.pub;
+    const [ours, own] = [pub('h'), pub(mine)];
+    if (!ours || !own) return false;
+    const seal = (key: string, k: string) => sealLetter(key, { text: m.text, at: m.at }, `${hh}|${k}|mail`);
+    const h = !m.to || !m.to.private ? await seal(ours, 'h') : null;
+    const p = !m.to || m.to.private ? await seal(own, mine) : null;
+    const ready = Date.now() + (m.to ? 0 : m.hold);
+    this.sql.exec('INSERT INTO mail (id, sender, folder, k, h, p, at, ready, ring) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', m.id, m.member, m.to?.folder ?? null, m.to && !m.to.private ? 'h' : mine, h, p, m.at, ready, ready);
+    await this.ring();
+    return true;
+  }
+
+  /** They picked where it goes. False when it has gone out already (or never needed asking). */
+  async mailTo(id: string, to: { private: boolean; folder: string | null }): Promise<boolean> {
+    const now = Date.now();
+    const moved = this.sql.exec(
+      "UPDATE mail SET k = CASE WHEN ? THEN 'p:' || sender ELSE 'h' END, folder = ?, ready = ?, ring = ?, rung = 0 WHERE id = ? AND times = 0 AND h IS NOT NULL AND p IS NOT NULL",
+      to.private ? 1 : 0,
+      to.folder,
+      now,
+      now,
+      id,
+    ).rowsWritten;
+    if (moved) await this.ring();
+    return moved > 0;
+  }
+
+  /** The app's side of the box: what it has to open them with, taking what waits, and saying it's added. */
+  private async mail(body: { step?: string; member?: string; boxes?: Array<{ k: string; pub: string; priv: string }>; ids?: string[] }): Promise<Response> {
+    const mine = `p:${String(body.member ?? '').slice(0, 64)}`;
+    const boxes = () => this.sql.exec<{ k: string; pub: string; priv: string }>("SELECT k, pub, priv FROM boxes WHERE k = 'h' OR k = ?", mine).toArray();
+    if (body.step === 'boxes') {
+      // The first one made stays: another device may have made its own at the same moment.
+      for (const b of body.boxes ?? []) {
+        if (!SCOPE.test(b.k ?? '') || typeof b.pub !== 'string' || b.pub.length > 120 || typeof b.priv !== 'string' || b.priv.length > 2000) continue;
+        this.sql.exec('INSERT OR IGNORE INTO boxes (k, pub, priv) VALUES (?, ?, ?)', b.k, b.pub, b.priv);
+      }
+      return json({ boxes: boxes() });
+    }
+    if (body.step === 'take') {
+      const now = Date.now();
+      const rows = this.sql
+        .exec<{ id: string; k: string; c: string; from: string; folder: string | null; times: number }>(
+          "SELECT id, k, CASE WHEN k = 'h' THEN h ELSE p END AS c, sender AS \"from\", folder, times FROM mail WHERE ready <= ? AND lent < ? AND (k = 'h' OR k = ?) ORDER BY at, rowid LIMIT 50",
+          now,
+          now,
+          mine,
+        )
+        .toArray();
+      for (const r of rows) {
+        const back = now + LEND_MS;
+        this.sql.exec("UPDATE mail SET lent = ?, times = times + 1, ring = ?, rung = 0, h = CASE WHEN k = 'h' THEN h END, p = CASE WHEN k = 'h' THEN NULL ELSE p END WHERE id = ?", back, r.times + 1 < MAX_LENT ? back + 1000 : null, r.id);
+      }
+      if (rows.length) await this.scheduleAlarm();
+      return json({ letters: rows.map(({ times: _, ...r }) => r), boxes: rows.length ? boxes() : [] });
+    }
+    if (body.step === 'got') {
+      for (const id of (body.ids ?? []).slice(0, 100)) this.sql.exec('DELETE FROM mail WHERE id = ?', String(id));
+      return json({ ok: true });
+    }
+    return json({ error: 'bad step' }, 400);
+  }
+
+  /**
+   * Say there's mail: to the open apps first; if none has taken it a moment later, wake a phone.
+   * Never one of Apple's: a push there must show a notification every time, and this one says
+   * nothing yet. (Those add it when the app opens.)
+   */
+  private async ring(): Promise<void> {
+    const now = Date.now();
+    const due = this.sql.exec<{ id: string; k: string; sender: string; rung: number }>('SELECT id, k, sender, rung FROM mail WHERE ring <= ? AND ready <= ?', now, now).toArray();
+    const wake = new Set<string>();
+    for (const m of due) {
+      if (m.rung) wake.add(this.wakes(m.sender).length || m.k !== 'h' ? m.sender : '*');
+      this.sql.exec('UPDATE mail SET rung = 1, ring = ? WHERE id = ?', m.rung ? null : now + WAKE_MS, m.id);
+    }
+    const fresh = due.filter((m) => !m.rung);
+    for (const ws of fresh.length ? this.ctx.getWebSockets() : []) {
+      const a = this.att(ws);
+      if (a.ready && fresh.some((m) => m.k === 'h' || m.k === `p:${a.member}`)) this.send(ws, { type: 'mail' });
+    }
+    await this.scheduleAlarm();
+    for (const who of wake) for (const dev of this.wakes(who === '*' ? null : who)) await this.pushTo([dev.member], '{"mail":1}', { urgency: 'high', ttl: 86_400, topic: 'mail', dev: dev.dev });
+  }
+
+  /** The phones and computers that can be woken to add things by themselves (one person's, or anyone's). */
+  private wakes(member: string | null): Array<{ dev: string; member: string }> {
+    return this.sql
+      .exec<{ dev: string; member: string; sub: string }>('SELECT dev, member, sub FROM subs WHERE v >= 3')
+      .toArray()
+      .filter((s) => (!member || s.member === member) && !new URL((JSON.parse(s.sub) as PushSub).endpoint).host.endsWith('.apple.com'));
+  }
+
+  private waiting(member: string): boolean {
+    const now = Date.now();
+    return this.sql.exec("SELECT 1 FROM mail WHERE ready <= ? AND lent < ? AND (k = 'h' OR k = ?) LIMIT 1", now, now, `p:${member}`).toArray().length > 0;
+  }
+
+  /** The app's settings for the contact, passed on: only a device of this household gets this far. */
+  private async whatsapp(hh: string, body: { step?: string; member?: string; name?: string; folders?: Offered[]; how?: How }): Promise<Response> {
+    const member = String(body.member ?? '');
+    if (!/^[A-Za-z0-9]{1,64}$/.test(member)) return json({ error: 'no member' }, 400);
+    const wa = this.env.WHATSAPP.get(this.env.WHATSAPP.idFromName('whatsapp'));
+    if (body.step === 'code') return json({ code: await wa.code(hh, member) });
+    if (body.step === 'offer') await wa.offer(hh, member, String(body.name ?? ''), Array.isArray(body.folders) ? body.folders : [], body.how ?? {});
+    else if (body.step === 'forget') await wa.forget(hh, member);
+    else if (body.step !== 'state') return json({ error: 'bad step' }, 400);
+    return json(await wa.contact(hh, member));
   }
 
   // ---------- the off-site copy ----------
@@ -410,6 +554,8 @@ export class Household extends DurableObject<Env> {
     // `epoch`: which log this is. A device that knew another one (the hub was lost and set up
     // again, or put back from a copy) starts over and sends what it holds.
     this.send(ws, { type: 'ops', ops: rows, cursor: next, more, epoch: this.kv('created') });
+    // It has everything: now it can add what waits.
+    if (!more && !a.ready && this.waiting(a.member)) this.send(ws, { type: 'mail' });
   }
 
   private isGone(dev: string): boolean {
@@ -569,7 +715,7 @@ export class Household extends DurableObject<Env> {
   }
 
   private async scheduleAlarm(): Promise<void> {
-    const next = this.sql.exec<{ at: number | null }>('SELECT MIN(at) AS at FROM reminders').toArray()[0]?.at;
+    const next = this.sql.exec<{ at: number | null }>('SELECT MIN(at) AS at FROM (SELECT at FROM reminders UNION ALL SELECT ring FROM mail WHERE ring IS NOT NULL)').toArray()[0]?.at;
     if (next) await this.ctx.storage.setAlarm(Math.max(Date.now() + 1000, next));
   }
 
@@ -579,7 +725,7 @@ export class Household extends DurableObject<Env> {
       .toArray();
     for (const r of due) this.sql.exec('DELETE FROM reminders WHERE id = ?', r.id);
     await this.pushDue(due.map((r) => ({ id: r.id, members: JSON.parse(r.members) as string[], payload: r.payload })));
-    await this.scheduleAlarm();
+    await this.ring();
   }
 
   /**

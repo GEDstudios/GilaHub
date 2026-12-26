@@ -18,6 +18,7 @@
         │  Durable Object "Household" (SQLite): encrypted op log,        │
         │     push subscriptions, encrypted reminder queue, alarm        │
         │  Durable Object "Invites": short-lived encrypted invites       │
+        │  Durable Object "WhatsApp": our contact there, if it's set up  │
         └─────────────────────────────────────────────────────────────────┘
               │ every night, still sealed (a read-only key)
               ▼
@@ -81,7 +82,7 @@ A device that meets a table it doesn't know yet (an op from a newer version) kee
   - Making something shared again replays it under the household key.
 - **Cipher**: AES-256-GCM with a random 96-bit IV per op. The associated data binds each ciphertext to `household | scope`.
 - **Relay auth**: devices present `HKDF(householdKey, "gila-hub/auth")`. The relay stores only its SHA-256 and can never derive the key.
-- **What the relay can see**: opaque blobs, sizes, timestamps, which scope (household vs. *whose* personal) each blob belongs to, push endpoints, and reminder fire times. **It cannot see** any list, item, name or note.
+- **What the relay can see**: opaque blobs, sizes, timestamps, which scope (household vs. *whose* personal) each blob belongs to, push endpoints, and reminder fire times. **It cannot see** any list, item, name or note. The one exception is ours to turn on: what we send its WhatsApp contact it reads as it arrives, then keeps only sealed, and it knows the names of the folders we offer there ([10 · WhatsApp](10-WHATSAPP.md#who-can-read-what)).
 
 ## Pairing (no accounts)
 
@@ -102,10 +103,13 @@ client → {type:"pull", cursor}                              // next page while
 client → {type:"push", ops:[{cid, k, c}]}                   // sealed outbox entries
 server → {type:"ack", acks:[[cid, seq]], cursor}            // sender
 server → {type:"ops", ops:[…], cursor}                      // everyone else, live
+server → {type:"mail"}                                      // something from WhatsApp waits to be added
 client ↔ {type:"presence", state:"on:<folderId>"|null}      // ephemeral: who is on what, never stored
 ```
 
-Beside the socket, over HTTP: `GET export?after=` pages the sealed log itself (the app, for going
+Beside the socket, over HTTP: `POST mail` (`boxes`, `take`, `got`) and `POST whatsapp` (`code`,
+`offer`, `forget`, `state`) are the WhatsApp contact's ([10 · WhatsApp](10-WHATSAPP.md#how-it-holds-together)).
+ `GET export?after=` pages the sealed log itself (the app, for going
 back in time: its own scopes; the off-site copy, with its own read-only key: every scope),
 `POST backup` sets or takes away that key, and `POST import` puts a copy into a hub that holds
 nothing yet.
@@ -151,6 +155,7 @@ nothing yet.
 - **Its buttons** (sw.js → `act.ts`, or the open app): `done`, `ok` (the asker's tick), `later` (`Hub.later`: an hour on, the next time of a fixed repeat, or tomorrow) and `onit` (Ongoing). With no window open the worker does it itself, from this phone's data, and sends it.
 - **Our question** goes the reminders' way (`weeklyQuestions` in reminders.ts): every day at each one's own time of day for the next two weeks, one per person per day (each reads it about the other; after Sunday it says when the other has answered: "Answer to reveal Hila's answer"), dropped once they've answered or if they turned it off (`Member.questionAlerts`). An answer (`app/question.ts`) is pushed to my person once the toast's Undo has gone by (`onExpire`): "Guy answered", with my words only if theirs is in already (`answeredNote`, which the app also uses for what arrives while it's open).
 - **One push for what comes due together** ([`worker/bundle.ts`](../worker/bundle.ts)): on an alarm the relay packs each phone's share of the due reminders into `{"b":[sealed, sealed, …]}` (split to fit a push), still unable to read any of them. The phone opens the ones it can and shows each as its own notification, the first with sound and the rest silent (`show`, sw.js); while I'm looking at the app they are one card there (`briefOf`). Only phones whose app said it understands this (`v: 2` when it subscribes; stored per phone) get bundles; the rest get them one by one. One note alone always goes plainly.
+- **"There's mail"** (`{"mail":1}`, to phones with `v: 3`, never Apple's): the one push that isn't a sealed note. The worker asks an open page to add it, or adds it itself (`collect`), and then says what it added without a sound.
 - **On it** (`useOnIt` in the folder page): while something I swiped into Ongoing is open in a folder and I'm looking at it, the relay holds my presence (`on:<folderId>`) and my person's devices show it (Today's notice and name tag, the live dot on that tab). Their phone also hears it once per half hour per folder ("Guy is on Shopping. Need anything?"), unless they turned it off in Settings (`Member.shopAlerts`, read by the sender). What they add as urgent there meanwhile is pushed to me (`usePingUrgent`).
 - **What I add and tick off** (`Activity`, [`app/activity.ts`](../src/app/activity.ts)): my person is pushed "Guy added to Shopping · Milk" and "Guy did it · …". It listens to this device's own writes (`Store.watchWrites`: the same telling undo gets, silent inside `Store.quiet`, never for what sync brings), so every way of adding or ticking is covered without each one having to say so: a new item, one brought back, a tick, a repeat done this time (by the line it writes in the log), a count brought back over its buy-at. Nothing goes at once: it waits until I've been still just longer than a toast's Undo (and never more than 20 s), then reads each thing as it is now and says only what still stands, several as one note. Left out: Only me things, a receiver who turned it off (`Member.activityAlerts`, read by the sender), subtasks said with their task, copies of one thing, anything older than a minute (a restored backup), and what was already said in its own words (`told`: an ask, "did it", urgent while they're on it). A notification's Done with no window open says it too (`act.ts`).
 

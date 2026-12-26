@@ -1,4 +1,4 @@
-import { hasTemplate, startFromTemplate, templateDay } from '../template';
+import { hasTemplate, startFromTemplate, withTemplate } from '../template';
 import { playSound } from '../ui/sounds';
 import { useMemo, useState } from 'react';
 import type { List } from '../../core/model';
@@ -9,7 +9,7 @@ import { notifyAsked, setUpReminders } from '../notify';
 import { usePingUrgent } from './usePingUrgent';
 import { dayFirst, getPrefs, setPrefs, use24h, weekStart, workdays } from '../prefs';
 import { usePrefs } from '../usePrefs';
-import { allowedVis, itemVisChoice, visFields, type VisChoice } from '../privacy';
+import { allowedVis, itemVisChoice, sharedHome, visFields, type VisChoice } from '../privacy';
 import { ifNotInView, markFresh } from '../ui/fresh';
 import { Icon } from '../ui/Icon';
 import { PlaceTree } from './PlaceTree';
@@ -87,12 +87,7 @@ export function useCompose({
   // Asking my person (the Ask chip, or "@Hila" in the words) can't live in a Private folder:
   // unless I picked one, it goes to a shared one (the last I added to, else To do).
   const asking = hub.isRequest(over.assignee !== undefined ? over.assignee : parsed.assignee);
-  const sharedHome = () => {
-    const shared = hub.lists().filter((l) => l.visibility !== 'private');
-    const last = getPrefs().lastList;
-    return shared.find((l) => l.id === last) ?? shared.find((l) => l.name === 'To do') ?? shared[0];
-  };
-  const base = asking && home?.visibility === 'private' && !target ? (sharedHome() ?? home) : home;
+  const base = asking && home?.visibility === 'private' && !target ? (sharedHome(hub, getPrefs().lastList) ?? home) : home;
   const parentPick = place ? place.parentId : parentId;
   const parent = hub.item(parentPick);
   const routed = (p: ParseResult) => (route && !target && base && !parent && p.title.trim() ? hub.list(hub.placeFor(p.title, base.id)) : undefined);
@@ -110,20 +105,7 @@ export function useCompose({
   const allowed = allowedVis(hub, dest, parent);
   const inherited: VisChoice = parent ? itemVisChoice(hub, parent) : tpl?.visibility && allowed.includes(tpl.visibility) ? tpl.visibility : allowed[0];
   const defVis = allowed.includes(inherited) ? inherited : allowed[0];
-  const templated = (p: ParseResult, d: Draft): Draft =>
-    tpl
-      ? {
-          ...d,
-          assignee: p.assignee ?? (tpl.assignee !== undefined ? tpl.assignee : d.assignee),
-          needsOk: tpl.needsOk ?? d.needsOk,
-          urgent: d.urgent || !!tpl.urgent,
-          remind: d.remind ?? tpl.remind ?? null,
-          repeat: d.repeat ?? tpl.repeat ?? null,
-          ...templateDay(tpl, d),
-          nag: d.nag ?? tpl.nag ?? null,
-        }
-      : d;
-  const draftOf = (p: ParseResult) => composeDraft(templated(p, parsedDraft(p, { defaultDue, visibility: defVis })), over, allowed);
+  const draftOf = (p: ParseResult) => composeDraft(withTemplate(tpl, p, parsedDraft(p, { defaultDue, visibility: defVis })), over, allowed);
   const draft = draftOf(parsed);
 
   /** A chip changed: it wins over the words, which go back to being plain text. */

@@ -64,6 +64,12 @@ const WD_HE = 'ראשון|שני|שלישי|רביעי|חמישי|שישי|שב�
 const WD_HE_INDEX: Record<string, number> = { ראשון: 0, שני: 1, שלישי: 2, רביעי: 3, חמישי: 4, שישי: 5, שבת: 6 };
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const MONTH_RX = String.raw`jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?`;
+const MONTHS_HE = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+/** The hours as they're said ("בשמונה וחצי"). The longer ones first: "אחת עשרה" isn't "אחת". */
+const HOURS_HE: Record<string, number> = { 'אחת עשרה': 11, 'שתים עשרה': 12, 'שתיים עשרה': 12, אחת: 1, שתיים: 2, שתים: 2, שלוש: 3, ארבע: 4, חמש: 5, שש: 6, שבע: 7, שמונה: 8, תשע: 9, עשר: 10 };
+const HOUR_HE = Object.keys(HOURS_HE).join('|').replace(/ /g, String.raw`\s+`);
+/** A part of the day said after an hour: which half of the clock it means. */
+const PART_HE = String.raw`בבוקר|לפנות\s+בוקר|בצהריים|אחה"?צ|אחרי?\s+הצהריים|בערב|בלילה`;
 const NUM_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, ten: 10 };
 
 const wdEn = (s: string) => WD_EN_INDEX[s.slice(0, 3).toLowerCase()];
@@ -239,10 +245,22 @@ export function parseQuickAdd(input: string, ctx: ParseContext = {}): ParseResul
       scan('date', rx(pre + String.raw`(${MONTH_RX})\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?`), (m) =>
         explicitDate(+m[2], MONTHS.indexOf(m[1].slice(0, 3).toLowerCase()), m[3] ? +m[3] : undefined),
       ) ||
-      // 5/12, 5/12/27, 5.12.27 (a lone "1.5" is a number, not a date), ב-5.12
-      scan('date', rx(pre + String.raw`(?:ב-?)?(\d{1,2})/(\d{1,2})(?:/(\d{2}|\d{4}))?|(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})|ב-?(\d{1,2})\.(\d{1,2})`), (m) => {
-        const a = +(m[1] ?? m[4] ?? m[7]);
-        const b = +(m[2] ?? m[5] ?? m[8]);
+      // "15 בינואר", "ב-15 לינואר 2027"
+      scan('date', rx(String.raw`(?:ב-?|ה-?)?(\d{1,2})\s+(?:ב|ל)?(${MONTHS_HE.join('|')})(?:\s+(\d{4}))?`), (m) => explicitDate(+m[1], MONTHS_HE.indexOf(m[2]), m[3] ? +m[3] : undefined)) ||
+      // "ב-15 לחודש": the next 15th there is.
+      scan('date', rx(String.raw`(?:ב-?|ה-?)?(\d{1,2})\s+(?:ל|ב)חודש`), (m) => {
+        const now = fromDateStr(today);
+        const day = +m[1];
+        for (let i = 0; day >= 1 && day <= 31 && i < 4; i++) {
+          const d = new Date(now.getFullYear(), now.getMonth() + i, day);
+          if (d.getDate() === day && diffDays(today, toDateStr(d)) >= 0) return setDue(toDateStr(d));
+        }
+        return null;
+      }) ||
+      // 5/12, 5/12/27, 5.12.27, ב-5.12, and 5.12 with a time after it (a lone "1.5" is a number, not a date)
+      scan('date', rx(pre + String.raw`(?:ב-?)?(\d{1,2})/(\d{1,2})(?:/(\d{2}|\d{4}))?|(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})|ב-?(\d{1,2})\.(\d{1,2})|(\d{1,2})\.(\d{1,2})(?=,?\s+(?:(?:at|בשעה)\s+\d|(?:ב-?)?\d{1,2}:\d{2}))`), (m) => {
+        const a = +(m[1] ?? m[4] ?? m[7] ?? m[9]);
+        const b = +(m[2] ?? m[5] ?? m[8] ?? m[10]);
         const yy = m[3] ?? m[6];
         const [day, month] = ctx.dayFirst === false ? [b, a] : [a, b];
         const year = yy ? (yy.length === 2 ? 2000 + +yy : +yy) : undefined;
@@ -255,7 +273,52 @@ export function parseQuickAdd(input: string, ctx: ParseContext = {}): ParseResul
       out.dueTime = `${pad(h)}:${pad(min)}`;
       return humanTime(out.dueTime, ctx.h24);
     };
-    scan('time', rx(String.raw`(?:at\s+|@\s*)?(\d{1,2})(?::([0-5]\d))?\s*(am|pm|a\.m\.|p\.m\.)`), (m) => {
+    /** The hour someone means: in the evening after "tonight"; "at 5" on its own is the afternoon's. */
+    const hourOf = (h: number) => (h >= 1 && h <= 7 ? h + 12 : tonightHint && h > 7 && h < 12 ? h + 12 : h);
+    /** The hour with its part of the day ("8 בערב"), whichever half of the clock that is. */
+    const hourIn = (h: number, part: string) => {
+      if (/בוקר/.test(part)) return h === 12 ? 0 : h;
+      if (/לילה/.test(part)) return h === 12 ? 0 : h >= 8 && h < 12 ? h + 12 : h;
+      return h < 12 && !(/^בצהריים/.test(part) && h >= 10) ? h + 12 : h;
+    };
+    /** Said right beside a day ("מחר ב-10"): there a bare number is an hour, not a price or a count. */
+    const byDay = (m: RegExpExecArray) => {
+      const [s, e] = [m.index, m.index + m[0].length];
+      const near = (gap: string) => /^[\s,]*$/.test(gap);
+      return tokens.some((t) => (t.kind === 'date' || t.kind === 'repeat') && ((t.end <= s && near(text.slice(t.end, s))) || (e <= t.start && near(text.slice(e, t.start)))));
+    };
+    /** So long from now ("in 20 minutes", "בעוד שעה וחצי"): the day and the time both. */
+    const setFromNow = (mins: number) => {
+      const d = new Date(now.getTime() + mins * 60_000);
+      out.due = toDateStr(d);
+      return setTime(d.getHours(), d.getMinutes());
+    };
+    const HE_MIN = String.raw`(?::([0-5]\d))?`;
+    scan('time', rx(String.raw`in\s+(?:(\d{1,3})\s*(min(?:ute)?s?|h(?:ou)?rs?)|(half\s+an\s+hour)|(an\s+hour(?:\s+and\s+a\s+half)?))`), (m) =>
+      setFromNow(m[1] ? +m[1] * (/^h/i.test(m[2]) ? 60 : 1) : m[3] ? 30 : /half/i.test(m[4]) ? 90 : 60),
+    ) ||
+      scan('time', rx(String.raw`(?:ב)?עוד\s+(?:(\d{1,3})\s+(דקות|דק'?|שעות)|(חצי\s+שעה|רבע\s+שעה|שלושת\s+רבעי\s+שעה|שעתיים|שעה)(\s+וחצי|\s+ורבע)?)`), (m) => {
+        if (m[1]) return setFromNow(+m[1] * (m[2] === 'שעות' ? 60 : 1));
+        const base = /^חצי/.test(m[3]) ? 30 : /^רבע/.test(m[3]) ? 15 : /^שלושת/.test(m[3]) ? 45 : m[3] === 'שעתיים' ? 120 : 60;
+        return setFromNow(base + (/וחצי/.test(m[4] ?? '') ? 30 : /ורבע/.test(m[4] ?? '') ? 15 : 0));
+      }) ||
+      // An hour with its part of the day: "ב-8 בערב", "בשעה 10:30 בבוקר".
+      scan('time', rx(String.raw`(?:ב-?|בשעה\s+)?(\d{1,2})${HE_MIN}\s+(${PART_HE})`), (m) => (+m[1] >= 1 && +m[1] <= 12 ? setTime(hourIn(+m[1], m[3]), m[2] ? +m[2] : 0) : null)) ||
+      // An hour in words: "ברבע לשמונה", "בשמונה וחצי", "בשמונה בערב", "מחר בשמונה". On its own
+      // ("בשלוש חנויות") it's only a number.
+      scan('time', rx(String.raw`(?:ב|בשעה\s+)רבע\s+ל(${HOUR_HE})(?:\s+(${PART_HE}))?`), (m) => {
+        const h = HOURS_HE[m[1].replace(/\s+/g, ' ')];
+        const at = (m[2] ? hourIn(h, m[2]) : hourOf(h)) * 60 - 15;
+        return setTime(Math.floor(((at + 1440) % 1440) / 60), 45);
+      }) ||
+      scan('time', rx(String.raw`(ב|בשעה\s+)(${HOUR_HE})(?:\s+(וחצי|ורבע))?(?:\s+(${PART_HE}))?`), (m) => {
+        if (m[1] === 'ב' && !m[3] && !m[4] && !byDay(m)) return null;
+        const h = HOURS_HE[m[2].replace(/\s+/g, ' ')];
+        return setTime(m[4] ? hourIn(h, m[4]) : hourOf(h), m[3] === 'וחצי' ? 30 : m[3] ? 15 : 0);
+      }) ||
+      // "מחר ב-10", "ב10 ביום חמישי": only beside a day, and never an amount ("ב-10 ש"ח").
+      scan('time', rx(String.raw`ב-?(\d{1,2})(?![.,/:]\d|\s*(?:%|₪|ש"?ח|שקל|אחוז|דולר|יורו))`), (m) => (+m[1] >= 1 && +m[1] <= 23 && byDay(m) ? setTime(hourOf(+m[1]), 0) : null)) ||
+      scan('time', rx(String.raw`(?:at\s+|@\s*)?(\d{1,2})(?::([0-5]\d))?\s*(am|pm|a\.m\.|p\.m\.)`), (m) => {
       let h = +m[1];
       if (h < 1 || h > 12) return null;
       const pm = /p/i.test(m[3]);
@@ -270,10 +333,8 @@ export function parseQuickAdd(input: string, ctx: ParseContext = {}): ParseResul
         return setTime(h, +m[2]);
       }) ||
       scan('time', rx(String.raw`at\s+(\d{1,2})|בשעה\s+(\d{1,2})`), (m) => {
-        let h = +(m[1] ?? m[2]);
-        if (h > 23) return null;
-        if (h >= 1 && h <= 7) h += 12;
-        return setTime(h, 0);
+        const h = +(m[1] ?? m[2]);
+        return h > 23 ? null : setTime(hourOf(h), 0);
       }) ||
       scan('time', rx(String.raw`(?:at\s+)?(?:noon|midday)|בצהריים`), () => setTime(12, 0)) ||
       scan('time', rx(String.raw`(?:this|in\s+the)\s+(morning|afternoon|evening)|בבוקר|אחה"?צ|אחר\s+הצהריים|בערב|בלילה`), (m) => {

@@ -10,7 +10,8 @@ import { describe, expect, it } from 'vitest';
  *   app/ui        the design system: knows nothing about the Hub (only the plain stores below)
  *   app/components  pieces of screens; never a screen
  *   app/screens   whole pages; only App.tsx puts them together
- *   worker        the relay: shares no code with the app
+ *   worker        the relay: shares no code with the app, but for how words are read (smart, dates): its
+ *                 WhatsApp contact says back what it understood, and that must be what the app adds
  *   sw            the service worker's own bundle: no React in it
  *   mcp           Claude's connector (a device on a computer): core and smart; of the app, only reminders, news to my person, templates
  */
@@ -43,8 +44,8 @@ describe('the layers hold', () => {
     expect(broken((e) => !(under(e.from, 'src/core/') || under(e.from, 'src/smart/')) || !under(e.to, 'src/app/'))).toEqual([]);
   });
 
-  it('the relay shares no code with the app', () => {
-    expect(broken((e) => !under(e.from, 'worker/') || !under(e.to, 'src/'))).toEqual([]);
+  it('the relay shares no code with the app, except how words and days are read', () => {
+    expect(broken((e) => !under(e.from, 'worker/') || !under(e.to, 'src/') || under(e.to, 'src/smart/') || e.to === 'src/core/dates.ts')).toEqual([]);
   });
 
   it('ui knows nothing about the Hub: of the app it uses only the plain stores (prefs, the router, the bar being edited)', () => {

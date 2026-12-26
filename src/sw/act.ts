@@ -14,6 +14,9 @@ import { afterTick } from '../app/notify';
 import { Activity } from '../app/activity';
 import { ReminderSync } from '../app/reminders';
 import type { Runtime } from '../app/runtime';
+import { takeMail, type FromMail } from '../app/mail';
+import { applyPrefs, type Prefs } from '../app/prefs';
+import { prefsId } from '../core/keys';
 
 /**
  * done   tick it off (as the app would: a thing I was asked for goes to its asker)
@@ -80,6 +83,43 @@ export async function act(kind: Act, itemId: string, opts: { send?: boolean; fac
     /* offline: it waits in the outbox */
   }
   return { title: item.title, did, said };
+}
+
+/**
+ * "There's mail": what we sent the WhatsApp contact, added here without the app, with its
+ * reminders. Returns what was added (nothing: another device was quicker).
+ */
+export async function mail(): Promise<FromMail[]> {
+  const persistence = await IdbPersistence.open();
+  const session = await loadSession(persistence);
+  if (!session) return [];
+  const store = await Store.load(persistence, session.deviceId, readableScopes(session));
+  const hub = new Hub(store, session.memberId);
+  const sync = new SyncClient(store, persistence, {
+    apiBase: session.apiBase,
+    householdId: session.householdId,
+    token: await authToken(session),
+    deviceId: session.deviceId,
+    memberId: session.memberId,
+    keyring: keyring(session),
+  });
+  const rt: Runtime = { persistence, session, store, hub, sync, relay: true, ensureSync: async () => {}, onRelay: () => () => {} };
+  try {
+    await sync.start();
+    // It must know what's already here (the folders, the same thing added before) to add well.
+    let ready = false;
+    void sync.whenCaughtUp().then(() => (ready = true));
+    await until(() => ready, 12_000);
+    if (!ready) return [];
+    // How I write days and which day my week starts on: from my own record (no localStorage here).
+    const mine = store.get('settings', prefsId(session.memberId)) as Partial<Prefs> | undefined;
+    if (mine) applyPrefs({ h24: mine.h24 ?? null, weekStart: mine.weekStart ?? null, lastList: mine.lastList ?? null });
+    const added = await takeMail(rt);
+    if (added.length) await new ReminderSync(rt).run();
+    return added;
+  } finally {
+    sync.stop();
+  }
 }
 
 function until(ok: () => boolean, ms: number): Promise<void> {

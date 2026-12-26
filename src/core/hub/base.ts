@@ -15,6 +15,8 @@ export const NOTE_MIN = 0.6;
 export const NOTE_MAX = 1.8;
 
 export interface NewItem {
+  /** Its id, when whoever makes it must get the same one again (a message added by two phones at once). */
+  id?: string;
   title: string;
   parentId?: string | null;
   notes?: string | null;

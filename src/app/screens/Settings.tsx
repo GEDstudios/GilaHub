@@ -7,6 +7,7 @@ import { Band, Section } from '../ui/primitives';
 import { G } from '../ui/glyphs';
 import { MeCard } from './settings/MeCard';
 import { Notifications } from './settings/Notifications';
+import { WhatsApp } from './settings/WhatsApp';
 import { Preferences } from './settings/Preferences';
 import { YourData } from './settings/YourData';
 import { About } from './settings/About';
@@ -53,6 +54,7 @@ export function Settings() {
         <MeCard me={me} partner={partner} />
 
         <Notifications me={me} partner={partner} />
+        <WhatsApp />
         <TagsSection />
         <Preferences />
         <YourData />

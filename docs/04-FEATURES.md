@@ -158,6 +158,11 @@ not removed without the owner asking. The end-to-end run (`npm run e2e`) walks m
   My person's answer stays closed until mine is in ("Answer to reveal Hila's answer"), then both
   show. Before either of us answers, ↻ gives us another one. Earlier weeks wait behind "The last
   n", where one I missed can still be answered.
+- **WhatsApp**: a contact of our own that each of us writes to from our own phone, in English or
+  Hebrew; what we write is added here. "Shopping: milk, eggs" goes straight there; otherwise it
+  asks with buttons (the folder used last, Only me, More…), and says back the day and time it
+  understood. Not answered, it's Only me, in my own To-Do. Settings → WhatsApp connects my phone and
+  picks the folders it offers; it's there once the hub has a number: [10 · WhatsApp](10-WHATSAPP.md).
 - **Ideas**: a shared list of wishes for the app itself, on a paper tag by the avatar.
 - **Live cursors**: on a computer, the pointer is our name tag.
 

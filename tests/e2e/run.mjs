@@ -9,6 +9,8 @@ import { spawn, execSync, execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
+import { createHmac } from 'node:crypto';
+import { createServer } from 'node:http';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,6 +23,9 @@ mkdirSync(shots, { recursive: true });
 const PORT = 8790;
 let url = process.env.E2E_URL;
 let server;
+
+// WhatsApp's own side, as the relay sees it: what it's asked to send is kept here instead of sent.
+const wa = { secret: 'e2e-secret', phone: '1000', said: [], server: null };
 
 function log(...a) {
   console.log('·', ...a);
@@ -43,8 +48,19 @@ async function waitFor(fn, ms = 15000, label = 'condition') {
 if (!url) {
   log('building…');
   execSync('npx vite build', { cwd: root, stdio: 'inherit' });
+  wa.server = createServer((req, res) => {
+    let body = '';
+    req.on('data', (d) => (body += d));
+    req.on('end', () => {
+      if (req.method === 'POST') wa.said.push(JSON.parse(body));
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify(req.method === 'POST' ? { messages: [{ id: 'out' }] } : { display_phone_number: '+1 555-010-0000' }));
+    });
+  });
+  await new Promise((r) => wa.server.listen(0, '127.0.0.1', r));
+  const vars = { WA_TOKEN: 'e2e-token', WA_PHONE_ID: wa.phone, WA_SECRET: wa.secret, WA_API: `http://127.0.0.1:${wa.server.address().port}`, WA_HOLD_MS: '6000' };
   log('starting wrangler dev…');
-  server = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--show-interactive-dev-session=false'], {
+  server = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--show-interactive-dev-session=false', ...Object.entries(vars).flatMap(([k, v]) => ['--var', `${k}:${v}`])], {
     cwd: root,
     env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -2059,6 +2075,133 @@ try {
     }
   });
 
+  // ---------- WhatsApp: a message to the hub's contact, signed as Meta signs it
+  if (wa.server) {
+    let n = 0;
+    const post = (body, secret = wa.secret) => {
+      const raw = JSON.stringify(body);
+      return fetch(`${url}/api/whatsapp`, { method: 'POST', body: raw, headers: { 'x-hub-signature-256': `sha256=${createHmac('sha256', secret).update(raw).digest('hex')}` } });
+    };
+    const hook = (m) => ({ object: 'whatsapp_business_account', entry: [{ changes: [{ field: 'messages', value: { metadata: { phone_number_id: wa.phone }, messages: [m] } }] }] });
+    /** Send it, and give back what the contact answered (null: nothing). */
+    const send = async (from, m) => {
+      const before = wa.said.length;
+      const msg = { from, id: `wamid.${Date.now()}.${n++}`, timestamp: String(Math.floor(Date.now() / 1000)), ...m };
+      const res = await post(hook(msg));
+      if (res.status !== 200) throw new Error(`the webhook said ${res.status}`);
+      return Object.assign(wa.said[before] ?? { none: true }, { msg });
+    };
+    const write = (from, body) => send(from, { type: 'text', text: { body } });
+    const tap = (from, id) => send(from, { type: 'interactive', interactive: { type: 'button_reply', button_reply: { id } } });
+    const buttonsOf = (a) => a.interactive.action.buttons.map((b) => b.reply);
+    const [GUY, HILA, STRANGER] = ['972500000001', '972500000002', '972500000003'];
+    const connect = async (p, from, folders) => {
+      await p.goto(`${url}/settings`);
+      await p.getByRole('button', { name: /Connect my WhatsApp/ }).click();
+      const codeEl = p.locator('.sheet .codepanel__code');
+      await codeEl.waitFor({ timeout: 10000 });
+      await p.waitForTimeout(500);
+      if (from === GUY) await shot(p, '90-whatsapp-connect');
+      const hi = await write(from, `Gila Hub ${(await codeEl.textContent()).trim()}`);
+      if (!/^✓ Connected/.test(hi.text?.body ?? '')) throw new Error(`not connected: ${JSON.stringify(hi)}`);
+      await p.getByRole('dialog', { name: /Which folders/ }).waitFor({ timeout: 10000 });
+      for (const f of folders) await p.getByRole('switch', { name: `Offer ${f}`, exact: true }).click();
+      await p.waitForTimeout(400);
+      if (from === GUY) await shot(p, '91-whatsapp-folders');
+      await p.getByRole('button', { name: /^Done$/ }).click();
+      await p.getByText(new RegExp(`ending ${from.slice(-4)}`)).waitFor({ timeout: 5000 });
+      await p.waitForTimeout(1000);
+      if (from === GUY) {
+        await p.getByText(/Folders it offers/).scrollIntoViewIfNeeded();
+        await shot(p, '92-whatsapp-settings');
+      }
+    };
+    const has = async (p, title) => (await p.locator('.row__title', { hasText: title }).count()) > 0;
+
+    await check('WhatsApp: a code from Settings connects each phone, and nobody else is answered', async () => {
+      await connect(guy, GUY, ['Shopping', 'Chores', 'To do']);
+      await connect(hila, HILA, ['Shopping']);
+      if (!(await write(STRANGER, 'hello')).none) throw new Error('a stranger was answered');
+      if ((await post(hook({ from: GUY, id: 'forged', type: 'text', text: { body: 'forged' } }), 'wrong')).status !== 403) throw new Error('an unsigned message was taken in');
+    });
+
+    await check('WhatsApp: a folder named in the message, in Hebrew, is added on both phones', async () => {
+      for (const p of [guy, hila]) {
+        await p.goto(`${url}/lists`);
+        await p.locator('.foldercard__name', { hasText: /^Chores$/ }).click();
+      }
+      const a = await write(GUY, 'Chores: להתקשר לאינסטלטור מחר ב-10');
+      if (a.text?.body !== '✓ Chores · מחר, 10:00') throw new Error(`it said ${JSON.stringify(a.text)}`);
+      // WhatsApp sends one again when it isn't sure: still once.
+      await post(hook(a.msg));
+      for (const p of [guy, hila]) {
+        await waitFor(() => has(p, 'להתקשר לאינסטלטור'), 15000, 'the plumber');
+        if ((await p.locator('.row__title', { hasText: 'להתקשר לאינסטלטור' }).count()) !== 1) throw new Error('added twice');
+      }
+      await shot(hila, '93-whatsapp-added');
+    });
+
+    await check('WhatsApp: no folder named, it asks; a tap puts it there, and More… lists the rest', async () => {
+      await hila.goto(`${url}/lists`);
+      await hila.locator('.foldercard__name', { hasText: /^To do$/ }).click();
+      const q = await write(GUY, 'sponges');
+      const first = buttonsOf(q);
+      if (first.map((b) => b.title).join() !== 'Chores,🔒 Only me,More…') throw new Error(`it offered ${first.map((b) => b.title)}`);
+      const all = await tap(GUY, first[2].id);
+      const rows = all.interactive.action.sections[0].rows;
+      if (rows.map((r) => r.title).join() !== 'Shopping,Chores,To do,🔒 Only me') throw new Error(`More… had ${rows.map((r) => r.title)}`);
+      const done = await send(GUY, { type: 'interactive', interactive: { type: 'list_reply', list_reply: { id: rows[2].id } } });
+      if (done.text?.body !== '✓ To do') throw new Error(`it said ${JSON.stringify(done.text)}`);
+      await waitFor(() => has(hila, 'sponges'), 15000, 'sponges on hila');
+    });
+
+    await check('WhatsApp: Only me, tapped or left unanswered, never reaches the other phone', async () => {
+      const seen = [];
+      const cdp = await hilaCtx.newCDPSession(hila);
+      await cdp.send('Network.enable');
+      cdp.on('Network.webSocketFrameReceived', (f) => seen.push(f.response.payloadData));
+      await hila.goto(`${url}/`);
+      await guy.goto(`${url}/`);
+      const a = await tap(GUY, buttonsOf(await write(GUY, 'surprise party'))[1].id);
+      if (a.text?.body !== '✓ 🔒 Only me') throw new Error(`it said ${JSON.stringify(a.text)}`);
+      await write(GUY, 'nobody picked');
+      await guy.getByText(/From WhatsApp.*nobody picked/).waitFor({ timeout: 20000 });
+      const store = (p) =>
+        p.evaluate(
+          () =>
+            new Promise((resolve) => {
+              const r = indexedDB.open('gila-hub');
+              r.onsuccess = () => {
+                const names = [...r.result.objectStoreNames];
+                const tx = r.result.transaction(names, 'readonly');
+                Promise.all(names.map((s) => new Promise((ok) => (tx.objectStore(s).getAll().onsuccess = (e) => ok(e.target.result))))).then((all) => resolve(JSON.stringify(all)));
+              };
+            }),
+        );
+      const mine = await store(guy);
+      if (!mine.includes('surprise party') || !mine.includes('nobody picked')) throw new Error('not on Guy’s own phone');
+      await hila.waitForTimeout(2500);
+      const hers = await store(hila);
+      if (/surprise party|nobody picked/.test(hers) || seen.some((f) => /surprise party|nobody picked/.test(f))) throw new Error('it reached Hila');
+    });
+
+    await check('WhatsApp: both apps closed, it waits for one to open', async () => {
+      await guy.goto('about:blank');
+      await hila.goto('about:blank');
+      await write(HILA, 'Shopping: חלב סויה');
+      await guy.goto(`${url}/shop`);
+      await waitFor(() => has(guy, 'חלב סויה'), 20000, 'what Hila sent, on Guy’s phone');
+      await shot(guy, '94-whatsapp-later');
+    });
+
+    await check('WhatsApp: Disconnect, and it no longer knows the phone', async () => {
+      await guy.goto(`${url}/settings`);
+      await guy.getByRole('button', { name: 'Disconnect', exact: true }).click();
+      await guy.getByRole('button', { name: /Connect my WhatsApp/ }).waitFor({ timeout: 5000 });
+      if (!(await write(GUY, 'hello?')).none) throw new Error('it still answers');
+    });
+  }
+
   // ---------- Desktop
   const desk = await browser.newContext({ viewport: { width: 1280, height: 860 } });
   const deskPage = await desk.newPage();
@@ -2083,6 +2226,7 @@ try {
   await desk.close();
 } finally {
   await browser.close();
+  wa.server?.close();
   if (server) {
     try {
       process.kill(-server.pid, 'SIGTERM');

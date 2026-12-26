@@ -64,10 +64,13 @@ export function stripArticle(word: string): string | null {
   return word.length > 3 && word.startsWith('ה') ? word.slice(1) : null;
 }
 
+/** What a line of a list starts with: a dash, a dot, a number, a checkbox. */
+export const BULLET = /^\s*(?:[-*•·–—]|\d+[.)]|\[\s?[xX ]?\s?\])\s*/;
+
 /** Split pasted text (WhatsApp, notes) into separate entries. */
 export function splitPasted(text: string): string[] {
   return text
     .split(/\r?\n|[,،;•·]|\s-\s/)
-    .map((l) => l.replace(/^\s*(?:[-*•·–—]|\d+[.)]|\[\s?[xX ]?\s?\])\s*/, '').trim())
+    .map((l) => l.replace(BULLET, '').trim())
     .filter((l) => l.length > 0 && l.length < 120);
 }

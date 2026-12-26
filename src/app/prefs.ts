@@ -47,6 +47,8 @@ export interface Prefs {
   savedLists: Record<string, { name: string; query: import('./query').TaskQuery }>;
   /** Colours of my own making ("#rrggbb"), the newest first: offered again under the palette. */
   colors: string[];
+  /** My phone is connected to the hub's WhatsApp contact, and the folders I offer there (their names go to it). */
+  whatsapp: { folders: string[] } | null;
 }
 
 /** About this device itself, not about me: never synced. */
@@ -76,6 +78,7 @@ const DEFAULTS: Prefs = {
   groupOrder: {},
   savedLists: {},
   colors: [],
+  whatsapp: null,
 };
 
 export const PREF_KEYS = Object.keys(DEFAULTS) as Array<keyof Prefs>;

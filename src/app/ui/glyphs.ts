@@ -23,6 +23,8 @@ export const G = {
   /** Our question of the week, and our answers. */
   question: 'chats',
   device: 'device',
+  /** The hub's WhatsApp contact. */
+  whatsapp: 'whatsapp',
   /** The keyboard's shortcuts. */
   keys: 'keyboard',
   /** The count on the app's icon. */

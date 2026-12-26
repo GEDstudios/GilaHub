@@ -63,7 +63,7 @@ Hub.prototype.addItem = function (this: Hub, listId: string, input: NewItem): st
     order = keyBetween(null, siblings[0]?.order ?? null);
   }
   const vis = input.visibility ?? (list?.visibility === 'visible' ? 'mine' : list?.visibility === 'private' ? 'private' : 'ours');
-  const id = newId();
+  const id = input.id ?? newId();
   let due = input.due ?? null;
   if (input.repeat && !due) due = firstDue(input.repeat, todayStr());
   const fields: Partial<Item> = {

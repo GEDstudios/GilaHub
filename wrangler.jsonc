@@ -14,10 +14,14 @@
   "durable_objects": {
     "bindings": [
       { "name": "HOUSEHOLD", "class_name": "Household" },
-      { "name": "INVITES", "class_name": "Invites" }
+      { "name": "INVITES", "class_name": "Invites" },
+      { "name": "WHATSAPP", "class_name": "WhatsApp" }
     ]
   },
   // SQLite-backed Durable Objects are included in the Workers Free plan.
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Household", "Invites"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Household", "Invites"] },
+    { "tag": "v2", "new_sqlite_classes": ["WhatsApp"] }
+  ],
   "observability": { "enabled": false }
 }

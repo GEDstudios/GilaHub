@@ -293,8 +293,9 @@ async function registerPush(rt: Runtime, create = false, fresh = false): Promise
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
     await api(rt.session, 'subscribe', {
       method: 'POST',
-      // v: what this app's worker understands (2: several notes in one push; worker/bundle.ts).
-      body: JSON.stringify({ dev: rt.session.deviceId, member: rt.session.memberId, sub: sub.toJSON(), v: 2 }),
+      // v: what this app's worker understands (2: several notes in one push, worker/bundle.ts;
+      // 3: "there's mail", which it adds by itself, sw.js `collect`).
+      body: JSON.stringify({ dev: rt.session.deviceId, member: rt.session.memberId, sub: sub.toJSON(), v: 3 }),
     });
     await rt.persistence.commit({ meta: { pushOn: true } });
     return true;

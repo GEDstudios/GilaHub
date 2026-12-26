@@ -29,14 +29,14 @@ Pushing to `main` deploys (`.github/workflows/deploy.yml`). Run unit tests, type
 | `src/app/` | Logic modules at the top, `ui/` (primitives, gestures, sounds, tokens), `components/`, `screens/`. |
 | `src/sw/` | `sw.js` (offline shell, push, notification pictures) and `act.ts` (a notification's buttons without the app). A separate program: it can be a build behind the page. |
 | `mcp/` | Claude's connector: an MCP server that is one more device of mine. Core and smart only. |
-| `worker/` | The relay: a Durable Object per household. It only ever holds sealed blobs. |
+| `worker/` | The relay: a Durable Object per household. It only ever holds sealed blobs. `whatsapp.ts`, `chat.ts`, `mailbox.ts`: our WhatsApp contact (docs/10-WHATSAPP.md). |
 | `src/styles/` | `tokens.css`, then one file per component family. |
 | `tests/unit/`, `tests/e2e/run.mjs` | Tests. The e2e file is one script of checks, in order. |
 
 ## Rules the tests enforce
 
 - **Layers** (`architecture.test.ts`): core and smart never import the app; the relay shares no
-  code with it; `ui/` knows nothing about the Hub; components never import screens; app logic
+  code with it, except `smart/` and `core/dates.ts` (its WhatsApp contact reads words as the app does); `ui/` knows nothing about the Hub; components never import screens; app logic
   never imports what it draws; the worker bundle (`sw/act.ts`) never reaches React.
 - **Design tokens** (`tokens.test.ts`): spacing, radii, type sizes, control heights, durations
   come from `tokens.css`; `-webkit-backdrop-filter` is written before `backdrop-filter`.

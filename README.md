@@ -55,7 +55,7 @@ You'll get an address like `https://gila-hub.<you>.workers.dev`.
 ## How it stays private
 
 - **Local-first.** Your data lives on your devices and works fully offline. Every field syncs on its own, so two people editing at once never overwrite each other.
-- **End-to-end encrypted.** Every change is sealed with AES-256-GCM before it leaves the device. The relay sees ciphertext and timestamps only. It can't read a single item, name or note.
+- **End-to-end encrypted.** Every change is sealed with AES-256-GCM before it leaves the device. The relay sees ciphertext and timestamps only. It can't read a single item, name or note. (If you set up the optional [WhatsApp contact](docs/10-WHATSAPP.md), what you send *it* is read on arrival, then sealed.)
 - **"Only me" is real.** Private items use a personal key that never reaches your partner's devices.
 - **No accounts, no analytics, no third parties.** Fonts are self-hosted, and the only server is yours.
 - **Your data is yours.** Export and import JSON from Settings.
@@ -68,7 +68,8 @@ You'll get an address like `https://gila-hub.<you>.workers.dev`.
 3. [Architecture](docs/05-ARCHITECTURE.md): layers, local-first sync, encryption scopes, pairing, push.
 4. [Today](docs/07-HOME.md): why the home page is the way it is.
 5. [Not losing it](docs/08-BACKUP.md): recovery codes, going back in time, the off-site copy, and what to do if the hub is gone.
-6. Background: [Research](docs/01-RESEARCH.md), [Brand](docs/02-BRAND.md), [Plan](docs/06-PLAN.md).
+6. [WhatsApp](docs/10-WHATSAPP.md): a contact we write to that adds things here; setting it up, and who can read what.
+7. Background: [Research](docs/01-RESEARCH.md), [Brand](docs/02-BRAND.md), [Plan](docs/06-PLAN.md).
 
 ## Develop
 

@@ -5,6 +5,7 @@ import { firstDue } from '../smart/recurrence';
 import { addDays, humanTime, today } from '../core/dates';
 import { allowedVis, itemVisChoice, setItemVis, visLabel } from './privacy';
 import type { Draft } from './draft';
+import type { ParseResult } from '../smart/parse';
 import { capital, remindText, ruleShort, whoInSentence, howMany } from './labels';
 
 /** Whether a folder's template sets anything at all. */
@@ -45,6 +46,21 @@ export function dayIn(n: number): string {
 export function templateDay(t: TaskTemplate, d: Pick<Draft, 'due' | 'dueTime'>): Pick<Draft, 'due' | 'dueTime'> {
   const due = d.due ?? (t.dueIn != null ? addDays(today(), t.dueIn) : null);
   return { due, dueTime: d.dueTime ?? (due && t.dueTime ? t.dueTime : null) };
+}
+
+/** A new task as its folder's template starts it: what the words (and chips) said still wins. */
+export function withTemplate(t: TaskTemplate | null, p: Pick<ParseResult, 'assignee'>, d: Draft): Draft {
+  if (!t) return d;
+  return {
+    ...d,
+    assignee: p.assignee ?? (t.assignee !== undefined ? t.assignee : d.assignee),
+    needsOk: t.needsOk ?? d.needsOk,
+    urgent: d.urgent || !!t.urgent,
+    remind: d.remind ?? t.remind ?? null,
+    repeat: d.repeat ?? t.repeat ?? null,
+    ...templateDay(t, d),
+    nag: d.nag ?? t.nag ?? null,
+  };
 }
 
 /** What a template adds once a task exists: its note, and its subtasks (ones it has already aren't added twice). */
